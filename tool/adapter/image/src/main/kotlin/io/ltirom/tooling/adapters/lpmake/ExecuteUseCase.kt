@@ -47,6 +47,6 @@ class ExecuteUseCase(private val repository: ToolRepository) {
             virtualAb = virtualAb,
             positionalArgs = positionalArgs
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

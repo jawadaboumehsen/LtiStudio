@@ -1,0 +1,103 @@
+{
+    "schemaVersion": 1,
+    "tool": "lz4",
+    "executable": "lz4",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "87c0d5d060fd36c685b98a38611b7bd6c4614d40b36d29be84edcd6c173f8160",
+    "helpSha256": "41b6ffe0910434550a89c049e4a11534ae898f0eff8865b0b73de7e8bc1f7290",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compress or decompress LZ4 files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Input and optional output file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "decompress",
+            "spelling": "-d",
+            "description": "Decompress input file",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "decompressStdout",
+            "spelling": "-dc",
+            "description": "Decompress and write to standard output",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "legacy",
+            "spelling": "-l",
+            "description": "Use legacy LZ4 format",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "level12",
+            "spelling": "-12",
+            "description": "Compression level 12",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "blockSize6",
+            "spelling": "-B6",
+            "description": "Block size 6 (1 MiB)",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "contentSize",
+            "spelling": "--content-size",
+            "description": "Store original size in frame header",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "favorDecSpeed",
+            "spelling": "--favor-decSpeed",
+            "description": "Optimize compressed output for decompression speed",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "force",
+            "spelling": "-f",
+            "description": "Overwrite destination file without prompting",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "stdout",
+            "spelling": "-c",
+            "description": "Write output to standard output",
+            "type": "BOOLEAN"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

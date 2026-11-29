@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.gh
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class RulesetCheckUseCase(private val repository: ToolRepository) {
 
@@ -23,6 +22,6 @@ class RulesetCheckUseCase(private val repository: ToolRepository) {
             version = version,
             web = web
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

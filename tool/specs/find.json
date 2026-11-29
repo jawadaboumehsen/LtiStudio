@@ -1,0 +1,105 @@
+{
+    "schemaVersion": 1,
+    "tool": "find",
+    "executable": "find",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "ac1ea1c5391de921aca1572f1bf25d03707beb3887b27c16a5b4948fd553941b",
+    "helpSha256": "26965d9b5088735ea866fd39fae64cdf7e552bc1edb080c759f5116def06f118",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Search for files in a directory hierarchy",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "mindepth",
+                    "spelling": "-mindepth",
+                    "description": "Do not apply tests at levels less than N",
+                    "type": "STRING",
+                    "afterArguments": true
+                },
+                {
+                    "name": "maxdepth",
+                    "spelling": "-maxdepth",
+                    "description": "Descend at most N directory levels",
+                    "type": "STRING",
+                    "afterArguments": true
+                },
+                {
+                    "name": "entryType",
+                    "spelling": "-type",
+                    "description": "Filter by file type (f, d, l)",
+                    "type": "STRING",
+                    "afterArguments": true
+                },
+                {
+                    "name": "name",
+                    "spelling": "-name",
+                    "description": "Filter by filename glob pattern",
+                    "type": "STRING",
+                    "afterArguments": true
+                },
+                {
+                    "name": "printfFormat",
+                    "spelling": "-printf",
+                    "description": "Print formatted metadata to stdout",
+                    "type": "STRING",
+                    "afterArguments": true
+                },
+                {
+                    "name": "printMatches",
+                    "spelling": "-print",
+                    "description": "Print matched paths",
+                    "type": "BOOLEAN",
+                    "afterArguments": true
+                },
+                {
+                    "name": "delete",
+                    "spelling": "-delete",
+                    "description": "Delete matched files or empty directories",
+                    "type": "BOOLEAN",
+                    "afterArguments": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "rootPath",
+                    "description": "Starting directory path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "expression",
+                    "description": "Additional find expression tokens (predicates, -o, -exec)",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

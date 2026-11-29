@@ -1,0 +1,106 @@
+{
+    "schemaVersion": 1,
+    "tool": "zstd",
+    "executable": "zstd",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "7c5468b370f7c47eda07281e3437fafc568f95d10420051e3aa522709f9342c5",
+    "helpSha256": "bce700c0fabe17e31cae15c92e70b64641ada6f75c19b809d14a03ec14134d10",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compress or decompress .zst files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "decompress",
+                    "spelling": "-d",
+                    "description": "Decompression",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Overwrite output without prompting",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "output",
+                    "spelling": "-o",
+                    "description": "Result stored into FILE",
+                    "type": "STRING",
+                    "afterArguments": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--adapt",
+        "--auto-threads",
+        "--decompress",
+        "--exclude-compressed",
+        "--fast",
+        "--filelist",
+        "--force",
+        "--format",
+        "--keep",
+        "--long",
+        "--mmap-dict",
+        "--no-dictID",
+        "--output-dir-flat",
+        "--output-dir-mirror",
+        "--patch-from",
+        "--priority",
+        "--quiet",
+        "--rm",
+        "--rsyncable",
+        "--single-thread",
+        "--size-hint",
+        "--stdout",
+        "--stream-size",
+        "--target-compressed-block-size",
+        "--test",
+        "--trace",
+        "--ultra",
+        "--verbose",
+        "-H",
+        "-V",
+        "-c",
+        "-d",
+        "-f",
+        "-k",
+        "-q",
+        "-v"
+    ],
+    "preserveOptionOrder": true
+}

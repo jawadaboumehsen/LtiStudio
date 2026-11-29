@@ -1,0 +1,77 @@
+{
+    "schemaVersion": 1,
+    "tool": "sha1sum",
+    "executable": "sha1sum",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "47b1f603c9ff71d4c0c9d0d9ad13bd42fe9a237486575740b45ec4efde4f26fd",
+    "helpSha256": "f1cdb68031d689077de00220c75bbea709780dc58e415c422b97fe7f750d53ff",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compute and check SHA-1 message digests",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "check",
+                    "spelling": "-c",
+                    "description": "Read SHA-1 sums from files and check them",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options before file paths",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--binary",
+        "--check",
+        "--ignore-missing",
+        "--quiet",
+        "--status",
+        "--strict",
+        "--tag",
+        "--text",
+        "--warn",
+        "--zero",
+        "-b",
+        "-c",
+        "-t",
+        "-w",
+        "-z"
+    ]
+}

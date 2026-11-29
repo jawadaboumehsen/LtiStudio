@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.sload_f2fs
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val A: String? = null,
@@ -40,46 +36,46 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        A?.let { val value = it
+        A?.let {
             args.add("-a")
-            args.add(value)
+            args.add(it)
         }
-        C?.let { val value = it
+        C?.let {
             args.add("-C")
-            args.add(value)
+            args.add(it)
         }
-        F?.let { val value = it
+        F?.let {
             args.add("-f")
-            args.add(value)
+            args.add(it)
         }
-        I?.let { val value = it
+        I?.let {
             args.add("-i")
-            args.add(value)
+            args.add(it)
         }
-        L?.let { val value = it
+        L?.let {
             args.add("-L")
-            args.add(value)
+            args.add(it)
         }
-        M?.let { val value = it
+        M?.let {
             args.add("-m")
-            args.add(value)
+            args.add(it)
         }
-        P?.let { val value = it
+        P?.let {
             args.add("-p")
-            args.add(value)
+            args.add(it)
         }
         if (R) args.add("-r")
-        S?.let { val value = it
+        S?.let {
             args.add("-s")
-            args.add(value)
+            args.add(it)
         }
-        T?.let { val value = it
+        T?.let {
             args.add("-t")
-            args.add(value)
+            args.add(it)
         }
-        X?.let { val value = it
+        X?.let {
             args.add("-x")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

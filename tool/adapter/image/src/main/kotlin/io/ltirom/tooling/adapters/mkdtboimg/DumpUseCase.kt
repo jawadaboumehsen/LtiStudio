@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.mkdtboimg
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class DumpUseCase(private val repository: ToolRepository) {
 
@@ -15,6 +14,6 @@ class DumpUseCase(private val repository: ToolRepository) {
         val command = DumpCommand(
             help = help
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

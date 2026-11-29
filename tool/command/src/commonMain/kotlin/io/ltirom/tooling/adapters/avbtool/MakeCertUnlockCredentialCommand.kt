@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class MakeCertUnlockCredentialCommand(
     val challenge: String? = null,
@@ -32,32 +28,32 @@ data class MakeCertUnlockCredentialCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("make_cert_unlock_credential")
-        challenge?.let { val value = it
+        challenge?.let {
             args.add("--challenge")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
         if (intermediateKeyCertificate) args.add("--intermediate_key_certificate")
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value)
+            args.add(it)
         }
-        signingHelper?.let { val value = it
+        signingHelper?.let {
             args.add("--signing_helper")
-            args.add(value)
+            args.add(it)
         }
-        signingHelperWithFiles?.let { val value = it
+        signingHelperWithFiles?.let {
             args.add("--signing_helper_with_files")
-            args.add(value)
+            args.add(it)
         }
-        unlockKey?.let { val value = it
+        unlockKey?.let {
             args.add("--unlock_key")
-            args.add(value)
+            args.add(it)
         }
         if (unlockKeyCertificate) args.add("--unlock_key_certificate")
         return args

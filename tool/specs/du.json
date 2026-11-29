@@ -1,0 +1,100 @@
+{
+    "schemaVersion": 1,
+    "tool": "du",
+    "executable": "du",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "872ef616defa9ecfc93c50a8da5d6144b4dfc93378882ad82198369433bd16c1",
+    "helpSha256": "dc97da6af0330d53969d5f6b0e53400cff9a7bcc57456f08a53cf72bd0a97767",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Estimate file space usage",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Paths to measure",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "sizeBytes",
+            "spelling": "-sb",
+            "description": "Summarize total size in bytes",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "apparentSize",
+            "spelling": "--apparent-size",
+            "description": "Print apparent sizes rather than disk usage",
+            "type": "BOOLEAN"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--all",
+        "--block-size",
+        "--bytes",
+        "--count-links",
+        "--dereference",
+        "--dereference-args",
+        "--exclude",
+        "--exclude-from",
+        "--files0-from",
+        "--human-readable",
+        "--inodes",
+        "--max-depth",
+        "--no-dereference",
+        "--null",
+        "--one-file-system",
+        "--separate-dirs",
+        "--si",
+        "--summarize",
+        "--threshold",
+        "--time",
+        "--time-style",
+        "--total",
+        "-0",
+        "-B",
+        "-D",
+        "-L",
+        "-P",
+        "-S",
+        "-X",
+        "-a",
+        "-b",
+        "-c",
+        "-d",
+        "-l",
+        "-s",
+        "-t",
+        "-x"
+    ],
+    "preserveOptionOrder": true
+}

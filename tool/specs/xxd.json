@@ -1,0 +1,73 @@
+{
+    "schemaVersion": 1,
+    "tool": "xxd",
+    "executable": "xxd",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "b18a89abfa47b36fc3f3516e6672cbf2c8e10c7b19c9787a96b9254c6f76a457",
+    "helpSha256": "e000b570ea74d7572842f471e1a8b7c389b6a1c763e90a96b02d8bf20e278769",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Make a hexdump or do the reverse",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "reverse",
+                    "spelling": "-r",
+                    "description": "Reverse operation: convert hexdump into binary",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "plain",
+                    "spelling": "-p",
+                    "description": "Output in postscript continuous plain hexdump style",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "seek",
+                    "spelling": "-s",
+                    "description": "Start at <seek> bytes offset",
+                    "type": "STRING"
+                },
+                {
+                    "name": "length",
+                    "spelling": "-l",
+                    "description": "Stop after <len> octets",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "file",
+                    "description": "Input file path (omit for stdin)",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

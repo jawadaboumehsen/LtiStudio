@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class ZeroHashtreeUseCase(private val repository: ToolRepository) {
 
@@ -17,6 +16,6 @@ class ZeroHashtreeUseCase(private val repository: ToolRepository) {
             help = help,
             image = image
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class MakeCertPermanentAttributesUseCase(private val repository: ToolRepository) {
 
@@ -21,6 +20,6 @@ class MakeCertPermanentAttributesUseCase(private val repository: ToolRepository)
             productId = productId,
             rootAuthorityKey = rootAuthorityKey
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

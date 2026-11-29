@@ -1,0 +1,60 @@
+{
+    "schemaVersion": 1,
+    "tool": "sdat2img.py",
+    "executable": "sdat2img.py",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "2ff16c1a3e922f6223908b54d80377f4816269d59976c3448d300a43df3ad9b6",
+    "helpSha256": "b9bd8c689b97eded11263ee229a5dbdcda107d36f0f87a82be5e648e82a18e58",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Convert Android sparse dat + transfer list to raw ext4/erofs/f2fs image",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "transferList",
+                    "description": "Path to <partition>.transfer.list",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "newDat",
+                    "description": "Path to <partition>.new.dat",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "outImage",
+                    "description": "Optional output raw .img path",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity"
+}

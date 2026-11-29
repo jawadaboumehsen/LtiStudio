@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.gh
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class AuthLoginUseCase(private val repository: ToolRepository) {
 
@@ -33,6 +32,6 @@ class AuthLoginUseCase(private val repository: ToolRepository) {
             web = web,
             withToken = withToken
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

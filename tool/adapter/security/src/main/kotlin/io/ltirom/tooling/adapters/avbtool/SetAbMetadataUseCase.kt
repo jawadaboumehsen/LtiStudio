@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class SetAbMetadataUseCase(private val repository: ToolRepository) {
 
@@ -19,6 +18,6 @@ class SetAbMetadataUseCase(private val repository: ToolRepository) {
             miscImage = miscImage,
             slotData = slotData
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

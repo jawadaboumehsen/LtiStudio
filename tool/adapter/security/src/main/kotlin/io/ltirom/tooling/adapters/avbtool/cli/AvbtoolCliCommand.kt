@@ -7,7 +7,35 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.avbtool.*
+import io.ltirom.tooling.adapters.avbtool.AddHashFooterUseCase
+import io.ltirom.tooling.adapters.avbtool.AddHashtreeFooterUseCase
+import io.ltirom.tooling.adapters.avbtool.AppendVbmetaImageUseCase
+import io.ltirom.tooling.adapters.avbtool.CalculateKernelCmdlineUseCase
+import io.ltirom.tooling.adapters.avbtool.CalculateVbmetaDigestUseCase
+import io.ltirom.tooling.adapters.avbtool.EraseFooterUseCase
+import io.ltirom.tooling.adapters.avbtool.ExtractPublicKeyUseCase
+import io.ltirom.tooling.adapters.avbtool.ExtractPublicKeyDigestUseCase
+import io.ltirom.tooling.adapters.avbtool.ExtractVbmetaImageUseCase
+import io.ltirom.tooling.adapters.avbtool.GenerateTestImageUseCase
+import io.ltirom.tooling.adapters.avbtool.InfoImageUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeAtxCertificateUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeAtxMetadataUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeAtxPermanentAttributesUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeAtxUnlockCredentialUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeCertMetadataUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeCertPermanentAttributesUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeCertUnlockCredentialUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeCertificateUseCase
+import io.ltirom.tooling.adapters.avbtool.MakeVbmetaImageUseCase
+import io.ltirom.tooling.adapters.avbtool.PrintPartitionDigestsUseCase
+import io.ltirom.tooling.adapters.avbtool.ResignImageUseCase
+import io.ltirom.tooling.adapters.avbtool.ResizeImageUseCase
+import io.ltirom.tooling.adapters.avbtool.SetAbMetadataUseCase
+import io.ltirom.tooling.adapters.avbtool.TestingUseCase
+import io.ltirom.tooling.adapters.avbtool.UpdatePartitionDescriptorUseCase
+import io.ltirom.tooling.adapters.avbtool.VerifyImageUseCase
+import io.ltirom.tooling.adapters.avbtool.VersionUseCase
+import io.ltirom.tooling.adapters.avbtool.ZeroHashtreeUseCase
 
 class AvbtoolCliCommand(
     private val repository: ToolRepository,

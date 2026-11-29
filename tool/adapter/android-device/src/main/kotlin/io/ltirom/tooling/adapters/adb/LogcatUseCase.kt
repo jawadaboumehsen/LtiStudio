@@ -43,6 +43,6 @@ class LogcatUseCase(private val repository: ToolRepository) {
             useUsb = useUsb,
             filters = filters
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

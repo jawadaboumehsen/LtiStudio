@@ -1,0 +1,74 @@
+{
+    "schemaVersion": 1,
+    "tool": "chmod",
+    "executable": "chmod",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "636dc2e0792244a537121ec10b6e140797cb8d27d231f5c1d025148d1b0c6fc8",
+    "helpSha256": "f14f67510711e074853f8c30291d1677de106f3c5ebedaf0d9e239cf14e82da0",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Change file mode bits",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "reference",
+                    "spelling": "--reference=",
+                    "description": "Use RFILE's mode instead of MODE values",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "mode",
+                    "description": "Numeric or symbolic mode (omit when using --reference)",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Target file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--changes",
+        "--no-preserve-root",
+        "--preserve-root",
+        "--recursive",
+        "--reference",
+        "--silent",
+        "--verbose",
+        "-R",
+        "-c",
+        "-f",
+        "-v"
+    ]
+}

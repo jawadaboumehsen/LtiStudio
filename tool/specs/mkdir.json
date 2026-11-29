@@ -1,0 +1,63 @@
+{
+    "schemaVersion": 1,
+    "tool": "mkdir",
+    "executable": "mkdir",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "430c3f949d7d328cd835722f5bbddeac0956fbdfbbb6a197e0abb1def3ed27e2",
+    "helpSha256": "474f94adeba5bb7364ebfe837c4e720b43de3011564572d5cc30e856f46ebc79",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Create directories",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "parents",
+                    "spelling": "-p",
+                    "description": "Make parent directories as needed without error if existing",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "directories",
+                    "description": "Directories to create",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--context",
+        "--mode",
+        "--parents",
+        "--verbose",
+        "-m",
+        "-p",
+        "-v"
+    ]
+}

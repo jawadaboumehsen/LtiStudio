@@ -1,0 +1,114 @@
+{
+    "schemaVersion": 1,
+    "tool": "gzip",
+    "executable": "gzip",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "afea077ce127d4fa9ad410d3066ba2b54dea19c0b44f04adf56c72d5f7b7a9bb",
+    "helpSha256": "62075fedd308c0cf793c76893254e89c8fda1aa058c3e10cc33314e42bff0873",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compress or expand files in gzip format",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "decompressStdout",
+                    "spelling": "-dc",
+                    "description": "Decompress and write to stdout",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "bestNoNameStdout",
+                    "spelling": "-9nc",
+                    "description": "Best compression without filename/timestamp, write to stdout",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "decompress",
+                    "spelling": "-d",
+                    "description": "Decompress",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "stdout",
+                    "spelling": "-c",
+                    "description": "Write output on standard output",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Force overwrite",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--best",
+        "--decompress",
+        "--fast",
+        "--force",
+        "--keep",
+        "--license",
+        "--list",
+        "--name",
+        "--no-name",
+        "--quiet",
+        "--recursive",
+        "--rsyncable",
+        "--stdout",
+        "--suffix",
+        "--synchronous",
+        "--test",
+        "--verbose",
+        "-1",
+        "-9",
+        "-L",
+        "-N",
+        "-S",
+        "-V",
+        "-c",
+        "-d",
+        "-f",
+        "-k",
+        "-l",
+        "-n",
+        "-q",
+        "-r",
+        "-t",
+        "-v"
+    ],
+    "preserveOptionOrder": true
+}

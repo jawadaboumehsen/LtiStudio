@@ -1,0 +1,83 @@
+{
+    "schemaVersion": 1,
+    "tool": "sha256sum",
+    "executable": "sha256sum",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "4d2db56c867e5324e0084c9e897f6360d37517de77ac96f2bd31494223d69a60",
+    "helpSha256": "4eaa148ac660b552da821240cec37a30c8252f0315455949b6f6fbcd1bf13894",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compute and check SHA-256 message digests",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "check",
+                    "spelling": "-c",
+                    "description": "Read SHA-256 sums from files and check them",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "status",
+                    "spelling": "--status",
+                    "description": "Don't output anything, status code shows success",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options before file paths",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--binary",
+        "--check",
+        "--ignore-missing",
+        "--quiet",
+        "--status",
+        "--strict",
+        "--tag",
+        "--text",
+        "--warn",
+        "--zero",
+        "-b",
+        "-c",
+        "-t",
+        "-w",
+        "-z"
+    ]
+}

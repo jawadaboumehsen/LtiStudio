@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class AddHashtreeFooterCommand(
     val algorithm: String? = null,
@@ -65,17 +61,17 @@ data class AddHashtreeFooterCommand(
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("add_hashtree_footer")
-        algorithm?.let { val value = it
+        algorithm?.let {
             args.add("--algorithm")
-            args.add(value)
+            args.add(it)
         }
-        appendToReleaseString?.let { val value = it
+        appendToReleaseString?.let {
             args.add("--append_to_release_string")
-            args.add(value)
+            args.add(it)
         }
-        blockSize?.let { val value = it
+        blockSize?.let {
             args.add("--block_size")
-            args.add(value)
+            args.add(it)
         }
         if (calcMaxImageSize) args.add("--calc_max_image_size")
         if (chainPartition) args.add("--chain_partition")
@@ -84,78 +80,78 @@ data class AddHashtreeFooterCommand(
         if (doNotAppendVbmetaImage) args.add("--do_not_append_vbmeta_image")
         if (doNotGenerateFec) args.add("--do_not_generate_fec")
         if (doNotUseAb) args.add("--do_not_use_ab")
-        fecNumRoots?.let { val value = it
+        fecNumRoots?.let {
             args.add("--fec_num_roots")
-            args.add(value)
+            args.add(it)
         }
-        flags?.let { val value = it
+        flags?.let {
             args.add("--flags")
-            args.add(value)
+            args.add(it)
         }
-        hashAlgorithm?.let { val value = it
+        hashAlgorithm?.let {
             args.add("--hash_algorithm")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value)
+            args.add(it)
         }
-        includeDescriptorsFromImage?.let { val value = it
+        includeDescriptorsFromImage?.let {
             args.add("--include_descriptors_from_image")
-            args.add(value)
+            args.add(it)
         }
-        kernelCmdline?.let { val value = it
+        kernelCmdline?.let {
             args.add("--kernel_cmdline")
-            args.add(value)
+            args.add(it)
         }
-        key?.let { val value = it
+        key?.let {
             args.add("--key")
-            args.add(value)
+            args.add(it)
         }
         if (noHashtree) args.add("--no_hashtree")
-        outputVbmetaImage?.let { val value = it
+        outputVbmetaImage?.let {
             args.add("--output_vbmeta_image")
-            args.add(value)
+            args.add(it)
         }
-        partitionName?.let { val value = it
+        partitionName?.let {
             args.add("--partition_name")
-            args.add(value)
+            args.add(it)
         }
-        partitionSize?.let { val value = it
+        partitionSize?.let {
             args.add("--partition_size")
-            args.add(value)
+            args.add(it)
         }
         if (printRequiredLibavbVersion) args.add("--print_required_libavb_version")
         if (prop) args.add("--prop")
         if (propFromFile) args.add("--prop_from_file")
-        publicKeyMetadata?.let { val value = it
+        publicKeyMetadata?.let {
             args.add("--public_key_metadata")
-            args.add(value)
+            args.add(it)
         }
-        rollbackIndex?.let { val value = it
+        rollbackIndex?.let {
             args.add("--rollback_index")
-            args.add(value)
+            args.add(it)
         }
-        rollbackIndexLocation?.let { val value = it
+        rollbackIndexLocation?.let {
             args.add("--rollback_index_location")
-            args.add(value)
+            args.add(it)
         }
-        salt?.let { val value = it
+        salt?.let {
             args.add("--salt")
-            args.add(value)
+            args.add(it)
         }
         if (setHashtreeDisabledFlag) args.add("--set_hashtree_disabled_flag")
         if (setVerificationDisabledFlag) args.add("--set_verification_disabled_flag")
         if (setupAsRootfsFromKernel) args.add("--setup_as_rootfs_from_kernel")
         if (setupRootfsFromKernel) args.add("--setup_rootfs_from_kernel")
-        signingHelper?.let { val value = it
+        signingHelper?.let {
             args.add("--signing_helper")
-            args.add(value)
+            args.add(it)
         }
-        signingHelperWithFiles?.let { val value = it
+        signingHelperWithFiles?.let {
             args.add("--signing_helper_with_files")
-            args.add(value)
+            args.add(it)
         }
         if (usePersistentDigest) args.add("--use_persistent_digest")
         return args

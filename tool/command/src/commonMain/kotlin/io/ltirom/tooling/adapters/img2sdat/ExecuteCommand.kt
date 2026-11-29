@@ -37,18 +37,18 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        blockListFile?.let { val value = it
+        blockListFile?.let {
             args.add("-B")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        cacheSize?.let { val value = it
+        cacheSize?.let {
             args.add("-c")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         if (help) args.add("--help")
-        outDir?.let { val value = it
+        outDir?.let {
             args.add("-o")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         for (item in positionalArgs) {
             args.add(item)

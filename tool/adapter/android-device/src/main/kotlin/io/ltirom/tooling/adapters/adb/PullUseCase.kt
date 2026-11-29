@@ -43,6 +43,6 @@ class PullUseCase(private val repository: ToolRepository) {
             local = local,
             remote = remote
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

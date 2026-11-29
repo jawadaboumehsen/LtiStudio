@@ -1,0 +1,489 @@
+{
+    "schemaVersion": 1,
+    "tool": "git",
+    "executable": "git",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "eb54b535467e0975c1284d4c4d08eea779aeb248a5d34b02e2ee171382e22201",
+    "helpSha256": "6d2c08caf0093b7f94407360d6374285ee6d2b03f6c48f98c00e258b634eaaf4",
+    "commands": [
+        {
+            "name": "clone",
+            "subcommandPath": [
+                "clone"
+            ],
+            "description": "Clone a repository",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "mirror",
+                    "spelling": "--mirror",
+                    "description": "Set up a mirror of the source repository",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "filter",
+                    "spelling": "--filter=",
+                    "description": "Object filtering specification (e.g. blob:none)",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "repoUrl",
+                    "description": "Source repository URL or path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "directory",
+                    "description": "Destination directory path",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        },
+        {
+            "name": "init",
+            "subcommandPath": [
+                "init"
+            ],
+            "description": "Create an empty Git repository",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "quiet",
+                    "spelling": "-q",
+                    "description": "Only print error and warning messages",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "directory",
+                    "description": "Target directory",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        },
+        {
+            "name": "fetch",
+            "subcommandPath": [
+                "fetch"
+            ],
+            "description": "Download objects and refs from another repository",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "quiet",
+                    "spelling": "-q",
+                    "description": "Suppress progress output",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "depth",
+                    "spelling": "--depth",
+                    "description": "Limit fetching to specified number of commits",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "repoUrl",
+                    "description": "Remote repository or URL",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                },
+                {
+                    "name": "refspecs",
+                    "description": "Refspecs to fetch",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "checkout",
+            "subcommandPath": [
+                "checkout"
+            ],
+            "description": "Switch branches or restore working tree files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "quiet",
+                    "spelling": "-q",
+                    "description": "Suppress feedback messages",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "target",
+                    "description": "Branch, commit, or ref to check out",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        },
+        {
+            "name": "revParse",
+            "subcommandPath": [
+                "rev-parse"
+            ],
+            "description": "Pick out and massage parameters",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "absoluteGitDir",
+                    "spelling": "--absolute-git-dir",
+                    "description": "Show canonical path of the git directory",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "revs",
+                    "description": "Revision expressions",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ],
+            "risk": "READ_ONLY"
+        },
+        {
+            "name": "lsRemote",
+            "subcommandPath": [
+                "ls-remote"
+            ],
+            "description": "List references in a remote repository",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "tags",
+                    "spelling": "--tags",
+                    "description": "Limit to only refs/tags",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "heads",
+                    "spelling": "--heads",
+                    "description": "Limit to only refs/heads",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "repoUrl",
+                    "description": "Repository URL",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "refs",
+                    "description": "Optional patterns",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ],
+            "risk": "READ_ONLY"
+        },
+        {
+            "name": "lsTree",
+            "subcommandPath": [
+                "ls-tree"
+            ],
+            "description": "List the contents of a tree object",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "recursive",
+                    "spelling": "-r",
+                    "description": "Recurse into sub-trees",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "treeIsh",
+                    "description": "Tree-ish revision",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "paths",
+                    "description": "Optional paths inside tree",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ],
+            "risk": "READ_ONLY"
+        },
+        {
+            "name": "remoteSetUrl",
+            "subcommandPath": [
+                "remote",
+                "set-url"
+            ],
+            "description": "Changes URLs for the remote",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "remoteName",
+                    "description": "Remote name (e.g. origin)",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "newUrl",
+                    "description": "New remote URL",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        },
+        {
+            "name": "worktreeAdd",
+            "subcommandPath": [
+                "worktree",
+                "add"
+            ],
+            "description": "Create a linked working tree",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "detach",
+                    "spelling": "--detach",
+                    "description": "Detach HEAD at named commit",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "path",
+                    "description": "Path for new worktree",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "commitIsh",
+                    "description": "Commit or branch to check out",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        },
+        {
+            "name": "worktreePrune",
+            "subcommandPath": [
+                "worktree",
+                "prune"
+            ],
+            "description": "Prune working tree information",
+            "outputParser": "identity",
+            "outputType": "String"
+        },
+        {
+            "name": "submoduleInit",
+            "subcommandPath": [
+                "submodule",
+                "init"
+            ],
+            "description": "Initialize submodules",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Submodule paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "submoduleSync",
+            "subcommandPath": [
+                "submodule",
+                "sync"
+            ],
+            "description": "Synchronize submodules remote URL configuration",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "recursive",
+                    "spelling": "--recursive",
+                    "description": "Traverse submodules recursively",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Submodule paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "submoduleUpdate",
+            "subcommandPath": [
+                "submodule",
+                "update"
+            ],
+            "description": "Update registered submodules",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "init",
+                    "spelling": "--init",
+                    "description": "Initialize uninitialized submodules",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "recursive",
+                    "spelling": "--recursive",
+                    "description": "Traverse submodules recursively",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "depth",
+                    "spelling": "--depth",
+                    "description": "Create shallow clone with depth",
+                    "type": "STRING"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Submodule paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "config",
+            "subcommandPath": [
+                "config"
+            ],
+            "description": "Get and set repository or global options",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "file",
+                    "spelling": "-f",
+                    "description": "Use the given config file",
+                    "type": "STRING"
+                },
+                {
+                    "name": "getRegexp",
+                    "spelling": "--get-regexp",
+                    "description": "Get values matching regexp",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "configArgs",
+                    "description": "Config key/regex arguments",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ],
+            "risk": "READ_ONLY"
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "changeDir",
+            "spelling": "-C",
+            "description": "Run as if git was started in path",
+            "type": "STRING"
+        },
+        {
+            "name": "gitDir",
+            "spelling": "--git-dir=",
+            "description": "Set the path to the repository (.git)",
+            "type": "STRING"
+        },
+        {
+            "name": "config",
+            "spelling": "-c",
+            "description": "Pass a configuration parameter (name=value)",
+            "type": "STRING",
+            "repeatable": true
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "300s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

@@ -1,0 +1,97 @@
+{
+    "schemaVersion": 1,
+    "tool": "getfattr",
+    "executable": "getfattr",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "295320e8cfb36775fcd581a59d6fbdcd8493d1cd4724bd88f100daf02f6d14ef",
+    "helpSha256": "fc35739f7f19de1a78bbe187bf721e97bfc7db5ae3c609355eb538f159dce2bc",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Get extended attributes of filesystem objects",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "recursive",
+                    "spelling": "-R",
+                    "description": "List attributes of all files and directories recursively",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noDereference",
+                    "spelling": "-h",
+                    "description": "Do not dereference symbolic links",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "attrName",
+                    "spelling": "-n",
+                    "description": "Dump the value of the named extended attribute",
+                    "type": "STRING"
+                },
+                {
+                    "name": "encoding",
+                    "spelling": "-e",
+                    "description": "Encode values after retrieving them (text, hex, base64)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "absoluteNames",
+                    "spelling": "--absolute-names",
+                    "description": "Do not strip leading slash characters",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Target file or directory paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--absolute-names",
+        "--dump",
+        "--encoding",
+        "--logical",
+        "--match",
+        "--name",
+        "--no-dereference",
+        "--one-file-system",
+        "--only-values",
+        "--recursive",
+        "-L",
+        "-R",
+        "-d",
+        "-e",
+        "-m",
+        "-n"
+    ],
+    "preserveOptionOrder": true
+}

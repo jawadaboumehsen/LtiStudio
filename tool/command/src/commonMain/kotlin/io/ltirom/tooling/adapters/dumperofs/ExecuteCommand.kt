@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.dumperofs
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val E: Boolean = false,
@@ -42,23 +38,23 @@ data class ExecuteCommand(
         if (E) args.add("-e")
         if (S) args.add("-S")
         if (cat) args.add("--cat")
-        device?.let { val value = it
+        device?.let {
             args.add("--device")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
         if (ls) args.add("--ls")
-        nid?.let { val value = it
+        nid?.let {
             args.add("--nid")
-            args.add(value)
+            args.add(it)
         }
-        offset?.let { val value = it
+        offset?.let {
             args.add("--offset")
-            args.add(value)
+            args.add(it)
         }
-        path?.let { val value = it
+        path?.let {
             args.add("--path")
-            args.add(value)
+            args.add(it)
         }
         if (version) args.add("--version")
         for (item in positionalArgs) {

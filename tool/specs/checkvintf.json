@@ -1,0 +1,88 @@
+{
+    "schemaVersion": 1,
+    "tool": "checkvintf",
+    "executable": "checkvintf",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "cb3ab3564cb8dd2b6786b37824bfa6aaf48e7a061fd5bed62b437fbbef0ffe3d",
+    "helpSha256": "d32ae9dd370742ec3c1f9bd315b98a165726a759e399e275e0b9b77709a5455e",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Check VINTF compatibility metadata",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "positionalArgs",
+                    "description": "Additional operands",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "checkCompat",
+            "spelling": "--check-compat",
+            "description": "Check compatibility for files under root directory",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "rootdir",
+            "spelling": "--rootdir=",
+            "description": "Specify root directory for all metadata",
+            "type": "STRING"
+        },
+        {
+            "name": "dirmap",
+            "spelling": "--dirmap",
+            "description": "Map partition to directory",
+            "type": "STRING",
+            "repeatable": true
+        },
+        {
+            "name": "kernel",
+            "spelling": "--kernel",
+            "description": "Specify kernel version and config path",
+            "type": "STRING"
+        },
+        {
+            "name": "property",
+            "spelling": "--property",
+            "description": "Specify sysprop key=value pair",
+            "type": "STRING",
+            "repeatable": true
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--check-one",
+        "--dump-file-list",
+        "--rootdir",
+        "-D",
+        "-c"
+    ],
+    "preserveOptionOrder": true
+}

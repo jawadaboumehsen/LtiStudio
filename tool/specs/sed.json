@@ -1,0 +1,82 @@
+{
+    "schemaVersion": 1,
+    "tool": "sed",
+    "executable": "sed",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "23f70dd6496d75419823039e1cebf95a2fd0508c6dfec72ac2352f7e08391dd5",
+    "helpSha256": "d35f63878ef87c143d4958ea790a1866986a67861e72ba6d23ea5c407e385414",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Stream editor for filtering and transforming text",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "quiet",
+                    "spelling": "-n",
+                    "description": "Suppress automatic printing of pattern space",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "inPlace",
+                    "spelling": "-i",
+                    "description": "Edit files in place",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "script",
+                    "description": "Sed script expression",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--debug",
+        "--follow-symlinks",
+        "--null-data",
+        "--posix",
+        "--quiet",
+        "--sandbox",
+        "--separate",
+        "--unbuffered",
+        "-n",
+        "-s",
+        "-u",
+        "-z"
+    ],
+    "preserveOptionOrder": true
+}

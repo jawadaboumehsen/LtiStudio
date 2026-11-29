@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class WaitForUseCase(private val repository: ToolRepository) {
 
@@ -35,6 +34,6 @@ class WaitForUseCase(private val repository: ToolRepository) {
             useUsb = useUsb,
             state = state
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

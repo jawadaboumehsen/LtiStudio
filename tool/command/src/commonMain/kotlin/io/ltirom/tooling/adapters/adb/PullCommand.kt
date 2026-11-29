@@ -7,9 +7,6 @@ import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class PullCommand(
     val compression: String? = null,
@@ -45,36 +42,36 @@ data class PullCommand(
         val args = mutableListOf<String>()
         if (exitOnWriteError) args.add("--exit-on-write-error")
         if (listenAll) args.add("-a")
-        oneDevice?.let { val value = it
+        oneDevice?.let {
             args.add("--one-device")
-            args.add(value)
+            args.add(it)
         }
-        serial?.let { val value = it
+        serial?.let {
             args.add("-s")
-            args.add(value)
+            args.add(it)
         }
-        serverHost?.let { val value = it
+        serverHost?.let {
             args.add("-H")
-            args.add(value)
+            args.add(it)
         }
-        serverPort?.let { val value = it
+        serverPort?.let {
             args.add("-P")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        serverSocket?.let { val value = it
+        serverSocket?.let {
             args.add("-L")
-            args.add(value)
+            args.add(it)
         }
-        transportId?.let { val value = it
+        transportId?.let {
             args.add("-t")
-            args.add(value)
+            args.add(it)
         }
         if (useTcp) args.add("-e")
         if (useUsb) args.add("-d")
         args.add("pull")
-        compression?.let { val value = it
+        compression?.let {
             args.add("-z")
-            args.add(value)
+            args.add(it)
         }
         if (disableCompression) args.add("-Z")
         if (preserveMetadata) args.add("-a")

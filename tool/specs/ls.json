@@ -1,0 +1,135 @@
+{
+    "schemaVersion": 1,
+    "tool": "ls",
+    "executable": "ls",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "2726eb35864608ff34969fbf45ef4afcbba95eefed5ce5653c9c0124c4cd26cf",
+    "helpSha256": "8e7e298167c78ae1b0eef975e7580da13867f848971bcf81353cd3d1e3b2ed76",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "List directory contents",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "onePerLine",
+                    "spelling": "-1",
+                    "description": "List one file per line",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "directory",
+                    "spelling": "-d",
+                    "description": "List directories themselves, not their contents",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "longFormat",
+                    "spelling": "-l",
+                    "description": "Use a long listing format",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Paths to list",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--all",
+        "--almost-all",
+        "--author",
+        "--block-size",
+        "--classify",
+        "--color",
+        "--context",
+        "--dereference",
+        "--dereference-command-line",
+        "--dereference-command-line-symlink-to-dir",
+        "--directory",
+        "--dired",
+        "--escape",
+        "--file-type",
+        "--format",
+        "--full-time",
+        "--group-directories-first",
+        "--hide",
+        "--hide-control-chars",
+        "--human-readable",
+        "--hyperlink",
+        "--ignore",
+        "--ignore-backups",
+        "--indicator-style",
+        "--inode",
+        "--kibibytes",
+        "--literal",
+        "--no-group",
+        "--numeric-uid-gid",
+        "--quote-name",
+        "--quoting-style",
+        "--recursive",
+        "--reverse",
+        "--show-control-chars",
+        "--si",
+        "--size",
+        "--sort",
+        "--tabsize",
+        "--time",
+        "--time-style",
+        "--width",
+        "--zero",
+        "-A",
+        "-B",
+        "-D",
+        "-F",
+        "-G",
+        "-H",
+        "-I",
+        "-L",
+        "-N",
+        "-Q",
+        "-R",
+        "-T",
+        "-Z",
+        "-a",
+        "-b",
+        "-d",
+        "-i",
+        "-k",
+        "-n",
+        "-p",
+        "-q",
+        "-r",
+        "-s",
+        "-w"
+    ],
+    "preserveOptionOrder": true
+}

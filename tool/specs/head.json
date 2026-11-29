@@ -1,0 +1,73 @@
+{
+    "schemaVersion": 1,
+    "tool": "head",
+    "executable": "head",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "2f990e7472d0c4dc6826c4afd827c61288d8a7f5e12debe8b116a99eeab7b83e",
+    "helpSha256": "458a5871126d2bc8d4e483bb5d6934ed5d45e115f8183cc913cd59f96ca85cd0",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Output the first part of files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "lines",
+                    "spelling": "-n",
+                    "description": "Print the first NUM lines",
+                    "type": "STRING"
+                },
+                {
+                    "name": "bytes",
+                    "spelling": "-c",
+                    "description": "Print the first NUM bytes",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--bytes",
+        "--lines",
+        "--quiet",
+        "--verbose",
+        "--zero-terminated",
+        "-c",
+        "-n",
+        "-q",
+        "-v",
+        "-z"
+    ],
+    "preserveOptionOrder": true
+}

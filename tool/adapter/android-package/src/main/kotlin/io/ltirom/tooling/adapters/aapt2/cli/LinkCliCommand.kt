@@ -4,13 +4,11 @@ package io.ltirom.tooling.adapters.aapt2.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
-import com.github.ajalt.clikt.parameters.options.*
-import com.github.ajalt.clikt.parameters.arguments.*
-import com.github.ajalt.clikt.parameters.types.*
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.flag
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.aapt2.*
+import io.ltirom.tooling.adapters.aapt2.LinkUseCase
 
 class LinkCliCommand(
     private val useCase: LinkUseCase,
@@ -91,7 +89,7 @@ class LinkCliCommand(
     val strictVisibility: Boolean by option("--strict-visibility", help = "Do not allow overlays with different visibility levels.").flag()
     val targetSdkVersion: Boolean by option("--target-sdk-version", help = "arg                          Default target SDK version to use for AndroidManifest.xml.").flag()
     val traceFolder: Boolean by option("--trace-folder", help = "arg                                Generate systrace json trace fragment to specified folder.").flag()
-    val value0: Boolean by option("--value0", "-0", help = "arg                                            File suffix not to compress.").flag()
+    val value0: Boolean by option("--value0", help = "arg                                            File suffix not to compress.").flag()
     val versionCode: Boolean by option("--version-code", help = "arg                                Version code (integer) to inject into the AndroidManifest.xml if none is").flag()
     val versionCodeMajor: Boolean by option("--version-code-major", help = "arg                          Version code major (integer) to inject into the AndroidManifest.xml if none is").flag()
     val versionName: Boolean by option("--version-name", help = "arg                                Version name to inject into the AndroidManifest.xml if none is present.").flag()

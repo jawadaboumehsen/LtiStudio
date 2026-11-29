@@ -36,17 +36,17 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value)
+            args.add(it)
         }
         for (item in partition) {
             args.add("--partition")
             args.add(item)
         }
-        slot?.let { val value = it
+        slot?.let {
             args.add("--slot")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

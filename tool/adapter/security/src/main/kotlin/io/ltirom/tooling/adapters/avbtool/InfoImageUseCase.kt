@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class InfoImageUseCase(private val repository: ToolRepository) {
 
@@ -23,6 +22,6 @@ class InfoImageUseCase(private val repository: ToolRepository) {
             output = output,
             outputPubkey = outputPubkey
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

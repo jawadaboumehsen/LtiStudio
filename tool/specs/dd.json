@@ -1,0 +1,46 @@
+{
+    "schemaVersion": 1,
+    "tool": "dd",
+    "executable": "dd",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "12ad2eac319076241332f01205749b7a2ede42c07a95ea0f789cbcc31cf60512",
+    "helpSha256": "f66e4575c653972b3f038a9ebb2d47e8a6c0ecd7fe35ff6c478c0f3463d7f19f",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Convert and copy a file",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "operands",
+                    "description": "key=value operands (if=, of=, bs=, count=, skip=)",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity"
+}

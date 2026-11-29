@@ -1,0 +1,67 @@
+{
+    "schemaVersion": 1,
+    "tool": "python3",
+    "executable": "python3",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+    "helpSha256": "f460f224915894214b72fe04cb3caf0e078f3bedda5f734daa164804c26d0c00",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Run Python 3 interpreter or script",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "isolated",
+                    "spelling": "-I",
+                    "description": "Isolate Python from user site and environment",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "command",
+                    "spelling": "-c",
+                    "description": "Execute Python code string",
+                    "type": "STRING"
+                },
+                {
+                    "name": "module",
+                    "spelling": "-m",
+                    "description": "Run library module as script",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "scriptArgs",
+                    "description": "Script path and arguments",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

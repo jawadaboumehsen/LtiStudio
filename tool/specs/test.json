@@ -1,0 +1,97 @@
+{
+    "schemaVersion": 1,
+    "tool": "test",
+    "executable": "test",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "f789529392eab055ddbd6d4e3f44f6499ce7706ed623078c704406bc9f085b53",
+    "helpSha256": "15c2684a0e85aaf7b517914d92788f7c0a0863fee76861b2fd73acf93fa8b650",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Check file types and compare values",
+            "outputParser": "default",
+            "outputType": "Boolean",
+            "options": [
+                {
+                    "name": "exists",
+                    "spelling": "-e",
+                    "description": "File exists",
+                    "type": "STRING"
+                },
+                {
+                    "name": "regularFile",
+                    "spelling": "-f",
+                    "description": "File exists and is a regular file",
+                    "type": "STRING"
+                },
+                {
+                    "name": "directory",
+                    "spelling": "-d",
+                    "description": "File exists and is a directory",
+                    "type": "STRING"
+                },
+                {
+                    "name": "readable",
+                    "spelling": "-r",
+                    "description": "File exists and read permission is granted",
+                    "type": "STRING"
+                },
+                {
+                    "name": "nonEmpty",
+                    "spelling": "-s",
+                    "description": "File exists and has a size greater than zero",
+                    "type": "STRING"
+                },
+                {
+                    "name": "executable",
+                    "spelling": "-x",
+                    "description": "File exists and execute permission is granted",
+                    "type": "STRING"
+                },
+                {
+                    "name": "nonZeroString",
+                    "spelling": "-n",
+                    "description": "String length is nonzero",
+                    "type": "STRING"
+                },
+                {
+                    "name": "zeroString",
+                    "spelling": "-z",
+                    "description": "String length is zero",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "operands",
+                    "description": "Additional expression operands",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Expression evaluated to true",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Expression evaluated to false",
+            "isSuccess": true
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "default",
+    "preserveOptionOrder": true
+}

@@ -47,6 +47,6 @@ class WipeSuperUseCase(private val repository: ToolRepository) {
             wipeUserdata = wipeUserdata,
             image = image
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

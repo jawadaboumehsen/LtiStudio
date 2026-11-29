@@ -1,0 +1,3 @@
+dumpe2fs 1.47.0 (5-Feb-2023)
+dumpe2fs: invalid option -- '-'
+Usage: dumpe2fs [-bfghimxV] [-o superblock=<num>] [-o blocksize=<num>] device

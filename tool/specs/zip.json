@@ -1,0 +1,136 @@
+{
+    "schemaVersion": 1,
+    "tool": "zip",
+    "executable": "zip",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "7e79c60c3d1e182664a1bce9a70a13462e5da4a087ae5aa75950695ce7431b0a",
+    "helpSha256": "37226d5d4f3b9bc34c893b48584190ee0654654f279e227bcc5e27633e70733f",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Package and compress (archive) files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "store",
+                    "spelling": "-0",
+                    "description": "Store only (compression level 0)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level1",
+                    "spelling": "-1",
+                    "description": "Compress faster (level 1)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level2",
+                    "spelling": "-2",
+                    "description": "Compression level 2",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level3",
+                    "spelling": "-3",
+                    "description": "Compression level 3",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level4",
+                    "spelling": "-4",
+                    "description": "Compression level 4",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level5",
+                    "spelling": "-5",
+                    "description": "Compression level 5",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level6",
+                    "spelling": "-6",
+                    "description": "Compression level 6",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level7",
+                    "spelling": "-7",
+                    "description": "Compression level 7",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level8",
+                    "spelling": "-8",
+                    "description": "Compression level 8",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "level9",
+                    "spelling": "-9",
+                    "description": "Compress better (level 9)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noExtra",
+                    "spelling": "-X",
+                    "description": "Do not save extra file attributes",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "recursePaths",
+                    "spelling": "-r",
+                    "description": "Recurse into directories",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "exclude",
+                    "spelling": "-x",
+                    "description": "Exclude the following names",
+                    "type": "STRING",
+                    "repeatable": true,
+                    "afterArguments": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "zipfile",
+                    "description": "Output ZIP archive path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Input files or directories",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

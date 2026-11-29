@@ -1,0 +1,111 @@
+{
+    "schemaVersion": 1,
+    "tool": "tar",
+    "executable": "tar",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c",
+    "helpSha256": "deb7f76fdb50a141ca14fcbca2e9f2340c98ea05ea08df5b19fee547da0f9d07",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Create, inspect, or extract tar archives",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "format",
+                    "spelling": "-H",
+                    "description": "Create archive of the given format (e.g. ustar)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "createFile",
+                    "spelling": "-cf",
+                    "description": "Create a new archive at file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "extractFile",
+                    "spelling": "-xf",
+                    "description": "Extract files from archive path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "listFile",
+                    "spelling": "-tf",
+                    "description": "List contents of archive path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "directory",
+                    "spelling": "-C",
+                    "description": "Change to directory before operating",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "members",
+                    "description": "Archive members or source paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "sort",
+            "spelling": "--sort=",
+            "description": "Sort directory entries according to ORDER",
+            "type": "STRING"
+        },
+        {
+            "name": "mtime",
+            "spelling": "--mtime=",
+            "description": "Set mtime for added files from DATE-OR-FILE",
+            "type": "STRING"
+        },
+        {
+            "name": "owner",
+            "spelling": "--owner=",
+            "description": "Force NAME as owner for added files",
+            "type": "STRING"
+        },
+        {
+            "name": "group",
+            "spelling": "--group=",
+            "description": "Force NAME as group for added files",
+            "type": "STRING"
+        },
+        {
+            "name": "numericOwner",
+            "spelling": "--numeric-owner",
+            "description": "Always use numbers for user/group names",
+            "type": "BOOLEAN"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

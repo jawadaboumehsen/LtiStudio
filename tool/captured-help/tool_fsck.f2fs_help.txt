@@ -1,0 +1,29 @@
+Error: Unknown option
+
+Usage: fsck.f2fs [options] device
+[options]:
+  -a check/fix potential corruption, reported by f2fs
+  -c <num-cache-entry>  set number of cache entries (default 0)
+  -m <max-hash-collision>  set max cache hash collision (default 16)
+  -C encoding[:flag1,flag2] Set options for enabling casefolding
+  -d debug level [default:0]
+  -f check/fix entire partition
+  -g add default options
+  -H support write hint
+  -l show superblock/checkpoint
+  -M show a file map
+  -O feature1[feature2,feature3,...] e.g. "encrypt"
+  -p preen mode [default:0 the same as -a [0|1|2]]
+  -S sparse_mode
+  -t show directory tree
+  -q preserve quota limits
+  -y fix all the time
+  -N answer "No" for all questions
+  -V print the version number and exit
+  --dry-run do not really fix corruptions
+  --no-kernel-check skips detecting kernel change
+  --kernel-check checks kernel change
+  --debug-cache to debug cache when -c is used
+  --nolinear-lookup=X X=1: disable linear lookup, X=0: enable linear lookup. For android case, it will disable linear lookup by default
+  --fault_injection=%d to enable fault injection with specified injection rate
+  --fault_type=%d to configure enabled fault injection type

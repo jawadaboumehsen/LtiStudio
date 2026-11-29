@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class ResizeImageUseCase(private val repository: ToolRepository) {
 
@@ -19,6 +18,6 @@ class ResizeImageUseCase(private val repository: ToolRepository) {
             image = image,
             partitionSize = partitionSize
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class PairUseCase(private val repository: ToolRepository) {
 
@@ -35,6 +34,6 @@ class PairUseCase(private val repository: ToolRepository) {
             useUsb = useUsb,
             args = args
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

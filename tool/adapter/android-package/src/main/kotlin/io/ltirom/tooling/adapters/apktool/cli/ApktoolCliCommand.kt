@@ -7,7 +7,20 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.apktool.*
+import io.ltirom.tooling.adapters.apktool.BUseCase
+import io.ltirom.tooling.adapters.apktool.BuildUseCase
+import io.ltirom.tooling.adapters.apktool.CfUseCase
+import io.ltirom.tooling.adapters.apktool.CleanFrameworksUseCase
+import io.ltirom.tooling.adapters.apktool.DUseCase
+import io.ltirom.tooling.adapters.apktool.DecodeUseCase
+import io.ltirom.tooling.adapters.apktool.HelpUseCase
+import io.ltirom.tooling.adapters.apktool.IfCommandUseCase
+import io.ltirom.tooling.adapters.apktool.InstallFrameworkUseCase
+import io.ltirom.tooling.adapters.apktool.LfUseCase
+import io.ltirom.tooling.adapters.apktool.ListFrameworksUseCase
+import io.ltirom.tooling.adapters.apktool.PrUseCase
+import io.ltirom.tooling.adapters.apktool.PublicizeResourcesUseCase
+import io.ltirom.tooling.adapters.apktool.VersionUseCase
 
 class ApktoolCliCommand(
     private val repository: ToolRepository,

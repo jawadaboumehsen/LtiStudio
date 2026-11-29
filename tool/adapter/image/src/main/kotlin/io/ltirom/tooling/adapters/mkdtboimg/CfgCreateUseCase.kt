@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.mkdtboimg
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class CfgCreateUseCase(private val repository: ToolRepository) {
 
@@ -17,6 +16,6 @@ class CfgCreateUseCase(private val repository: ToolRepository) {
             dtbDir = dtbDir,
             help = help
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

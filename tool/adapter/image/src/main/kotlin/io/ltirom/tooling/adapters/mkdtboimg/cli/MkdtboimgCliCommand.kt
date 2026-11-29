@@ -7,7 +7,10 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.mkdtboimg.*
+import io.ltirom.tooling.adapters.mkdtboimg.CfgCreateUseCase
+import io.ltirom.tooling.adapters.mkdtboimg.CreateUseCase
+import io.ltirom.tooling.adapters.mkdtboimg.DumpUseCase
+import io.ltirom.tooling.adapters.mkdtboimg.HelpUseCase
 
 class MkdtboimgCliCommand(
     private val repository: ToolRepository,

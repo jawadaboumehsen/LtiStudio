@@ -1,0 +1,79 @@
+{
+    "schemaVersion": 1,
+    "tool": "dtc",
+    "executable": "dtc",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "0ef74efe9f0de6c50a9792050247e55a18e0f674219bd4bb09927cd3c653f388",
+    "helpSha256": "bd7722bcda8c448d1f173105fbb11386d6b64cf9cbaf0f0d3d5085f3df7e7906",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Device Tree Compiler",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "quiet",
+                    "spelling": "-q",
+                    "description": "Quiet warnings",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "inFormat",
+                    "spelling": "-I",
+                    "description": "Input format (dtb, dts, fs)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "outFormat",
+                    "spelling": "-O",
+                    "description": "Output format (dtb, dts, asm)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "outFile",
+                    "spelling": "-o",
+                    "description": "Output file path",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "inputFile",
+                    "description": "Input DTB/DTS path",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--in-format",
+        "--quiet",
+        "-I",
+        "-q"
+    ],
+    "preserveOptionOrder": true
+}

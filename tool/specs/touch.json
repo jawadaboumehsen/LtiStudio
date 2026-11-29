@@ -1,0 +1,77 @@
+{
+    "schemaVersion": 1,
+    "tool": "touch",
+    "executable": "touch",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "7b8215bcfe35218b0c084d89a2e0c42d921b94a7d92af525e72bbb460c68b9dc",
+    "helpSha256": "9975b20c2a06b9d594a2ed4d7b0774e2315b461e6d1c5c40e44efc920cfa7ec3",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Create empty file or update file timestamps",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "noCreate",
+                    "spelling": "-c",
+                    "description": "Do not create any files",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "date",
+                    "spelling": "-d",
+                    "description": "Parse STRING and use it instead of current time",
+                    "type": "STRING"
+                },
+                {
+                    "name": "noDereference",
+                    "spelling": "-h",
+                    "description": "Affect each symbolic link instead of referenced file",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Target file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--date",
+        "--no-create",
+        "--no-dereference",
+        "--reference",
+        "--time",
+        "-c",
+        "-d",
+        "-r"
+    ],
+    "preserveOptionOrder": true
+}

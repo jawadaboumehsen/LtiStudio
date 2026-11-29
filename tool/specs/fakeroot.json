@@ -1,0 +1,61 @@
+{
+    "schemaVersion": 1,
+    "tool": "fakeroot",
+    "executable": "fakeroot",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "2a63bcb741daf36f2859bb9fa6559b7e68edb5af7ac22a85ca8b0607f94a1a15",
+    "helpSha256": "03de3cc8e3faec4ac66937f04627fe5187491aa76ecd0b29a8532eafaeb2f8a4",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Run a command in a fake root environment for file manipulation",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of fakeroot options",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "wrappedCommand",
+                    "description": "Wrapped executable path or name",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "wrappedArgs",
+                    "description": "Arguments for wrapped command",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity"
+}

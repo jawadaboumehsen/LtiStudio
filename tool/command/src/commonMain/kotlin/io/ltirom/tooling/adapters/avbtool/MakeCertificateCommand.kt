@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class MakeCertificateCommand(
     val authorityKey: String? = null,
@@ -35,44 +31,44 @@ data class MakeCertificateCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("make_certificate")
-        authorityKey?.let { val value = it
+        authorityKey?.let {
             args.add("--authority_key")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value)
+            args.add(it)
         }
-        signingHelper?.let { val value = it
+        signingHelper?.let {
             args.add("--signing_helper")
-            args.add(value)
+            args.add(it)
         }
-        signingHelperWithFiles?.let { val value = it
+        signingHelperWithFiles?.let {
             args.add("--signing_helper_with_files")
-            args.add(value)
+            args.add(it)
         }
-        subject?.let { val value = it
+        subject?.let {
             args.add("--subject")
-            args.add(value)
+            args.add(it)
         }
         if (subjectIsIntermediateAuthority) args.add("--subject_is_intermediate_authority")
-        subjectKey?.let { val value = it
+        subjectKey?.let {
             args.add("--subject_key")
-            args.add(value)
+            args.add(it)
         }
-        subjectKeyVersion?.let { val value = it
+        subjectKeyVersion?.let {
             args.add("--subject_key_version")
-            args.add(value)
+            args.add(it)
         }
-        usage?.let { val value = it
+        usage?.let {
             args.add("--usage")
-            args.add(value)
+            args.add(it)
         }
         if (usageForUnlock) args.add("--usage_for_unlock")
         return args

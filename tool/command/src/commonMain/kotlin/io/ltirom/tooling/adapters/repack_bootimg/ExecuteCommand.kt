@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.repack_bootimg
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val dstBootimg: String? = null,
@@ -34,9 +30,9 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        dstBootimg?.let { val value = it
+        dstBootimg?.let {
             args.add("--dst_bootimg")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
         if (local) args.add("--local")
@@ -44,9 +40,9 @@ data class ExecuteCommand(
             args.add("--ramdisk_add")
             args.add(item)
         }
-        srcBootimg?.let { val value = it
+        srcBootimg?.let {
             args.add("--src_bootimg")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

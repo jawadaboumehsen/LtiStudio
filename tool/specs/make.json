@@ -1,0 +1,98 @@
+{
+    "schemaVersion": 1,
+    "tool": "make",
+    "executable": "make",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "d78b8f1d099fbcfb6f2f49ab87223b9b68fb3956642f92d6ec6de812e8afa965",
+    "helpSha256": "066fc32da9ac1e296adbc84bc917ef93d4b619fbbebc6b06f7cd8117d49f581b",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "GNU make utility to maintain groups of programs",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "jobs",
+                    "spelling": "-j",
+                    "description": "Allow N jobs at once",
+                    "type": "STRING",
+                    "attached": true
+                },
+                {
+                    "name": "directory",
+                    "spelling": "-C",
+                    "description": "Change to DIRECTORY before reading makefiles",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "targets",
+                    "description": "Make targets or variable assignments",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "600s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--always-make",
+        "--check-symlink-times",
+        "--debug",
+        "--environment-overrides",
+        "--ignore-errors",
+        "--just-print",
+        "--keep-going",
+        "--no-builtin-rules",
+        "--no-builtin-variables",
+        "--no-keep-going",
+        "--no-print-directory",
+        "--no-silent",
+        "--print-data-base",
+        "--print-directory",
+        "--question",
+        "--silent",
+        "--touch",
+        "--trace",
+        "--warn-undefined-variables",
+        "-B",
+        "-L",
+        "-R",
+        "-S",
+        "-e",
+        "-i",
+        "-k",
+        "-n",
+        "-p",
+        "-q",
+        "-r",
+        "-s",
+        "-t",
+        "-v",
+        "-w"
+    ],
+    "preserveOptionOrder": true
+}

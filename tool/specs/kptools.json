@@ -1,0 +1,132 @@
+{
+    "schemaVersion": 1,
+    "tool": "kptools",
+    "executable": "kptools",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "6b9a56ac7db12ae1b76e6580ee52784019d6766453505d491a1ae39263205956",
+    "helpSha256": "54ce92f4b8b76e8280ed9f42616e03a6586d3bf1d84f088e1f0f7f614bf5f694",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "KernelPatch kernel image patching and inspection utility",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "list",
+                    "spelling": "-l",
+                    "description": "Print all patch information of kernel image",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "patch",
+                    "spelling": "-p",
+                    "description": "Patch or update kernel image",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "unpatch",
+                    "spelling": "-u",
+                    "description": "Unpatch patched kernel image",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "image",
+                    "spelling": "-i",
+                    "description": "Kernel image path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "kpimg",
+                    "spelling": "-k",
+                    "description": "KernelPatch kpimg path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "superKey",
+                    "spelling": "-s",
+                    "description": "Set superkey string",
+                    "type": "STRING",
+                    "valueType": "secret",
+                    "redact": true
+                },
+                {
+                    "name": "skeyFd",
+                    "spelling": "--skey-fd",
+                    "description": "Read superkey from file descriptor",
+                    "type": "STRING",
+                    "valueType": "secret",
+                    "redact": true
+                },
+                {
+                    "name": "output",
+                    "spelling": "-o",
+                    "description": "Patched output image path",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "positionalArgs",
+                    "description": "Additional operands",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--embed-extra-path",
+        "--embeded-extra-name",
+        "--extra-args",
+        "--extra-detach",
+        "--extra-event",
+        "--extra-name",
+        "--extra-type",
+        "--image",
+        "--kpatch",
+        "--kpimg",
+        "--out",
+        "--root-skey",
+        "--root-skey-fd",
+        "--show-secrets",
+        "--skey",
+        "--skey-fd",
+        "-A",
+        "-D",
+        "-E",
+        "-K",
+        "-M",
+        "-N",
+        "-S",
+        "-T",
+        "-V",
+        "-i",
+        "-k",
+        "-o",
+        "-s"
+    ],
+    "preserveOptionOrder": true
+}

@@ -1,0 +1,50 @@
+{
+    "schemaVersion": 1,
+    "tool": "printenv",
+    "executable": "printenv",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "7522ab6ff863af560dc7ffc55e534d75b828c36972a60016a85db25a66d8c2de",
+    "helpSha256": "e582b888a891bd55d7727a0c6f60e441ea3eae1bda818d2c1260aa22a57ea1a0",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Print all or part of environment",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "variable",
+                    "description": "Environment variable name",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--null",
+        "-0"
+    ]
+}

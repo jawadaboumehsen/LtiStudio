@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.aapt2
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class DiffCommand(
     val help: Boolean = false,
@@ -26,7 +22,7 @@ data class DiffCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()

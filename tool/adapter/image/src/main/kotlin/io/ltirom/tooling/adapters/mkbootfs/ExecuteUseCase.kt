@@ -23,6 +23,6 @@ class ExecuteUseCase(private val repository: ToolRepository) {
             nodes = nodes,
             positionalArgs = positionalArgs
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

@@ -1,0 +1,61 @@
+{
+    "schemaVersion": 1,
+    "tool": "rsync",
+    "executable": "rsync",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "6b4fb867cb49d0332b72b234656311c807ab68b0537905fda7a3e7481a139f16",
+    "helpSha256": "737bed8c04fdbe7d88da04c10aa6380a6eb12819582c927b23ef0b50a52808cb",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Synchronize files and directories",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "archive",
+                    "spelling": "-a",
+                    "description": "Archive mode (recursive, preserve links/perms/times/owners)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "delete",
+                    "spelling": "--delete",
+                    "description": "Delete extraneous files from destination directory",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Source(s) and destination path",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

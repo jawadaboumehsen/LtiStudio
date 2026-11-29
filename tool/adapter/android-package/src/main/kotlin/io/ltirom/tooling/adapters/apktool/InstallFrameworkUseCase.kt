@@ -65,6 +65,6 @@ class InstallFrameworkUseCase(private val repository: ToolRepository) {
             verbose = verbose,
             apkFile = apkFile
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

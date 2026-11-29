@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.make_f2fs
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class ExecuteUseCase(private val repository: ToolRepository) {
 
@@ -53,6 +52,6 @@ class ExecuteUseCase(private val repository: ToolRepository) {
             Z = Z,
             positionalArgs = positionalArgs
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

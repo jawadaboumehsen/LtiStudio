@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.fastboot
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class DevicesUseCase(private val repository: ToolRepository) {
 
@@ -45,6 +44,6 @@ class DevicesUseCase(private val repository: ToolRepository) {
             verboseMode = verboseMode,
             wipeUserdata = wipeUserdata
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

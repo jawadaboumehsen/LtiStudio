@@ -1,0 +1,70 @@
+{
+    "schemaVersion": 1,
+    "tool": "java",
+    "executable": "java",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "8fa62e1fd852e1b127dd3298ef276cb7ee12ad9d07f6c311dae1ae28ce896a5b",
+    "helpSha256": "fd7a4e21b57047ce6496b349cf002f2e7b7b06da8c6c43ca723c4fa23b55a8e0",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Launch a Java application",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "jar",
+                    "spelling": "-jar",
+                    "description": "Execute program packaged in a JAR file",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "appArgs",
+                    "description": "Arguments passed to the Java application",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--add-modules",
+        "--class-path",
+        "--describe-module",
+        "--disable-",
+        "--dry-run",
+        "--enable-native-access",
+        "--enable-preview",
+        "--help-extra",
+        "--list-modules",
+        "--module-path",
+        "--show-module-resolution",
+        "--show-version",
+        "--upgrade-module-path",
+        "--validate-modules"
+    ]
+}

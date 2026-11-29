@@ -35,15 +35,22 @@ fun main(args: Array<String>) {
     when (command) {
         "extract" -> {
             println("Extracting tool specs...")
+            val onlyTools = args.getOrNull(1)
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.map { requested ->
+                    ToolId.entries.firstOrNull { it.logicalName == requested }
+                        ?: error("Unknown tool '$requested'")
+                }
+                ?.toSet()
+                ?.takeIf { it.isNotEmpty() }
             Compiler.runExtraction(
                 toolsBinDir = toolsBinDir,
                 projectRoot = projectRoot,
                 capturedHelpDir = capturedHelpDir,
                 draftsDir = draftsDir,
-                onlyTool = args.getOrNull(1)?.let { requested ->
-                    ToolId.entries.firstOrNull { it.logicalName == requested }
-                        ?: error("Unknown tool '$requested'")
-                }
+                onlyTools = onlyTools
             )
         }
         "generate" -> {

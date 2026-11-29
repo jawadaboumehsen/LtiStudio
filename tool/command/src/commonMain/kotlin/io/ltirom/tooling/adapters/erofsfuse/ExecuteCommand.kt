@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.erofsfuse
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val D: Boolean = false,
@@ -45,18 +41,18 @@ data class ExecuteCommand(
             args.add(item)
         }
         if (S) args.add("-s")
-        dbglevel?.let { val value = it
+        dbglevel?.let {
             args.add("--dbglevel")
-            args.add(value)
+            args.add(it)
         }
-        device?.let { val value = it
+        device?.let {
             args.add("--device")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
-        offset?.let { val value = it
+        offset?.let {
             args.add("--offset")
-            args.add(value)
+            args.add(it)
         }
         if (version) args.add("--version")
         for (item in positionalArgs) {

@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.fastboot
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class ResizeLogicalPartitionUseCase(private val repository: ToolRepository) {
 
@@ -49,6 +48,6 @@ class ResizeLogicalPartitionUseCase(private val repository: ToolRepository) {
             name = name,
             size = size
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

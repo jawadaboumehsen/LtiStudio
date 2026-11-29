@@ -1,0 +1,21 @@
+Usage: sdat2img.py <transfer_list> <system_new_file> [system_img]
+
+    <transfer_list>: transfer list file
+    <system_new_file>: system new dat file
+    [system_img]: output system image
+
+
+Visit xda thread for more information.
+
+Press ENTER to exit...Traceback (most recent call last):
+  File "sdat2img.py", line 125, in <module>
+    NEW_DATA_FILE = str(sys.argv[2])
+                        ~~~~~~~~^^^
+IndexError: list index out of range
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "sdat2img.py", line 135, in <module>
+    input('Press ENTER to exit...')
+EOFError: EOF when reading a line

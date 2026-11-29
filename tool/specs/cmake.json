@@ -1,0 +1,131 @@
+{
+    "schemaVersion": 1,
+    "tool": "cmake",
+    "executable": "cmake",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "1c5227af4edd22d8d689def545e18ee458260c0fd579eba2187967f38817e638",
+    "helpSha256": "fedfbe9c155b83b17b3306947842a062dc085948010ace7858182d4e76bef374",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Cross-platform build system generator and driver",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "sourceDir",
+                    "spelling": "-S",
+                    "description": "Explicitly specify a source directory",
+                    "type": "STRING"
+                },
+                {
+                    "name": "buildDir",
+                    "spelling": "-B",
+                    "description": "Explicitly specify a build directory",
+                    "type": "STRING"
+                },
+                {
+                    "name": "defines",
+                    "spelling": "-D",
+                    "description": "Create or update a CMake cache entry (<var>=<value>)",
+                    "type": "STRING",
+                    "repeatable": true,
+                    "attached": true
+                },
+                {
+                    "name": "build",
+                    "spelling": "--build",
+                    "description": "Build a CMake-generated project binary tree",
+                    "type": "STRING"
+                },
+                {
+                    "name": "jobs",
+                    "spelling": "-j",
+                    "description": "Allow N parallel build jobs",
+                    "type": "STRING",
+                    "attached": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "positionalArgs",
+                    "description": "Additional cmake arguments or paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "600s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--build",
+        "--check-system-vars",
+        "--compile-no-warning-as-error",
+        "--debug-find",
+        "--debug-find-pkg",
+        "--debug-find-var",
+        "--debug-output",
+        "--debug-trycompile",
+        "--find-package",
+        "--fresh",
+        "--graphviz",
+        "--help-command",
+        "--help-command-list",
+        "--help-commands",
+        "--help-full",
+        "--help-manual",
+        "--help-manual-list",
+        "--help-module",
+        "--help-module-list",
+        "--help-modules",
+        "--help-policies",
+        "--help-policy",
+        "--help-policy-list",
+        "--help-properties",
+        "--help-property",
+        "--help-property-list",
+        "--help-variable",
+        "--help-variable-list",
+        "--help-variables",
+        "--install",
+        "--install-prefix",
+        "--list-presets",
+        "--log-context",
+        "--log-level",
+        "--no-warn-unused-cli",
+        "--open",
+        "--preset",
+        "--profiling-format",
+        "--profiling-output",
+        "--system-information",
+        "--toolchain",
+        "--trace",
+        "--trace-expand",
+        "--trace-format",
+        "--trace-redirect",
+        "--trace-source",
+        "--warn-uninitialized"
+    ],
+    "preserveOptionOrder": true
+}

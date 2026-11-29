@@ -1,0 +1,54 @@
+{
+    "schemaVersion": 1,
+    "tool": "echo",
+    "executable": "echo",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "5c63567e30e1e9c99aabecc1b87a3780b3c134e3854de88c4ed48bedab736bf7",
+    "helpSha256": "d795be17d326baa71d42728cc4ece6cfb61e072c1ba2031f08adef435e3493e3",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Output text arguments",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "noNewline",
+                    "spelling": "-n",
+                    "description": "Do not output the trailing newline",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "textArgs",
+                    "description": "Strings to output",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity"
+}

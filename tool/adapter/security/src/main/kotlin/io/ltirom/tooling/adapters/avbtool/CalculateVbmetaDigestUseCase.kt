@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class CalculateVbmetaDigestUseCase(private val repository: ToolRepository) {
 
@@ -23,6 +22,6 @@ class CalculateVbmetaDigestUseCase(private val repository: ToolRepository) {
             image = image,
             output = output
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

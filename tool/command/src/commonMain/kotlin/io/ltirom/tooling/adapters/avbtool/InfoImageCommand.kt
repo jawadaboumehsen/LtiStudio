@@ -41,17 +41,17 @@ data class InfoImageCommand(
         args.add("info_image")
         if (cert) args.add("--cert")
         if (help) args.add("--help")
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value)
+            args.add(it)
         }
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value)
+            args.add(it)
         }
-        outputPubkey?.let { val value = it
+        outputPubkey?.let {
             args.add("--output_pubkey")
-            args.add(value)
+            args.add(it)
         }
         return args
     }

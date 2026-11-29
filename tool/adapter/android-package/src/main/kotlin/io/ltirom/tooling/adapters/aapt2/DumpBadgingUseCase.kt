@@ -19,6 +19,6 @@ class DumpBadgingUseCase(private val repository: ToolRepository) {
             includeMetaData = includeMetaData,
             file = file
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

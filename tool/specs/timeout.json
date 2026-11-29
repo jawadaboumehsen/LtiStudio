@@ -1,0 +1,70 @@
+{
+    "schemaVersion": 1,
+    "tool": "timeout",
+    "executable": "timeout",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "12690a043dfd555a6c14ccc1564f5649c18f1762c0d6ff66729948130898ec52",
+    "helpSha256": "de5acf21789ec9f6f79d2df3a2e21149bdbf8bceb8cad256e36f9f9fe84e1a79",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Run a command with a time limit",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "duration",
+                    "description": "Time duration (e.g. 30, 5s)",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "wrappedCommand",
+                    "description": "Executable to run",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "wrappedArgs",
+                    "description": "Arguments for wrapped executable",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--foreground",
+        "--kill-after",
+        "--preserve-status",
+        "--signal",
+        "--verbose",
+        "-k",
+        "-s",
+        "-v"
+    ]
+}

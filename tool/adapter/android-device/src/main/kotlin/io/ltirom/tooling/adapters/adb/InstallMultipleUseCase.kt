@@ -35,6 +35,6 @@ class InstallMultipleUseCase(private val repository: ToolRepository) {
             useUsb = useUsb,
             packages = packages
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

@@ -1,0 +1,111 @@
+{
+    "schemaVersion": 1,
+    "tool": "unzip",
+    "executable": "unzip",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "b582f2d782989a4d0105284b8032b076222eb29a6c141b5c53b792c864199396",
+    "helpSha256": "2f473264d2212895bcfe1259e1df758790316e0b0894c4e3404d218a728c727e",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "List, test, and extract compressed files in a ZIP archive",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "zipinfoNames",
+                    "spelling": "-Z1",
+                    "description": "List archive member names one per line",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "quiet",
+                    "spelling": "-q",
+                    "description": "Quiet mode",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "overwrite",
+                    "spelling": "-o",
+                    "description": "Overwrite existing files without prompting",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "list",
+                    "spelling": "-l",
+                    "description": "List archive files (short format)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "verbose",
+                    "spelling": "-v",
+                    "description": "List verbosely / print version info",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "test",
+                    "spelling": "-t",
+                    "description": "Test compressed archive data",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "testQuiet",
+                    "spelling": "-tq",
+                    "description": "Test compressed archive data quietly",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "pipe",
+                    "spelling": "-p",
+                    "description": "Extract files to stdout pipe",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "directory",
+                    "spelling": "-d",
+                    "description": "Extract files into destination directory",
+                    "type": "STRING",
+                    "afterArguments": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "archive",
+                    "description": "Path to ZIP archive",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "members",
+                    "description": "Optional archive member names to operate on",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

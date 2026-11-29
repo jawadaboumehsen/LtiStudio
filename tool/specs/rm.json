@@ -1,0 +1,85 @@
+{
+    "schemaVersion": 1,
+    "tool": "rm",
+    "executable": "rm",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "78721a1709e77e74163f73067cef7049496463325adb300f4b7fd6155fca1c62",
+    "helpSha256": "26387a27ea76655649b9363b10c65fe1a1d96b8c5d1ff67f59f114dc041a9ffa",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Remove files or directories",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "recursiveForce",
+                    "spelling": "-rf",
+                    "description": "Remove directories recursively and ignore nonexistent files",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "recursive",
+                    "spelling": "-r",
+                    "description": "Remove directories and their contents recursively",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Ignore nonexistent files and never prompt",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options before paths",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Paths to remove",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--dir",
+        "--force",
+        "--interactive",
+        "--no-preserve-root",
+        "--one-file-system",
+        "--preserve-root",
+        "--verbose",
+        "-d",
+        "-f",
+        "-v"
+    ],
+    "preserveOptionOrder": true
+}

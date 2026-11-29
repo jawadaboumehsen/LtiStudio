@@ -31,6 +31,6 @@ class AlignUseCase(private val repository: ToolRepository) {
             infile = infile,
             outfile = outfile
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

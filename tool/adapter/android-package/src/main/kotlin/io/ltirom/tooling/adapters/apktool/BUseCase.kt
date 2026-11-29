@@ -65,6 +65,6 @@ class BUseCase(private val repository: ToolRepository) {
             verbose = verbose,
             apkDir = apkDir
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

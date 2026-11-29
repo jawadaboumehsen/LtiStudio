@@ -7,9 +7,6 @@ import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class HelpCommand(
     val aapt: ToolPath? = null,
@@ -49,32 +46,32 @@ data class HelpCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("h")
-        aapt?.let { val value = it
+        aapt?.let {
             args.add("--aapt")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         if (all) args.add("--all")
         if (allSrc) args.add("--all-src")
         if (copyOriginal) args.add("--copy-original")
         if (debuggable) args.add("--debuggable")
         if (force) args.add("--force")
-        framePath?.let { val value = it
+        framePath?.let {
             args.add("--frame-path")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        frameTag?.let { val value = it
+        frameTag?.let {
             args.add("--frame-tag")
-            args.add(value)
+            args.add(it)
         }
         if (ignoreRawValues) args.add("--ignore-raw-values")
-        jobs?.let { val value = it
+        jobs?.let {
             args.add("--jobs")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         if (keepBrokenRes) args.add("--keep-broken-res")
         for (item in lib) {
@@ -90,14 +87,14 @@ data class HelpCommand(
         if (noRes) args.add("--no-res")
         if (noSrc) args.add("--no-src")
         if (onlyManifest) args.add("--only-manifest")
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         if (quiet) args.add("--quiet")
-        resResolveMode?.let { val value = it
+        resResolveMode?.let {
             args.add("--res-resolve-mode")
-            args.add(value)
+            args.add(it)
         }
         if (verbose) args.add("--verbose")
         return args

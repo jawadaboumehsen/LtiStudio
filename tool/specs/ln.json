@@ -1,0 +1,105 @@
+{
+    "schemaVersion": 1,
+    "tool": "ln",
+    "executable": "ln",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "059a363e62adcc10e14e55b5c82df6945509303eb32370b02c461311329ad261",
+    "helpSha256": "14287b461b125adfc5b076aac9fb082510f96497fefe5b95291a3a5177455cb4",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Make links between files",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "symbolicForceNoDereference",
+                    "spelling": "-sfn",
+                    "description": "Create symlink, force overwrite, do not dereference target dir",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "symbolic",
+                    "spelling": "-s",
+                    "description": "Make symbolic links instead of hard links",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Remove existing destination files",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noDereference",
+                    "spelling": "-n",
+                    "description": "Treat LINK_NAME as normal file if it is a symlink to directory",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "target",
+                    "description": "Link target",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "linkName",
+                    "description": "Link name or directory",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--backup",
+        "--force",
+        "--interactive",
+        "--logical",
+        "--no-dereference",
+        "--no-target-directory",
+        "--physical",
+        "--relative",
+        "--suffix",
+        "--symbolic",
+        "--target-directory",
+        "--verbose",
+        "-L",
+        "-P",
+        "-S",
+        "-T",
+        "-f",
+        "-i",
+        "-n",
+        "-r",
+        "-s",
+        "-t",
+        "-v"
+    ],
+    "preserveOptionOrder": true
+}

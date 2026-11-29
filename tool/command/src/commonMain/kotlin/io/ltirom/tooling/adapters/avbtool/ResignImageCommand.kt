@@ -7,9 +7,6 @@ import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ResignImageCommand(
     val algorithm: String? = null,
@@ -31,32 +28,32 @@ data class ResignImageCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("resign_image")
-        algorithm?.let { val value = it
+        algorithm?.let {
             args.add("--algorithm")
-            args.add(value)
+            args.add(it)
         }
         if (autoResize) args.add("--auto_resize")
         if (help) args.add("--help")
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value)
+            args.add(it)
         }
-        key?.let { val value = it
+        key?.let {
             args.add("--key")
-            args.add(value)
+            args.add(it)
         }
-        signingHelper?.let { val value = it
+        signingHelper?.let {
             args.add("--signing_helper")
-            args.add(value)
+            args.add(it)
         }
-        signingHelperWithFiles?.let { val value = it
+        signingHelperWithFiles?.let {
             args.add("--signing_helper_with_files")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         return args
     }

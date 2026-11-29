@@ -1,0 +1,68 @@
+{
+    "schemaVersion": 1,
+    "tool": "base64",
+    "executable": "base64",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "6ea972c8cb3fe829c13a030c2b4f4a5194f792d7305b19005197d085aad5001f",
+    "helpSha256": "2bd00b4e65d6bfc0cc11a10e951c79156f5bb7a0502c5529505fbea9df39352b",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Base64 encode or decode data",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "decode",
+                    "spelling": "-d",
+                    "description": "Decode data",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "wrap",
+                    "spelling": "-w",
+                    "description": "Wrap encoded lines after COLS character",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "file",
+                    "description": "Input file path",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--decode",
+        "--ignore-garbage",
+        "--wrap",
+        "-d",
+        "-i",
+        "-w"
+    ]
+}

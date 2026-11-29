@@ -1,0 +1,76 @@
+{
+    "schemaVersion": 1,
+    "tool": "bzip2",
+    "executable": "bzip2",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "909769e6f36ab54e52f1099d59aec0e8d2f27b8c53f95c63429f5c571e027ada",
+    "helpSha256": "ce8a9963dc9547c55a64ccbec1adadb721224feb09e4c81bafe4cbf2fd2aa553",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compress or decompress bzip2 files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "decompress",
+                    "spelling": "-d",
+                    "description": "Force decompression",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "stdout",
+                    "spelling": "-c",
+                    "description": "Output to standard out",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "keep",
+                    "spelling": "-k",
+                    "description": "Keep input files",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Overwrite existing output files",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--best",
+        "--fast"
+    ]
+}

@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.aapt2
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class DumpXmltreeUseCase(private val repository: ToolRepository) {
 
@@ -17,6 +16,6 @@ class DumpXmltreeUseCase(private val repository: ToolRepository) {
             file = file,
             help = help
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

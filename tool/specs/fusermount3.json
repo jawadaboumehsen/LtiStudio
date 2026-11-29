@@ -1,0 +1,66 @@
+{
+    "schemaVersion": 1,
+    "tool": "fusermount3",
+    "executable": "fusermount3",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "d278775c1528dd32efc85c2cb322423ee93aa8dcf76aaa595f7022d427910704",
+    "helpSha256": "5252f42efcdee079d5b804c7231e68c0928024f9bc870c2bd1a41b2d7250d525",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Unmount a FUSE filesystem",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "unmount",
+                    "spelling": "-u",
+                    "description": "Unmount filesystem",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "lazy",
+                    "spelling": "-z",
+                    "description": "Lazy unmount",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "quiet",
+                    "spelling": "-q",
+                    "description": "Quiet mode",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "mountpoint",
+                    "description": "Mounted directory path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default"
+}

@@ -7,9 +7,6 @@ import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val B: String? = null,
@@ -75,159 +72,159 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        B?.let { val value = it
+        B?.let {
             args.add("-b")
-            args.add(value)
+            args.add(it)
         }
-        C?.let { val value = it
+        C?.let {
             args.add("-C")
-            args.add(value)
+            args.add(it)
         }
-        D?.let { val value = it
+        D?.let {
             args.add("-d")
-            args.add(value)
+            args.add(it)
         }
-        E?.let { val value = it
+        E?.let {
             args.add("-E")
-            args.add(value)
+            args.add(it)
         }
-        L?.let { val value = it
+        L?.let {
             args.add("-L")
-            args.add(value)
+            args.add(it)
         }
-        T?.let { val value = it
+        T?.let {
             args.add("-T")
-            args.add(value)
+            args.add(it)
         }
-        U?.let { val value = it
+        U?.let {
             args.add("-U")
-            args.add(value)
+            args.add(it)
         }
-        X?.let { val value = it
+        X?.let {
             args.add("-x")
-            args.add(value)
+            args.add(it)
         }
-        Z?.let { val value = it
+        Z?.let {
             args.add("-z")
-            args.add(value)
+            args.add(it)
         }
         if (allRoot) args.add("--all-root")
         if (allTime) args.add("--all-time")
         if (aufs) args.add("--aufs")
-        blobdev?.let { val value = it
+        blobdev?.let {
             args.add("--blobdev")
-            args.add(value)
+            args.add(it)
         }
-        blockListFile?.let { val value = it
+        blockListFile?.let {
             args.add("--block-list-file")
-            args.add(value)
+            args.add(it)
         }
-        chunksize?.let { val value = it
+        chunksize?.let {
             args.add("--chunksize")
-            args.add(value)
+            args.add(it)
         }
-        clean?.let { val value = it
+        clean?.let {
             args.add("--clean")
-            args.add(value)
+            args.add(it)
         }
-        compressHints?.let { val value = it
+        compressHints?.let {
             args.add("--compress-hints")
-            args.add(value)
+            args.add(it)
         }
-        excludePath?.let { val value = it
+        excludePath?.let {
             args.add("--exclude-path")
-            args.add(value)
+            args.add(it)
         }
-        excludeRegex?.let { val value = it
+        excludeRegex?.let {
             args.add("--exclude-regex")
-            args.add(value)
+            args.add(it)
         }
-        fileContexts?.let { val value = it
+        fileContexts?.let {
             args.add("--file-contexts")
-            args.add(value)
+            args.add(it)
         }
-        forceGid?.let { val value = it
+        forceGid?.let {
             args.add("--force-gid")
-            args.add(value)
+            args.add(it)
         }
-        forceUid?.let { val value = it
+        forceUid?.let {
             args.add("--force-uid")
-            args.add(value)
+            args.add(it)
         }
-        fsConfigFile?.let { val value = it
+        fsConfigFile?.let {
             args.add("--fs-config-file")
-            args.add(value)
+            args.add(it)
         }
-        gidOffset?.let { val value = it
+        gidOffset?.let {
             args.add("--gid-offset")
-            args.add(value)
+            args.add(it)
         }
         if (hardDereference) args.add("--hard-dereference")
         if (help) args.add("--help")
         if (ignoreMtime) args.add("--ignore-mtime")
-        incremental?.let { val value = it
+        incremental?.let {
             args.add("--incremental")
-            args.add(value)
+            args.add(it)
         }
-        maxExtentBytes?.let { val value = it
+        maxExtentBytes?.let {
             args.add("--max-extent-bytes")
-            args.add(value)
+            args.add(it)
         }
         if (mkfsTime) args.add("--mkfs-time")
-        mountPoint?.let { val value = it
+        mountPoint?.let {
             args.add("--mount-point")
-            args.add(value)
+            args.add(it)
         }
-        offset?.let { val value = it
+        offset?.let {
             args.add("--offset")
-            args.add(value)
+            args.add(it)
         }
-        ovlfsStrip?.let { val value = it
+        ovlfsStrip?.let {
             args.add("--ovlfs-strip")
-            args.add(value)
+            args.add(it)
         }
         if (preserveMtime) args.add("--preserve-mtime")
-        productOut?.let { val value = it
+        productOut?.let {
             args.add("--product-out")
-            args.add(value)
+            args.add(it)
         }
         if (quiet) args.add("--quiet")
-        rootXattrIsize?.let { val value = it
+        rootXattrIsize?.let {
             args.add("--root-xattr-isize")
-            args.add(value)
+            args.add(it)
         }
-        sort?.let { val value = it
+        sort?.let {
             args.add("--sort")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        tar?.let { val value = it
+        tar?.let {
             args.add("--tar")
-            args.add(value)
+            args.add(it)
         }
-        uidOffset?.let { val value = it
+        uidOffset?.let {
             args.add("--uid-offset")
-            args.add(value)
+            args.add(it)
         }
-        ungzip?.let { val value = it
+        ungzip?.let {
             args.add("--ungzip")
-            args.add(value)
+            args.add(it)
         }
-        unxz?.let { val value = it
+        unxz?.let {
             args.add("--unxz")
-            args.add(value)
+            args.add(it)
         }
         if (version) args.add("--version")
-        workers?.let { val value = it
+        workers?.let {
             args.add("--workers")
-            args.add(value)
+            args.add(it)
         }
-        xattrPrefix?.let { val value = it
+        xattrPrefix?.let {
             args.add("--xattr-prefix")
-            args.add(value)
+            args.add(it)
         }
-        zfeatureBits?.let { val value = it
+        zfeatureBits?.let {
             args.add("--zfeature-bits")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.make_f2fs
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val B: String? = null,
@@ -48,60 +44,60 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        B?.let { val value = it
+        B?.let {
             args.add("-b")
-            args.add(value)
+            args.add(it)
         }
         for (item in C) {
             args.add("-c")
             args.add(item)
         }
-        D?.let { val value = it
+        D?.let {
             args.add("-d")
-            args.add(value)
+            args.add(it)
         }
-        E?.let { val value = it
+        E?.let {
             args.add("-e")
-            args.add(value)
+            args.add(it)
         }
         if (F) args.add("-f")
-        G?.let { val value = it
+        G?.let {
             args.add("-g")
-            args.add(value)
+            args.add(it)
         }
         if (H) args.add("-H")
         if (I) args.add("-i")
-        L?.let { val value = it
+        L?.let {
             args.add("-l")
-            args.add(value)
+            args.add(it)
         }
         if (M) args.add("-m")
-        O?.let { val value = it
+        O?.let {
             args.add("-o")
-            args.add(value)
+            args.add(it)
         }
         if (Q) args.add("-q")
         if (R) args.add("-r")
-        S?.let { val value = it
+        S?.let {
             args.add("-s")
-            args.add(value)
+            args.add(it)
         }
-        T?.let { val value = it
+        T?.let {
             args.add("-t")
-            args.add(value)
+            args.add(it)
         }
-        U?.let { val value = it
+        U?.let {
             args.add("-U")
-            args.add(value)
+            args.add(it)
         }
         if (V) args.add("-V")
-        W?.let { val value = it
+        W?.let {
             args.add("-w")
-            args.add(value)
+            args.add(it)
         }
-        Z?.let { val value = it
+        Z?.let {
             args.add("-z")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class AddHashtreeFooterUseCase(private val repository: ToolRepository) {
 
@@ -85,6 +84,6 @@ class AddHashtreeFooterUseCase(private val repository: ToolRepository) {
             signingHelperWithFiles = signingHelperWithFiles,
             usePersistentDigest = usePersistentDigest
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

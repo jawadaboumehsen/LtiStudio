@@ -1,0 +1,108 @@
+{
+    "schemaVersion": 1,
+    "tool": "xz",
+    "executable": "xz",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "9e38d1c49a0817d6c73e49b912a99baf88b8880da472289b43d3e2adfb2b522e",
+    "helpSha256": "648369772bcae38764d887908d07c3037075b678c38e774ef15959794702af9f",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compress or decompress .xz files",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "decompressStdout",
+            "spelling": "-dc",
+            "description": "Decompress and write to standard output",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "check",
+            "spelling": "--check=",
+            "description": "Integrity check type (none, crc32, crc64, sha256)",
+            "type": "STRING"
+        },
+        {
+            "name": "decompress",
+            "spelling": "-d",
+            "description": "Force decompression",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "stdout",
+            "spelling": "-c",
+            "description": "Write to standard output and do not delete input",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "keep",
+            "spelling": "-k",
+            "description": "Keep input files",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "force",
+            "spelling": "-f",
+            "description": "Force overwrite of output file",
+            "type": "BOOLEAN"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--compress",
+        "--decompress",
+        "--extreme",
+        "--force",
+        "--keep",
+        "--list",
+        "--long-help",
+        "--quiet",
+        "--stdout",
+        "--test",
+        "--threads",
+        "--verbose",
+        "-H",
+        "-T",
+        "-V",
+        "-e",
+        "-l",
+        "-q",
+        "-t",
+        "-v",
+        "-z"
+    ],
+    "preserveOptionOrder": true
+}

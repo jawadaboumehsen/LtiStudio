@@ -1277,7 +1277,12 @@ nothing is shown as done before its job finished.
   signapk's invocation check replaces the generic input check. `checkToolBoundary` (part of `checkArchitecture`)
   counts raw `StepCommand(`/`ToolExecutionRequest(`, transport and local `WslCliExecutor` calls (by declared type,
   subtypes and aliases) and `"sh", "-c"` outside `tool/` against `config/architecture/tool-boundary.baseline`, per
-  file; a rise or an unlowered drop fails. Lower it only with `-PwriteToolBoundaryBaseline=true`.
+  file; a rise or an unlowered drop fails. Lower it only with `-PwriteToolBoundaryBaseline=true`. `tool/specs/` holds
+  102 trimmed tool specs (35 original + 67 the app runs); `:tool:codegen:extractToolSpecs` falls back to WSL Ubuntu
+  on Windows, and specs use `preserveOptionOrder`/`afterArguments`/`attached` so generated commands reproduce real call
+  sites. A `--` option is always emitted after the other options; `outputType: "Boolean"` (test, cmp) returns exit 0
+  as the answer. Only tools the app itself runs get a spec: not apt/apt-get (Setup shows the user the sudo command) or
+  the autotools that `./autogen.sh` runs. `sh` waits for P3; `7zz`, `./configure`, `./autogen.sh`, `gradle` have none.
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.
 - Risky features (`RiskyFeature`: kernel override, root patch, vbmeta flags, library patch, package

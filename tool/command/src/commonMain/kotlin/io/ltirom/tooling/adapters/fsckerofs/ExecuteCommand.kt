@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.fsckerofs
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val A: Boolean = false,
@@ -40,24 +36,24 @@ data class ExecuteCommand(
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         if (A) args.add("-a")
-        D?.let { val value = it
+        D?.let {
             args.add("-d")
-            args.add(value)
+            args.add(it)
         }
         if (P) args.add("-p")
-        device?.let { val value = it
+        device?.let {
             args.add("--device")
-            args.add(value)
+            args.add(it)
         }
-        extract?.let { val value = it
+        extract?.let {
             args.add("--extract")
-            args.add(value)
+            args.add(it)
         }
         if (force) args.add("--force")
         if (help) args.add("--help")
-        offset?.let { val value = it
+        offset?.let {
             args.add("--offset")
-            args.add(value)
+            args.add(it)
         }
         if (overwrite) args.add("--overwrite")
         if (version) args.add("--version")

@@ -35,6 +35,6 @@ class BugreportUseCase(private val repository: ToolRepository) {
             useUsb = useUsb,
             path = path
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

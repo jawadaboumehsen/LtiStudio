@@ -47,6 +47,6 @@ class BootUseCase(private val repository: ToolRepository) {
             wipeUserdata = wipeUserdata,
             imagePath = imagePath
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

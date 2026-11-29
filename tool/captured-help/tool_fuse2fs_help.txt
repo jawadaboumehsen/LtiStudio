@@ -1,0 +1,22 @@
+usage: fuse2fs device/image mountpoint [options]
+
+general options:
+    -o opt,[opt...]  mount options
+    -h   --help      print help
+    -V   --version   print version
+
+fuse2fs options:
+    -o errors=panic        dump core on error
+    -o minixdf             minix-style df
+    -o fakeroot            pretend to be root for permission checks
+    -o no_default_opts     do not include default fuse options
+    -o offset=<bytes>      similar to mount -o offset=<bytes>, mount the partition starting at <bytes>
+    -o norecovery          don't replay the journal
+    -o fuse2fs_debug       enable fuse2fs debugging
+    -o lockfile=<file>     file to show that fuse is still using the file system image
+    -o kernel              run this as if it were the kernel, which sets:
+                           allow_others,default_permissions,suid,dev
+    -o directio            use O_DIRECT to read and write the disk
+    -o cache_size=N[KMG]   use a disk cache of this size
+
+Try --helpfull to get a list of all flags, including the FUSE options.

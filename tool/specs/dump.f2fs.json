@@ -1,0 +1,85 @@
+{
+    "schemaVersion": 1,
+    "tool": "dump.f2fs",
+    "executable": "dump.f2fs",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "2f3976bb7241408afec0d638e979ea7e0d78bca3fcd9491a6501f8b5eba6d29f",
+    "helpSha256": "4f7342dcdf6e9b446c96fbca27bff6610bea091cb8bcee79cac6953d5e6c24c6",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Dump F2FS superblock metadata or extract image tree",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "fromRoot",
+                    "spelling": "-r",
+                    "description": "Dump out from the root inode",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "preserveModeOwner",
+                    "spelling": "-P",
+                    "description": "Preserve mode/owner/group for dumped inode",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "preserveLinks",
+                    "spelling": "-L",
+                    "description": "Preserve symlinks",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "yes",
+                    "spelling": "-y",
+                    "description": "Force / answer yes without prompting",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Do not prompt before dumping",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "outputDir",
+                    "spelling": "-o",
+                    "description": "Dump inodes to given directory path",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "image",
+                    "description": "F2FS image path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

@@ -7,9 +7,6 @@ import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val dirname: ToolPath? = null,
@@ -33,18 +30,18 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        dirname?.let { val value = it
+        dirname?.let {
             args.add("--dirname")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        file?.let { val value = it
+        file?.let {
             args.add("--file")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         if (help) args.add("--help")
-        nodes?.let { val value = it
+        nodes?.let {
             args.add("--nodes")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         for (item in positionalArgs) {
             args.add(item)

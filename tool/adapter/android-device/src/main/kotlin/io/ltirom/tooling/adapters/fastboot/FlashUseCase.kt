@@ -49,6 +49,6 @@ class FlashUseCase(private val repository: ToolRepository) {
             imagePath = imagePath,
             partition = partition
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

@@ -1,0 +1,70 @@
+{
+    "schemaVersion": 1,
+    "tool": "fsck.f2fs",
+    "executable": "fsck.f2fs",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "2f3976bb7241408afec0d638e979ea7e0d78bca3fcd9491a6501f8b5eba6d29f",
+    "helpSha256": "6279215cd413c04fce8e8804bdcf3d552a6844d7b7d396dd9962d210d3fa6b8a",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Check an F2FS filesystem image",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "dryRun",
+                    "spelling": "--dry-run",
+                    "description": "Perform read-only dry-run check without modifying image",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Force filesystem fix or check",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "image",
+                    "description": "F2FS image path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--debug-cache",
+        "--dry-run",
+        "--fault_injection",
+        "--fault_type",
+        "--kernel-check",
+        "--no-kernel-check",
+        "--nolinear-lookup"
+    ],
+    "preserveOptionOrder": true
+}

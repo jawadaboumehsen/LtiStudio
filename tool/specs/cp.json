@@ -1,0 +1,138 @@
+{
+    "schemaVersion": 1,
+    "tool": "cp",
+    "executable": "cp",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "95cdd604fdf0a292e349d27d1a80170ca0913bd3bbd9d2c0fcfc6c8adaebe2f0",
+    "helpSha256": "37bcb2ebf6ab9d6c267308f8f10c0a5c7e35a31b9ceaae75648f86f84a1da2ad",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Copy files and directories",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "archive",
+                    "spelling": "-a",
+                    "description": "Archive mode (preserve attributes and links)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Force overwrite existing destination",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "recursive",
+                    "spelling": "-r",
+                    "description": "Copy directories recursively",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noDereference",
+                    "spelling": "--no-dereference",
+                    "description": "Never follow symbolic links in source",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "removeDestination",
+                    "spelling": "--remove-destination",
+                    "description": "Remove each existing destination before opening it",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noTargetDirectory",
+                    "spelling": "-T",
+                    "description": "Treat destination as a normal file",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "preserve",
+                    "spelling": "--preserve=",
+                    "description": "Preserve specified attributes",
+                    "type": "STRING"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options before positional paths",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Source and destination paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--archive",
+        "--attributes-only",
+        "--backup",
+        "--context",
+        "--copy-contents",
+        "--debug",
+        "--dereference",
+        "--force",
+        "--interactive",
+        "--link",
+        "--no-clobber",
+        "--no-dereference",
+        "--no-preserve",
+        "--no-target-directory",
+        "--one-file-system",
+        "--parents",
+        "--preserve",
+        "--reflink",
+        "--remove-destination",
+        "--sparse",
+        "--strip-trailing-slashes",
+        "--suffix",
+        "--symbolic-link",
+        "--target-directory",
+        "--update",
+        "--verbose",
+        "-L",
+        "-P",
+        "-S",
+        "-T",
+        "-a",
+        "-f",
+        "-i",
+        "-l",
+        "-n",
+        "-s",
+        "-t",
+        "-v",
+        "-x"
+    ],
+    "preserveOptionOrder": true
+}

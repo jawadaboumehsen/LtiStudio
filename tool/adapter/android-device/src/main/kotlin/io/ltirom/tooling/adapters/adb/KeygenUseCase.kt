@@ -35,6 +35,6 @@ class KeygenUseCase(private val repository: ToolRepository) {
             useUsb = useUsb,
             file = file
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

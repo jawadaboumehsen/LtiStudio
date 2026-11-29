@@ -37,16 +37,16 @@ data class AlignCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         if (checkOnly) args.add("-c")
         if (overwrite) args.add("-f")
         if (pageAlign) args.add("-p")
-        pageSizeKb?.let { val value = it
+        pageSizeKb?.let {
             args.add("-P")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         if (verbose) args.add("-v")
         if (zopfli) args.add("-z")

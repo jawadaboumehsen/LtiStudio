@@ -1,0 +1,78 @@
+{
+    "schemaVersion": 1,
+    "tool": "readlink",
+    "executable": "readlink",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "4c6117ae99adf14e90ee49c860ca6f827db657423d0d0b3e4f6eb29d39daebe0",
+    "helpSha256": "e09bc7cbebcee230cb72c5ff4902e2ce248873df37c29922c4168e838dfbfebf",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Print resolved symbolic links or canonical file names",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "canonicalize",
+                    "spelling": "-f",
+                    "description": "Canonicalize by following every symlink recursively",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "canonicalizeExisting",
+                    "spelling": "-e",
+                    "description": "Canonicalize requiring all components to exist",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Target symlink paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--canonicalize",
+        "--canonicalize-existing",
+        "--canonicalize-missing",
+        "--no-newline",
+        "--quiet",
+        "--silent",
+        "--verbose",
+        "--zero",
+        "-e",
+        "-f",
+        "-m",
+        "-n",
+        "-q",
+        "-s",
+        "-v",
+        "-z"
+    ]
+}

@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.fastboot
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class RebootUseCase(private val repository: ToolRepository) {
 
@@ -47,6 +46,6 @@ class RebootUseCase(private val repository: ToolRepository) {
             wipeUserdata = wipeUserdata,
             target = target
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

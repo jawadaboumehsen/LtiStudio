@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.lpdump
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val all: Boolean = false,
@@ -36,9 +32,9 @@ data class ExecuteCommand(
         if (all) args.add("--all")
         if (dumpMetadataSize) args.add("--dump-metadata-size")
         if (json) args.add("--json")
-        slot?.let { val value = it
+        slot?.let {
             args.add("--slot")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

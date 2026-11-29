@@ -1,0 +1,85 @@
+{
+    "schemaVersion": 1,
+    "tool": "cpio",
+    "executable": "cpio",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "d342b752fcab2d8d6af40a548bcd6ba096ab34c52c53b608618f55950734ffe5",
+    "helpSha256": "afa7567da7743f8dca49b7fd1d24791c8b8fb19972c7b25cf7087178fce62fc1",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Copy files to and from cpio archives",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "positionalArgs",
+                    "description": "Additional operands",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "globalOptions": [
+        {
+            "name": "extract",
+            "spelling": "-i",
+            "description": "Run in copy-in mode",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "create",
+            "spelling": "-o",
+            "description": "Run in copy-out mode",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "listVerbose",
+            "spelling": "-itv",
+            "description": "Extract/list table of contents verbosely",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "format",
+            "spelling": "-H",
+            "description": "Use given archive FORMAT (e.g. newc)",
+            "type": "STRING"
+        },
+        {
+            "name": "numericUidGid",
+            "spelling": "--numeric-uid-gid",
+            "description": "In copy-in mode, show numeric UID and GID",
+            "type": "BOOLEAN"
+        },
+        {
+            "name": "directory",
+            "spelling": "-D",
+            "description": "Change to directory DIR",
+            "type": "STRING"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

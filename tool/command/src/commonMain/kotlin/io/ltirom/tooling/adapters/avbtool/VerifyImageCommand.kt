@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class VerifyImageCommand(
     val acceptZeroedHashtree: Boolean = false,
@@ -30,7 +26,7 @@ data class VerifyImageCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
@@ -39,13 +35,13 @@ data class VerifyImageCommand(
         if (expectedChainPartition) args.add("--expected_chain_partition")
         if (followChainPartitions) args.add("--follow_chain_partitions")
         if (help) args.add("--help")
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value)
+            args.add(it)
         }
-        key?.let { val value = it
+        key?.let {
             args.add("--key")
-            args.add(value)
+            args.add(it)
         }
         return args
     }

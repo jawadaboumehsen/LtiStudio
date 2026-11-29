@@ -1,0 +1,97 @@
+{
+    "schemaVersion": 1,
+    "tool": "split",
+    "executable": "split",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "5f9cc578c48bce4f13a1edbc3bec537308387680b94078723049c9a2b4818bc1",
+    "helpSha256": "c5d7716ba1c4e24a049e6fbfeadf92fe88b8ee75c1ccde0050758afbed3f3ea8",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Split a file into fixed-size pieces",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "bytes",
+                    "spelling": "-b",
+                    "description": "Put SIZE bytes per output file",
+                    "type": "STRING"
+                },
+                {
+                    "name": "numericSuffixes",
+                    "spelling": "-d",
+                    "description": "Use numeric suffixes starting at 0",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "suffixLength",
+                    "spelling": "-a",
+                    "description": "Generate suffixes of length N",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "inputFile",
+                    "description": "Input file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "prefix",
+                    "description": "Output file prefix path",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--additional-suffix",
+        "--bytes",
+        "--elide-empty-files",
+        "--filter",
+        "--hex-suffixes",
+        "--line-bytes",
+        "--lines",
+        "--number",
+        "--numeric-suffixes",
+        "--separator",
+        "--suffix-length",
+        "--unbuffered",
+        "--verbose",
+        "-C",
+        "-a",
+        "-b",
+        "-e",
+        "-l",
+        "-n",
+        "-t",
+        "-u"
+    ],
+    "preserveOptionOrder": true
+}

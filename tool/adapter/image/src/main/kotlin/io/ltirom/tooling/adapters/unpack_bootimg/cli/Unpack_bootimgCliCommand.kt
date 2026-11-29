@@ -4,13 +4,15 @@ package io.ltirom.tooling.adapters.unpack_bootimg.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
-import com.github.ajalt.clikt.parameters.options.*
-import com.github.ajalt.clikt.parameters.arguments.*
-import com.github.ajalt.clikt.parameters.types.*
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.convert
+import com.github.ajalt.clikt.parameters.arguments.argument
+import com.github.ajalt.clikt.parameters.arguments.multiple
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.unpack_bootimg.*
+import io.ltirom.tooling.adapters.unpack_bootimg.ExecuteUseCase
+import io.ltirom.tooling.adapters.unpack_bootimg.ExecuteFormatType
 
 class Unpack_bootimgCliCommand(
     private val useCase: ExecuteUseCase,
@@ -24,7 +26,7 @@ class Unpack_bootimgCliCommand(
     val bootImg: String? by option("--boot_img", help = "path to the boot, recovery or vendor_boot image")
     val format: ExecuteFormatType? by option("--format", help = "{info,mkbootimg}").convert { io.ltirom.tooling.adapters.unpack_bootimg.ExecuteFormatType.valueOf(it.uppercase()) }
     val help: Boolean by option("--help", "-h", help = "show this help message and exit").flag()
-    val nullValue: Boolean by option("--null", "-0", help = "output null-terminated argument strings").flag()
+    val nullValue: Boolean by option("--null", help = "output null-terminated argument strings").flag()
     val out: String? by option("--out", help = "output directory of the unpacked images")
     val positionalArgs: List<String> by argument(name = "positionalArgs", help = "Tool-specific positional operands").multiple()
 

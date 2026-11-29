@@ -7,9 +7,6 @@ import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class FetchCommand(
     val disableFastbootInfo: Boolean = false,
@@ -42,7 +39,7 @@ data class FetchCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
@@ -52,27 +49,27 @@ data class FetchCommand(
         if (disableVerity) args.add("--disable-verity")
         if (excludeDynamicPartitions) args.add("--exclude-dynamic-partitions")
         if (forceOperation) args.add("--force")
-        fsOptions?.let { val value = it
+        fsOptions?.let {
             args.add("--fs-options")
-            args.add(value)
+            args.add(it)
         }
-        selectDevice?.let { val value = it
+        selectDevice?.let {
             args.add("-s")
-            args.add(value)
+            args.add(it)
         }
-        setActiveSlot?.let { val value = it
+        setActiveSlot?.let {
             args.add("--set-active")
-            args.add(value)
+            args.add(it)
         }
         if (skipReboot) args.add("--skip-reboot")
         if (skipSecondarySlots) args.add("--skip-secondary")
-        slotTarget?.let { val value = it
+        slotTarget?.let {
             args.add("--slot")
-            args.add(value)
+            args.add(it)
         }
-        sparseSize?.let { val value = it
+        sparseSize?.let {
             args.add("-S")
-            args.add(value)
+            args.add(it)
         }
         if (unbufferedOutput) args.add("--unbuffered")
         if (verboseMode) args.add("--verbose")

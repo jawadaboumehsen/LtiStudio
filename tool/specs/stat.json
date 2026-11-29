@@ -1,0 +1,71 @@
+{
+    "schemaVersion": 1,
+    "tool": "stat",
+    "executable": "stat",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "166809d4415b69e598e9ad20539e85223394cb7db38903b0b0a9104a13434739",
+    "helpSha256": "0532a1db82905469d4a047e26c66cbdb95c9dc2c6e8f2041b9fe059ac2d35cad",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Display file or filesystem status",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "format",
+                    "spelling": "-c",
+                    "description": "Use specified FORMAT instead of the default",
+                    "type": "STRING"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options before file paths",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Target file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--cached",
+        "--dereference",
+        "--file-system",
+        "--printf",
+        "--terse",
+        "-L",
+        "-f",
+        "-t"
+    ],
+    "preserveOptionOrder": true
+}

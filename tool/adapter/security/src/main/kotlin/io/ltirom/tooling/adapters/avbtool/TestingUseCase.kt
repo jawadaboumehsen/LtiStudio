@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class TestingUseCase(private val repository: ToolRepository) {
 
@@ -15,6 +14,6 @@ class TestingUseCase(private val repository: ToolRepository) {
         val command = TestingCommand(
             help = help
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

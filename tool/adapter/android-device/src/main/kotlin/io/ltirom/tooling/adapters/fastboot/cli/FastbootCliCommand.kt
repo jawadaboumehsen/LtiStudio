@@ -7,7 +7,28 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.fastboot.*
+import io.ltirom.tooling.adapters.fastboot.BootUseCase
+import io.ltirom.tooling.adapters.fastboot.CreateLogicalPartitionUseCase
+import io.ltirom.tooling.adapters.fastboot.DeleteLogicalPartitionUseCase
+import io.ltirom.tooling.adapters.fastboot.DevicesUseCase
+import io.ltirom.tooling.adapters.fastboot.EraseUseCase
+import io.ltirom.tooling.adapters.fastboot.FetchUseCase
+import io.ltirom.tooling.adapters.fastboot.FlashUseCase
+import io.ltirom.tooling.adapters.fastboot.FlashRawUseCase
+import io.ltirom.tooling.adapters.fastboot.FlashallUseCase
+import io.ltirom.tooling.adapters.fastboot.FlashingUseCase
+import io.ltirom.tooling.adapters.fastboot.FormatUseCase
+import io.ltirom.tooling.adapters.fastboot.GetStagedUseCase
+import io.ltirom.tooling.adapters.fastboot.GetvarUseCase
+import io.ltirom.tooling.adapters.fastboot.GsiUseCase
+import io.ltirom.tooling.adapters.fastboot.OemUseCase
+import io.ltirom.tooling.adapters.fastboot.RebootUseCase
+import io.ltirom.tooling.adapters.fastboot.ResizeLogicalPartitionUseCase
+import io.ltirom.tooling.adapters.fastboot.SetActiveUseCase
+import io.ltirom.tooling.adapters.fastboot.SnapshotUpdateUseCase
+import io.ltirom.tooling.adapters.fastboot.StageUseCase
+import io.ltirom.tooling.adapters.fastboot.UpdateUseCase
+import io.ltirom.tooling.adapters.fastboot.WipeSuperUseCase
 
 class FastbootCliCommand(
     private val repository: ToolRepository,

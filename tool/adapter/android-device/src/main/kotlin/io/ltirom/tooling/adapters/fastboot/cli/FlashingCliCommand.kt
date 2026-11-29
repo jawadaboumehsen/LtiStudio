@@ -4,13 +4,12 @@ package io.ltirom.tooling.adapters.fastboot.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
-import com.github.ajalt.clikt.parameters.options.*
-import com.github.ajalt.clikt.parameters.arguments.*
-import com.github.ajalt.clikt.parameters.types.*
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.arguments.argument
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.fastboot.*
+import io.ltirom.tooling.adapters.fastboot.FlashingUseCase
 
 class FlashingCliCommand(
     private val useCase: FlashingUseCase,

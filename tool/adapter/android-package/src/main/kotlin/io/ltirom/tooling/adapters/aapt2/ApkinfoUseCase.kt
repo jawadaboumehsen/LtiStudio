@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.aapt2
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class ApkinfoUseCase(private val repository: ToolRepository) {
 
@@ -21,6 +20,6 @@ class ApkinfoUseCase(private val repository: ToolRepository) {
             includeResourceTable = includeResourceTable,
             includeXml = includeXml
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

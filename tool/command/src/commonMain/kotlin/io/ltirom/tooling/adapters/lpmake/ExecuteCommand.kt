@@ -48,56 +48,56 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        alignment?.let { val value = it
+        alignment?.let {
             args.add("--alignment")
-            args.add(value)
+            args.add(it)
         }
-        alignmentOffset?.let { val value = it
+        alignmentOffset?.let {
             args.add("--alignment-offset")
-            args.add(value)
+            args.add(it)
         }
         if (autoSlotSuffixing) args.add("--auto-slot-suffixing")
-        blockSize?.let { val value = it
+        blockSize?.let {
             args.add("--block-size")
-            args.add(value)
+            args.add(it)
         }
-        device?.let { val value = it
+        device?.let {
             args.add("--device")
-            args.add(value)
+            args.add(it)
         }
-        deviceSize?.let { val value = it
+        deviceSize?.let {
             args.add("--device-size")
-            args.add(value)
+            args.add(it)
         }
         if (forceFullImage) args.add("--force-full-image")
-        group?.let { val value = it
+        group?.let {
             args.add("--group")
-            args.add(value)
+            args.add(it)
         }
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        metadataSize?.let { val value = it
+        metadataSize?.let {
             args.add("--metadata-size")
-            args.add(value)
+            args.add(it)
         }
-        metadataSlots?.let { val value = it
+        metadataSlots?.let {
             args.add("--metadata-slots")
-            args.add(value)
+            args.add(it)
         }
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value.toString())
+            args.add(it.toString())
         }
         for (item in partition) {
             args.add("--partition")
             args.add(item)
         }
         if (sparse) args.add("--sparse")
-        superName?.let { val value = it
+        superName?.let {
             args.add("--super-name")
-            args.add(value)
+            args.add(it)
         }
         if (virtualAb) args.add("--virtual-ab")
         for (item in positionalArgs) {

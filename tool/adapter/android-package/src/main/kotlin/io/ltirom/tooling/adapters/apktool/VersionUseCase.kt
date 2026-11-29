@@ -63,6 +63,6 @@ class VersionUseCase(private val repository: ToolRepository) {
             resResolveMode = resResolveMode,
             verbose = verbose
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

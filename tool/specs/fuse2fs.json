@@ -1,0 +1,63 @@
+{
+    "schemaVersion": 1,
+    "tool": "fuse2fs",
+    "executable": "fuse2fs",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "b6a21e77aaecea4475c67780bbcc549a4837b7a53c4f6907fcaea9371a36cfa4",
+    "helpSha256": "8622957e7db64a470e7c084568684363a31aa5f7e00fabbee4ae6d11323d8bd1",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Mount an ext2/ext3/ext4 filesystem via FUSE",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "mountOptions",
+                    "spelling": "-o",
+                    "description": "Comma-separated mount options (e.g. ro,fakeroot)",
+                    "type": "STRING",
+                    "repeatable": true,
+                    "afterArguments": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "image",
+                    "description": "Filesystem image path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "mountpoint",
+                    "description": "Mount directory path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity"
+}

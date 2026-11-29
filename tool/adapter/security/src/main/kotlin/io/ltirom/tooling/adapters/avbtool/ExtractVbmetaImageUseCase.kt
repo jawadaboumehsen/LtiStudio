@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class ExtractVbmetaImageUseCase(private val repository: ToolRepository) {
 
@@ -21,6 +20,6 @@ class ExtractVbmetaImageUseCase(private val repository: ToolRepository) {
             output = output,
             paddingSize = paddingSize
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

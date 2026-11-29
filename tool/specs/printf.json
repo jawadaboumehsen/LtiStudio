@@ -1,0 +1,53 @@
+{
+    "schemaVersion": 1,
+    "tool": "printf",
+    "executable": "printf",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "e6b0e5cee964f1bbee2111700cabb1b1c9d15821b062f197dd8efa2993d202ab",
+    "helpSha256": "313c7ff223bd820a260d2b0a76dbdad0ca16ec3b8424d285a1f63f4628a160c2",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Format and print data",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "format",
+                    "description": "Format string",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "formatArgs",
+                    "description": "Values for format specifiers",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity"
+}

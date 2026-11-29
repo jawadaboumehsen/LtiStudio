@@ -1,0 +1,74 @@
+{
+    "schemaVersion": 1,
+    "tool": "cmp",
+    "executable": "cmp",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "b4589abb5222ad6aa4ef63ac31006766f99d1b82cdee30316349f3ad37b80189",
+    "helpSha256": "7ce0e4dead46a6dce25e0cee3926a176dbd929a26131190cefe7bf32dc6469c3",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compare two files byte by byte",
+            "outputParser": "default",
+            "outputType": "Boolean",
+            "options": [
+                {
+                    "name": "quiet",
+                    "spelling": "-s",
+                    "description": "Suppress all normal output",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "file1",
+                    "description": "First file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "file2",
+                    "description": "Second file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Files are identical",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Files differ",
+            "isSuccess": true
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--bytes",
+        "--ignore-initial",
+        "--print-bytes",
+        "--quiet",
+        "--verbose",
+        "-b",
+        "-i",
+        "-l",
+        "-n",
+        "-s",
+        "-v"
+    ]
+}

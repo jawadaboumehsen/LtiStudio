@@ -72,6 +72,9 @@ object KotlinModelGenerator {
             appendLine("// Regenerate via `./gradlew :tooling-codegen:generateToolAdapters`.")
             appendLine("package io.ltirom.tooling.adapters.$toolPackage")
             appendLine()
+            val usesPath = (spec.globalOptions + cmd.options).any { it.type == OptionType.PATH } ||
+                cmd.arguments.any { it.type == OptionType.PATH } ||
+                cmd.artifacts.isNotEmpty()
             val binaryStdout = spec.tool == "adb" && cmd.name == "execOut"
             if (binaryStdout) {
                 appendLine("import io.ltirom.tooling.core.PureBinaryToolCommand")
@@ -79,18 +82,21 @@ object KotlinModelGenerator {
                 appendLine("import io.ltirom.tooling.core.PureToolCommand")
             }
             appendLine("import io.ltirom.tooling.core.ToolId")
-            appendLine("import io.ltirom.tooling.core.ToolPath")
+            if (usesPath) {
+                appendLine("import io.ltirom.tooling.core.ToolPath")
+            }
             appendLine("import io.ltirom.tooling.core.ToolRisk")
             appendLine("import io.ltirom.tooling.core.StdinMode")
-            appendLine("import io.ltirom.tooling.core.ArtifactRequirement")
-            appendLine("import io.ltirom.tooling.core.ArtifactKind")
-            appendLine("import io.ltirom.tooling.core.ArtifactDirection")
+            if (cmd.artifacts.isNotEmpty()) {
+                appendLine("import io.ltirom.tooling.core.ArtifactRequirement")
+                appendLine("import io.ltirom.tooling.core.ArtifactKind")
+                appendLine("import io.ltirom.tooling.core.ArtifactDirection")
+            }
             appendLine()
 
-            appendLine("data class $className(")
-            // Option properties
+            val orderedDistinctOptions = (spec.globalOptions + cmd.options).distinctBy { it.name }
+            val distinctOptions = orderedDistinctOptions.sortedBy { it.name }
             val props = mutableListOf<String>()
-            val distinctOptions = (spec.globalOptions + cmd.options).distinctBy { it.name }.sortedBy { it.name }
             for (opt in distinctOptions) {
                 val kotlinType = getKotlinType(opt.type, opt.choices, cmd.name, opt.name, opt.repeatable)
                 val defaultVal = getKotlinDefault(
@@ -114,10 +120,14 @@ object KotlinModelGenerator {
                 )
                 props.add("    val ${arg.name}: $kotlinType$defaultVal")
             }
-            appendLine(props.joinToString(",\n"))
-            appendLine(
-                ") : ${if (binaryStdout) "PureBinaryToolCommand<${cmd.outputType}>" else "PureToolCommand<${cmd.outputType}>"} {",
-            )
+            val superInterface = if (binaryStdout) "PureBinaryToolCommand<${cmd.outputType}>" else "PureToolCommand<${cmd.outputType}>"
+            if (props.isEmpty()) {
+                appendLine("class $className : $superInterface {")
+            } else {
+                appendLine("data class $className(")
+                appendLine(props.joinToString(",\n"))
+                appendLine(") : $superInterface {")
+            }
             appendLine()
 
             val toolIdConstant = spec.tool.uppercase().replace("-", "_").replace(".", "_")
@@ -183,6 +193,10 @@ object KotlinModelGenerator {
 
             if (binaryStdout) {
                 appendLine("    override fun parseBinaryResult(stdout: ByteArray, stderr: String): ByteArray = stdout")
+            } else if (cmd.outputType == "Boolean") {
+                // A predicate (test, cmp): its answer is the exit status, as both 0 and 1 are accepted.
+                appendLine("    override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult): Boolean =")
+                appendLine("        result.exitCode == 0")
             } else {
                 val optionParserName = spec.outputParser ?: cmd.outputParser
                 val parserId = optionParserName ?: "default"
@@ -195,47 +209,63 @@ object KotlinModelGenerator {
                 appendLine(
                     "    override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult)$returnTypeSuffix {",
                 )
-                appendLine("        return parser.parse(result.stdout, result.stderr)")
+                if (cmd.outputType == "Unit") {
+                    appendLine("        parser.parse(result.stdout, result.stderr)")
+                } else {
+                    appendLine("        return parser.parse(result.stdout, result.stderr)")
+                }
                 appendLine("    }")
             }
 
             appendLine("    override fun getArguments(): List<String> {")
             appendLine("        val args = mutableListOf<String>()")
-            // adb's and fastboot's global options (-s, -H, -P, -t) come before the subcommand: they read them only
+            // adb's, fastboot's, and git's global options come before the subcommand: they read them only
             // there. Other tools (gh's inherited --repo, for one) take them after it, where they already are.
+            val argOptionOrder = if (spec.preserveOptionOrder) orderedDistinctOptions else distinctOptions
             val commandOptions = cmd.options.map { it.name }.toSet()
-            val globalsFirst = spec.tool in setOf("adb", "fastboot")
-            val (globalOptions, ownOptions) = distinctOptions.partition {
+            val globalsFirst = spec.tool in setOf("adb", "fastboot", "git")
+            val (globalOptions, ownOptions) = argOptionOrder.partition {
                 globalsFirst && it.name !in commandOptions && spec.globalOptions.any { g -> g.name == it.name }
             }
+            // `--` ends option parsing, so it follows every other option whatever their order.
+            val (beforeArgOwnOptions, afterArgOwnOptions) = ownOptions
+                .sortedBy { it.spelling == "--" }
+                .partition { !it.afterArguments }
             fun emitOptions(options: List<OptionSpec>) = options.forEach { opt ->
                 val isRepeatable = opt.repeatable
                 val isBoolean = opt.type == OptionType.BOOLEAN
                 val isString = opt.type == OptionType.STRING || (opt.type == OptionType.CHOICE && opt.choices == null)
+                val isEnumChoice = opt.type == OptionType.CHOICE && opt.choices != null
                 val spelling = opt.spelling
 
                 if (isBoolean) {
                     appendLine("        if (${opt.name}) args.add(\"$spelling\")")
                 } else if (isRepeatable) {
                     appendLine("        for (item in ${opt.name}) {")
-                    if (spelling.endsWith("=")) {
-                        appendLine("            args.add(\"$spelling\$item\")")
+                    if (spelling.endsWith("=") || opt.attached) {
+                        val itemSuffix = if (isEnumChoice) "\${item.value}" else "\$item"
+                        appendLine("            args.add(\"$spelling$itemSuffix\")")
                     } else {
                         appendLine("            args.add(\"$spelling\")")
-                        val itemExpr = if (isString) "item" else "item.toString()"
+                        val itemExpr = when {
+                            isEnumChoice -> "item.value"
+                            isString -> "item"
+                            else -> "item.toString()"
+                        }
                         appendLine("            args.add($itemExpr)")
                     }
                     appendLine("        }")
                 } else {
-                    appendLine("        ${opt.name}?.let { val value = it")
-                    if (spelling.endsWith("=")) {
-                        appendLine("            args.add(\"$spelling\$value\")")
+                    appendLine("        ${opt.name}?.let {")
+                    if (spelling.endsWith("=") || opt.attached) {
+                        val valSuffix = if (isEnumChoice) "\${it.value}" else "\$it"
+                        appendLine("            args.add(\"$spelling$valSuffix\")")
                     } else {
                         appendLine("            args.add(\"$spelling\")")
-                        if (opt.type == OptionType.CHOICE && opt.choices != null) {
-                            appendLine("            args.add(value.value)")
+                        if (isEnumChoice) {
+                            appendLine("            args.add(it.value)")
                         } else {
-                            val valueExpr = if (isString) "value" else "value.toString()"
+                            val valueExpr = if (isString) "it" else "it.toString()"
                             appendLine("            args.add($valueExpr)")
                         }
                     }
@@ -249,7 +279,7 @@ object KotlinModelGenerator {
                     appendLine("        args.add(\"$part\")")
                 }
             }
-            emitOptions(ownOptions)
+            emitOptions(beforeArgOwnOptions)
             // Append arguments
             for (arg in cmd.arguments) {
                 val isRepeatable = arg.repeatable
@@ -273,6 +303,7 @@ object KotlinModelGenerator {
                     }
                 }
             }
+            emitOptions(afterArgOwnOptions)
             appendLine("        return args")
             appendLine("    }")
             appendLine("}")
@@ -320,13 +351,17 @@ object KotlinModelGenerator {
         }
 
         val content = buildString {
+            val usesPath = (spec.globalOptions + cmd.options).any { it.type == OptionType.PATH } ||
+                cmd.arguments.any { it.type == OptionType.PATH }
             appendLine("// This file is generated by tooling-codegen — do not edit by hand.")
             appendLine("// Regenerate via `./gradlew :tooling-codegen:generateToolAdapters`.")
             appendLine("package io.ltirom.tooling.adapters.$toolPackage")
             appendLine()
             appendLine("import io.ltirom.tooling.core.ToolRepository")
             appendLine("import io.ltirom.tooling.core.ExecutionContext")
-            appendLine("import io.ltirom.tooling.core.ToolPath")
+            if (usesPath) {
+                appendLine("import io.ltirom.tooling.core.ToolPath")
+            }
             appendLine()
             val returnTypeSuffix = if (cmd.outputType == "Unit") "" else ": ${cmd.outputType}"
             appendLine("class $useCaseName(private val repository: ToolRepository) {")
@@ -337,7 +372,11 @@ object KotlinModelGenerator {
             appendLine("        val command = $commandName(")
             appendLine(callArgs.joinToString(",\n            ", prefix = "            "))
             appendLine("        )")
-            appendLine("        return repository.execute(command, context)")
+            if (cmd.outputType == "Unit") {
+                appendLine("        this.repository.execute(command, context)")
+            } else {
+                appendLine("        return this.repository.execute(command, context)")
+            }
             appendLine("    }")
             appendLine("}")
         }

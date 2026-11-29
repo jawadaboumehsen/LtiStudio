@@ -1,0 +1,67 @@
+{
+    "schemaVersion": 1,
+    "tool": "dpkg-query",
+    "executable": "dpkg-query",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "cc2a19017c37132e4ad46c1fbddea6472262d0a62a0b8585c383706c20005ea1",
+    "helpSha256": "0f1a9ad1f53e8514a3a7c3e9a19bacf677792861745a94f8e83e423a7372ed7d",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Query the dpkg database",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "show",
+                    "spelling": "-W",
+                    "description": "Show information on package(s)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "showFormat",
+                    "spelling": "-f=",
+                    "description": "Use alternative output format",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "packages",
+                    "description": "Package names to query",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--admindir",
+        "--load-avail",
+        "--no-pager",
+        "--root"
+    ],
+    "preserveOptionOrder": true
+}

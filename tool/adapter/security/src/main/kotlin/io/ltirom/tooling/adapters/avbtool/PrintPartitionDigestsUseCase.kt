@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class PrintPartitionDigestsUseCase(private val repository: ToolRepository) {
 
@@ -21,6 +20,6 @@ class PrintPartitionDigestsUseCase(private val repository: ToolRepository) {
             json = json,
             output = output
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

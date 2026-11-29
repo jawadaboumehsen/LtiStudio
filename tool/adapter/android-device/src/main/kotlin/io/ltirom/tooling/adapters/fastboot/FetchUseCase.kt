@@ -49,6 +49,6 @@ class FetchUseCase(private val repository: ToolRepository) {
             outputPath = outputPath,
             partition = partition
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

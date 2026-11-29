@@ -1,0 +1,92 @@
+{
+    "schemaVersion": 1,
+    "tool": "brotli",
+    "executable": "brotli",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "027fe8a47516b96dc2e19bc99f4fe3168e10a9155bc11455dabc9e2c5a9d117d",
+    "helpSha256": "f2ce6c2a98b9f403a4072d72cf74d77d3b8aa7c7c0a32b0572f80f3b38898e3b",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Compress or decompress brotli archives",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "decompress",
+                    "spelling": "-d",
+                    "description": "Decompress",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Force output file overwrite",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "output",
+                    "spelling": "-o",
+                    "description": "Output file path",
+                    "type": "STRING",
+                    "afterArguments": true
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "inputFile",
+                    "description": "Input file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--best",
+        "--decompress",
+        "--force",
+        "--keep",
+        "--large_window",
+        "--no-copy-stat",
+        "--rm",
+        "--squash",
+        "--stdout",
+        "--test",
+        "--verbose",
+        "-V",
+        "-Z",
+        "-c",
+        "-d",
+        "-f",
+        "-j",
+        "-k",
+        "-n",
+        "-s",
+        "-t",
+        "-v"
+    ],
+    "preserveOptionOrder": true
+}

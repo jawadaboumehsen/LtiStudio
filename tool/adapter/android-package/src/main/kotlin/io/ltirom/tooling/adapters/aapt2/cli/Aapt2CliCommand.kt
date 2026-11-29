@@ -7,7 +7,27 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolRepository
-import io.ltirom.tooling.adapters.aapt2.*
+import io.ltirom.tooling.adapters.aapt2.ApkinfoUseCase
+import io.ltirom.tooling.adapters.aapt2.CompileUseCase
+import io.ltirom.tooling.adapters.aapt2.ConvertUseCase
+import io.ltirom.tooling.adapters.aapt2.DaemonUseCase
+import io.ltirom.tooling.adapters.aapt2.DiffUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpApcUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpBadgingUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpChunksUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpConfigurationsUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpOverlayableUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpPackagenameUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpPermissionsUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpResourcesUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpStringsUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpStyleparentsUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpXmlstringsUseCase
+import io.ltirom.tooling.adapters.aapt2.DumpXmltreeUseCase
+import io.ltirom.tooling.adapters.aapt2.LinkUseCase
+import io.ltirom.tooling.adapters.aapt2.OptimizeUseCase
+import io.ltirom.tooling.adapters.aapt2.VersionUseCase
 
 class Aapt2CliCommand(
     private val repository: ToolRepository,

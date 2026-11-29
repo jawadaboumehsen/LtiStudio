@@ -67,6 +67,9 @@
     "explicitExclusions": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "preserveOptionOrder": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -172,6 +175,12 @@
           "enum": ["secret", "path", "device-path", "partition", "property", "url"]
         },
         "redact": {
+          "type": "boolean"
+        },
+        "afterArguments": {
+          "type": "boolean"
+        },
+        "attached": {
           "type": "boolean"
         }
       },

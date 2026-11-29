@@ -21,7 +21,8 @@ data class ToolSpecification(
     val risk: ToolRisk,
     val outputParser: String? = null,
     val quirks: List<String> = emptyList(),
-    val explicitExclusions: List<String> = emptyList()
+    val explicitExclusions: List<String> = emptyList(),
+    val preserveOptionOrder: Boolean = false
 )
 
 @Serializable
@@ -54,7 +55,9 @@ data class OptionSpec(
     val requiredTogetherGroup: String? = null,
     val risk: ToolRisk? = null,
     val valueType: String? = null, // e.g. secret, path, device-path, partition, property, url
-    val redact: Boolean = false
+    val redact: Boolean = false,
+    val afterArguments: Boolean = false,
+    val attached: Boolean = false
 )
 
 enum class OptionType {

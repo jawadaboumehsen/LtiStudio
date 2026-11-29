@@ -1,0 +1,66 @@
+{
+    "schemaVersion": 1,
+    "tool": "e2fsck",
+    "executable": "e2fsck",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "c69c6315f602d389821b3a1dab1308618616259400f2cf5d997243c4a83c284c",
+    "helpSha256": "85d99f3affc75910014527f1ed59e044edbe5327dbb17afc08300b89c3b1209a",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Check an ext2/ext3/ext4 filesystem image",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "forceNoModify",
+                    "spelling": "-fn",
+                    "description": "Force check without making filesystem changes",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "force",
+                    "spelling": "-f",
+                    "description": "Force check even if filesystem seems clean",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noModify",
+                    "spelling": "-n",
+                    "description": "Open filesystem read-only and answer no to all questions",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "device",
+                    "description": "Filesystem image path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity"
+}

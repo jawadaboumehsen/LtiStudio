@@ -1,0 +1,86 @@
+{
+    "schemaVersion": 1,
+    "tool": "grep",
+    "executable": "grep",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "20a35a4c18f2fe9e6305c1cbf866b9c0fcc3f957132ae66028c99ec353bb0a80",
+    "helpSha256": "4d186d2eb723b45bf3a137f24d80b474975c9e0253eac95fa2df352d66398538",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Print lines that match patterns",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "extendedQuiet",
+                    "spelling": "-Eq",
+                    "description": "Extended regex and suppress output",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "extendedIgnoreCaseQuiet",
+                    "spelling": "-Eiq",
+                    "description": "Extended regex, case-insensitive, suppress output",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "quietExtended",
+                    "spelling": "-qE",
+                    "description": "Suppress output and use extended regex",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "onlyMatching",
+                    "spelling": "-o",
+                    "description": "Print only the matched parts of a matching line",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "byteOffset",
+                    "spelling": "-b",
+                    "description": "Print 0-based byte offset with each line",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "pattern",
+                    "description": "Search pattern",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Pattern matched",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "No lines selected",
+            "isSuccess": true
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}

@@ -1,0 +1,79 @@
+{
+    "schemaVersion": 1,
+    "tool": "realpath",
+    "executable": "realpath",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "3e57a30f3d83065ac5a5feaf47b5c0fe94bac4207b9d9ce148caac7359b68a89",
+    "helpSha256": "e007ecdffbee0b85be589fed75c85f052c3c82d93f924899dc411d427c5a705a",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Print the resolved path",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "canonicalizeMissing",
+                    "spelling": "-m",
+                    "description": "Allow path components that need not exist",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Mark end of options before file paths",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Input file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--canonicalize-existing",
+        "--canonicalize-missing",
+        "--logical",
+        "--physical",
+        "--quiet",
+        "--relative-base",
+        "--relative-to",
+        "--strip",
+        "--zero",
+        "-L",
+        "-P",
+        "-e",
+        "-m",
+        "-q",
+        "-s",
+        "-z"
+    ],
+    "preserveOptionOrder": true
+}

@@ -1,0 +1,64 @@
+{
+    "schemaVersion": 1,
+    "tool": "truncate",
+    "executable": "truncate",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "e6ec904a5419d3cf75b44f889e710f04bc31ee542b60d0127f440cbc6b4616f0",
+    "helpSha256": "fd7f3e3d39797ccfd936f71c787b72e230a85e6e9c2be3fa9be3591e23236037",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Shrink or extend the size of a file to the specified size",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "size",
+                    "spelling": "-s",
+                    "description": "Set or adjust file size by SIZE bytes",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "files",
+                    "description": "Target file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "explicitExclusions": [
+        "--io-blocks",
+        "--no-create",
+        "--reference",
+        "--size",
+        "-c",
+        "-o",
+        "-r",
+        "-s"
+    ]
+}

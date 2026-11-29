@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class MakeAtxUnlockCredentialUseCase(private val repository: ToolRepository) {
 
@@ -29,6 +28,6 @@ class MakeAtxUnlockCredentialUseCase(private val repository: ToolRepository) {
             unlockKey = unlockKey,
             unlockKeyCertificate = unlockKeyCertificate
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

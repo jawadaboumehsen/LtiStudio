@@ -53,6 +53,6 @@ class FlashRawUseCase(private val repository: ToolRepository) {
             ramdisk = ramdisk,
             second = second
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

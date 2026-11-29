@@ -1,0 +1,92 @@
+{
+    "schemaVersion": 1,
+    "tool": "df",
+    "executable": "df",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "83dbe7428a5c042b6199c2ee147684fa578b71e9fd4b83e7d1bdb03b9510bba8",
+    "helpSha256": "0a95c8495bb801365b126f67f1bea316859c1ea2e6b12ac70a2740f07bfd65c5",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Report file system disk space usage",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "bytesBlockSize",
+                    "spelling": "-B1",
+                    "description": "Scale sizes by 1 byte",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "posixKilobytes",
+                    "spelling": "-Pk",
+                    "description": "Use POSIX output format in 1024-byte blocks",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "output",
+                    "spelling": "--output=",
+                    "description": "Use the output format defined by FIELD_LIST",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "paths",
+                    "description": "Filesystem or file paths",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity",
+    "explicitExclusions": [
+        "--all",
+        "--block-size",
+        "--exclude-type",
+        "--human-readable",
+        "--inodes",
+        "--local",
+        "--no-sync",
+        "--output",
+        "--portability",
+        "--print-type",
+        "--si",
+        "--sync",
+        "--total",
+        "--type",
+        "-B",
+        "-H",
+        "-P",
+        "-T",
+        "-a",
+        "-i",
+        "-l",
+        "-t",
+        "-x"
+    ],
+    "preserveOptionOrder": true
+}

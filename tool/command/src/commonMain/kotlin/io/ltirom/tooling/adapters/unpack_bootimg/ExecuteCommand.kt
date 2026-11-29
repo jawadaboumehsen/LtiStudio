@@ -38,19 +38,19 @@ data class ExecuteCommand(
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
-        bootImg?.let { val value = it
+        bootImg?.let {
             args.add("--boot_img")
-            args.add(value)
+            args.add(it)
         }
-        format?.let { val value = it
+        format?.let {
             args.add("--format")
-            args.add(value.value)
+            args.add(it.value)
         }
         if (help) args.add("--help")
         if (nullValue) args.add("--null")
-        out?.let { val value = it
+        out?.let {
             args.add("--out")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

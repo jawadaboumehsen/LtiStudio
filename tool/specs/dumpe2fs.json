@@ -1,0 +1,54 @@
+{
+    "schemaVersion": 1,
+    "tool": "dumpe2fs",
+    "executable": "dumpe2fs",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "a4546512b79b3dcbfa50ea68208a935f6e9c5abe1178014c0414e27ab7702862",
+    "helpSha256": "08eb6adf7c0ca1a384f24f79a3a53714c3494a647f19363698770c6a610c1d54",
+    "commands": [
+        {
+            "name": "execute",
+            "subcommandPath": [
+                "_self"
+            ],
+            "description": "Dump ext2/ext3/ext4 superblock information",
+            "outputParser": "metadata",
+            "outputType": "io.ltirom.tooling.core.ParsedToolMetadata",
+            "options": [
+                {
+                    "name": "headerOnly",
+                    "spelling": "-h",
+                    "description": "Only display superblock information",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "device",
+                    "description": "Filesystem image or device path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "metadata"
+}

@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class UpdatePartitionDescriptorCommand(
     val algorithm: String? = null,
@@ -47,75 +43,75 @@ data class UpdatePartitionDescriptorCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("update_partition_descriptor")
-        algorithm?.let { val value = it
+        algorithm?.let {
             args.add("--algorithm")
-            args.add(value)
+            args.add(it)
         }
-        appendToReleaseString?.let { val value = it
+        appendToReleaseString?.let {
             args.add("--append_to_release_string")
-            args.add(value)
+            args.add(it)
         }
         if (chainPartition) args.add("--chain_partition")
         if (chainPartitionDoNotUseAb) args.add("--chain_partition_do_not_use_ab")
-        flags?.let { val value = it
+        flags?.let {
             args.add("--flags")
-            args.add(value)
+            args.add(it)
         }
         if (help) args.add("--help")
-        image?.let { val value = it
+        image?.let {
             args.add("--image")
-            args.add(value)
+            args.add(it)
         }
-        includeDescriptorsFromImage?.let { val value = it
+        includeDescriptorsFromImage?.let {
             args.add("--include_descriptors_from_image")
-            args.add(value)
+            args.add(it)
         }
-        kernelCmdline?.let { val value = it
+        kernelCmdline?.let {
             args.add("--kernel_cmdline")
-            args.add(value)
+            args.add(it)
         }
-        key?.let { val value = it
+        key?.let {
             args.add("--key")
-            args.add(value)
+            args.add(it)
         }
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value)
+            args.add(it)
         }
-        partitionImage?.let { val value = it
+        partitionImage?.let {
             args.add("--partition_image")
-            args.add(value)
+            args.add(it)
         }
         if (printRequiredLibavbVersion) args.add("--print_required_libavb_version")
         if (prop) args.add("--prop")
         if (propFromFile) args.add("--prop_from_file")
-        publicKeyMetadata?.let { val value = it
+        publicKeyMetadata?.let {
             args.add("--public_key_metadata")
-            args.add(value)
+            args.add(it)
         }
-        rollbackIndex?.let { val value = it
+        rollbackIndex?.let {
             args.add("--rollback_index")
-            args.add(value)
+            args.add(it)
         }
-        rollbackIndexLocation?.let { val value = it
+        rollbackIndexLocation?.let {
             args.add("--rollback_index_location")
-            args.add(value)
+            args.add(it)
         }
         if (setHashtreeDisabledFlag) args.add("--set_hashtree_disabled_flag")
         if (setVerificationDisabledFlag) args.add("--set_verification_disabled_flag")
         if (setupRootfsFromKernel) args.add("--setup_rootfs_from_kernel")
-        signingHelper?.let { val value = it
+        signingHelper?.let {
             args.add("--signing_helper")
-            args.add(value)
+            args.add(it)
         }
-        signingHelperWithFiles?.let { val value = it
+        signingHelperWithFiles?.let {
             args.add("--signing_helper_with_files")
-            args.add(value)
+            args.add(it)
         }
         return args
     }

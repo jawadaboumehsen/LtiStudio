@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ShellCommand(
     val disableExitSeparation: Boolean = false,
@@ -46,38 +42,38 @@ data class ShellCommand(
         val args = mutableListOf<String>()
         if (exitOnWriteError) args.add("--exit-on-write-error")
         if (listenAll) args.add("-a")
-        oneDevice?.let { val value = it
+        oneDevice?.let {
             args.add("--one-device")
-            args.add(value)
+            args.add(it)
         }
-        serial?.let { val value = it
+        serial?.let {
             args.add("-s")
-            args.add(value)
+            args.add(it)
         }
-        serverHost?.let { val value = it
+        serverHost?.let {
             args.add("-H")
-            args.add(value)
+            args.add(it)
         }
-        serverPort?.let { val value = it
+        serverPort?.let {
             args.add("-P")
-            args.add(value.toString())
+            args.add(it.toString())
         }
-        serverSocket?.let { val value = it
+        serverSocket?.let {
             args.add("-L")
-            args.add(value)
+            args.add(it)
         }
-        transportId?.let { val value = it
+        transportId?.let {
             args.add("-t")
-            args.add(value)
+            args.add(it)
         }
         if (useTcp) args.add("-e")
         if (useUsb) args.add("-d")
         args.add("shell")
         if (disableExitSeparation) args.add("-x")
         if (disablePty) args.add("-T")
-        escapeChar?.let { val value = it
+        escapeChar?.let {
             args.add("-e")
-            args.add(value)
+            args.add(it)
         }
         if (forcePty) args.add("-t")
         if (noStdin) args.add("-n")

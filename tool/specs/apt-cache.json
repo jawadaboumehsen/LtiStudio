@@ -1,0 +1,46 @@
+{
+    "schemaVersion": 1,
+    "tool": "apt-cache",
+    "executable": "apt-cache",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "3ae7267f71d70bec3c263314fceb1b2c2e6845f03ade9c57cbb5a2f71f06904a",
+    "helpSha256": "b00614176817f00d37ae97f45c556a859dac1a92f5ecdab3ca336a89d2de7516",
+    "commands": [
+        {
+            "name": "policy",
+            "subcommandPath": [
+                "policy"
+            ],
+            "description": "Display policy settings for packages",
+            "outputParser": "identity",
+            "outputType": "String",
+            "arguments": [
+                {
+                    "name": "packages",
+                    "description": "Package names",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "READ_ONLY",
+    "outputParser": "identity"
+}

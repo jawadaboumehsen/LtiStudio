@@ -47,6 +47,6 @@ class GetStagedUseCase(private val repository: ToolRepository) {
             wipeUserdata = wipeUserdata,
             output = output
         )
-        return repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

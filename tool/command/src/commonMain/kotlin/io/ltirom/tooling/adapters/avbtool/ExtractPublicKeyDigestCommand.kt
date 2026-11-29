@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExtractPublicKeyDigestCommand(
     val help: Boolean = false,
@@ -27,19 +23,19 @@ data class ExtractPublicKeyDigestCommand(
     val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
 
     override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        return parser.parse(result.stdout, result.stderr)
+        parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("extract_public_key_digest")
         if (help) args.add("--help")
-        key?.let { val value = it
+        key?.let {
             args.add("--key")
-            args.add(value)
+            args.add(it)
         }
-        output?.let { val value = it
+        output?.let {
             args.add("--output")
-            args.add(value)
+            args.add(it)
         }
         return args
     }

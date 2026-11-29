@@ -4,12 +4,8 @@ package io.ltirom.tooling.adapters.fec
 
 import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.ToolId
-import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.StdinMode
-import io.ltirom.tooling.core.ArtifactRequirement
-import io.ltirom.tooling.core.ArtifactKind
-import io.ltirom.tooling.core.ArtifactDirection
 
 data class ExecuteCommand(
     val H: Boolean = false,
@@ -40,17 +36,17 @@ data class ExecuteCommand(
         if (S) args.add("-S")
         if (V) args.add("-v")
         if (inplace) args.add("--inplace")
-        padding?.let { val value = it
+        padding?.let {
             args.add("--padding")
-            args.add(value)
+            args.add(it)
         }
-        roots?.let { val value = it
+        roots?.let {
             args.add("--roots")
-            args.add(value)
+            args.add(it)
         }
-        threads?.let { val value = it
+        threads?.let {
             args.add("--threads")
-            args.add(value)
+            args.add(it)
         }
         for (item in positionalArgs) {
             args.add(item)

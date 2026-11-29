@@ -4,7 +4,6 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import io.ltirom.tooling.core.ToolPath
 
 class AppendVbmetaImageUseCase(private val repository: ToolRepository) {
 
@@ -21,6 +20,6 @@ class AppendVbmetaImageUseCase(private val repository: ToolRepository) {
             partitionSize = partitionSize,
             vbmetaImage = vbmetaImage
         )
-        return repository.execute(command, context)
+        this.repository.execute(command, context)
     }
 }

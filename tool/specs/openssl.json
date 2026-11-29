@@ -1,0 +1,287 @@
+{
+    "schemaVersion": 1,
+    "tool": "openssl",
+    "executable": "openssl",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "b4f547c0f16272d1cc7f870330a6f2c243710c335e7a99c734ff7a0c6fdb2503",
+    "helpSha256": "87b20a86024a0dba21efa88fa0bf2b992ee507e8a0b261931cf79a1ad689eeb0",
+    "commands": [
+        {
+            "name": "genpkey",
+            "subcommandPath": [
+                "genpkey"
+            ],
+            "description": "Generate a private key",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "algorithm",
+                    "spelling": "-algorithm",
+                    "description": "Public key algorithm (e.g. RSA)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "pkeyopt",
+                    "spelling": "-pkeyopt",
+                    "description": "Public key algorithm option (opt:value)",
+                    "type": "STRING",
+                    "repeatable": true
+                },
+                {
+                    "name": "outFile",
+                    "spelling": "-out",
+                    "description": "Output key file path",
+                    "type": "STRING"
+                }
+            ]
+        },
+        {
+            "name": "genrsa",
+            "subcommandPath": [
+                "genrsa"
+            ],
+            "description": "Generate an RSA private key",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "outFile",
+                    "spelling": "-out",
+                    "description": "Output key file path",
+                    "type": "STRING"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "numbits",
+                    "description": "Key size in bits (e.g. 2048)",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ]
+        },
+        {
+            "name": "pkey",
+            "subcommandPath": [
+                "pkey"
+            ],
+            "description": "Public/private key processing tool",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "inFile",
+                    "spelling": "-in",
+                    "description": "Input key file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "text",
+                    "spelling": "-text",
+                    "description": "Print key components in text",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "pubout",
+                    "spelling": "-pubout",
+                    "description": "Output public key",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "outform",
+                    "spelling": "-outform",
+                    "description": "Output format (DER, PEM)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "outFile",
+                    "spelling": "-out",
+                    "description": "Output file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "noout",
+                    "spelling": "-noout",
+                    "description": "Don't output encoded version of the key",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "risk": "READ_ONLY"
+        },
+        {
+            "name": "rsa",
+            "subcommandPath": [
+                "rsa"
+            ],
+            "description": "RSA key processing utility",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "inFile",
+                    "spelling": "-in",
+                    "description": "Input key file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "check",
+                    "spelling": "-check",
+                    "description": "Verify consistency of RSA key",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "noout",
+                    "spelling": "-noout",
+                    "description": "No key output",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "risk": "READ_ONLY"
+        },
+        {
+            "name": "req",
+            "subcommandPath": [
+                "req"
+            ],
+            "description": "PKCS#10 certificate request and self-signed X.509 certificate generator",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "newReq",
+                    "spelling": "-new",
+                    "description": "Generate a new certificate request",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "x509",
+                    "spelling": "-x509",
+                    "description": "Output an X.509 structure instead of a cert request",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "key",
+                    "spelling": "-key",
+                    "description": "Private key file to sign with",
+                    "type": "STRING"
+                },
+                {
+                    "name": "outFile",
+                    "spelling": "-out",
+                    "description": "Output certificate file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "days",
+                    "spelling": "-days",
+                    "description": "Number of days to certify certificate for",
+                    "type": "STRING"
+                },
+                {
+                    "name": "subj",
+                    "spelling": "-subj",
+                    "description": "Certificate subject line",
+                    "type": "STRING"
+                }
+            ]
+        },
+        {
+            "name": "pkcs8",
+            "subcommandPath": [
+                "pkcs8"
+            ],
+            "description": "PKCS#8 format private key conversion tool",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "inFile",
+                    "spelling": "-in",
+                    "description": "Input key file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "topk8",
+                    "spelling": "-topk8",
+                    "description": "Output PKCS#8 file (traditional format input)",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "outform",
+                    "spelling": "-outform",
+                    "description": "Output format (DER, PEM)",
+                    "type": "STRING"
+                },
+                {
+                    "name": "outFile",
+                    "spelling": "-out",
+                    "description": "Output file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "nocrypt",
+                    "spelling": "-nocrypt",
+                    "description": "Use or expect unencrypted private key",
+                    "type": "BOOLEAN"
+                }
+            ]
+        },
+        {
+            "name": "x509",
+            "subcommandPath": [
+                "x509"
+            ],
+            "description": "Certificate display and signing utility",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "inFile",
+                    "spelling": "-in",
+                    "description": "Input certificate file path",
+                    "type": "STRING"
+                },
+                {
+                    "name": "noout",
+                    "spelling": "-noout",
+                    "description": "No certificate output",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "fingerprint",
+                    "spelling": "-fingerprint",
+                    "description": "Print the certificate digest",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "sha256",
+                    "spelling": "-sha256",
+                    "description": "Use SHA-256 digest",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "risk": "READ_ONLY"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "Success",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Failure",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "30s",
+    "risk": "HOST_WRITE",
+    "outputParser": "identity",
+    "preserveOptionOrder": true
+}
