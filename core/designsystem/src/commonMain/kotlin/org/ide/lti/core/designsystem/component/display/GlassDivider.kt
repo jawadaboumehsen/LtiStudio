@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -42,18 +43,18 @@ fun GlassHorizontalDivider(
 ) {
     val effectsEnabled = GlassTheme.effectsEnabled
     val dividerModifier = if (specular && effectsEnabled) {
+        val specularColors = listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Hover),
+            MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Prominent),
+            MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Hover),
+        )
         modifier
             .fillMaxWidth()
             .height(thickness)
-            .background(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Hover),
-                        MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Prominent),
-                        MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Hover),
-                    ),
-                ),
-            )
+            .drawWithCache {
+                val brush = Brush.horizontalGradient(colors = specularColors)
+                onDrawBehind { drawRect(brush = brush) }
+            }
     } else {
         val finalColor = when {
             color != Color.Unspecified -> color
@@ -86,18 +87,18 @@ fun GlassVerticalDivider(
 ) {
     val effectsEnabled = GlassTheme.effectsEnabled
     val dividerModifier = if (specular && effectsEnabled) {
+        val specularColors = listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Hover),
+            MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Prominent),
+            MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Hover),
+        )
         modifier
             .fillMaxHeight()
             .width(thickness)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Hover),
-                        MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Prominent),
-                        MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Hover),
-                    ),
-                ),
-            )
+            .drawWithCache {
+                val brush = Brush.verticalGradient(colors = specularColors)
+                onDrawBehind { drawRect(brush = brush) }
+            }
     } else {
         val finalColor = when {
             color != Color.Unspecified -> color

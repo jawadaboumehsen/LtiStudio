@@ -37,6 +37,7 @@ import org.ide.lti.core.designsystem.component.layout.IdeNavigatorItem
 import org.ide.lti.core.designsystem.component.layout.IdeNavigatorPanel
 import org.ide.lti.core.designsystem.component.layout.IdeRightRail
 import org.ide.lti.core.designsystem.component.layout.IdeStatusBar
+import org.ide.lti.core.designsystem.component.moments.UiMomentsGallery
 import org.ide.lti.core.designsystem.theme.AppTheme
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
@@ -103,6 +104,7 @@ fun SettingsScreenContent(
             listOf(
                 IdeNavigatorItem(id = "appearance", label = "Appearance"),
                 IdeNavigatorItem(id = "about", label = "About"),
+                IdeNavigatorItem(id = "motion-lab", label = "Motion lab"),
             )
         }
 
@@ -167,41 +169,46 @@ fun SettingsScreenContent(
                 )
             },
             content = {
-                val scrollState = key(selectedCategory) {
-                    appearanceScrollState?.takeIf { selectedCategory == SettingsCategory.Appearance }
-                        ?: rememberScrollState()
-                }
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .padding(
-                            start = Spacing.ScreenHorizontal,
-                            top = Spacing.ScreenVertical,
-                            end = Spacing.ScreenHorizontal,
-                            bottom = Spacing.ScreenVertical + Spacing.ExtraExtraLarge * 2,
-                        ),
-                ) {
-                    val stackSections = maxWidth < GlassDimens.SettingsTwoColumnMinWidth * density.fontScale
-                    when (selectedCategory) {
-                        SettingsCategory.Appearance -> {
-                            AppearanceSettingsPane(
-                                appSettingsState = appSettingsState,
-                                stackSections = stackSections,
-                                onRestoreDefaults = {
-                                    appSettingsState.theme = AppSettingsState.THEME_BLUE
-                                    appSettingsState.effectsEnabled = true
-                                    appSettingsState.reducedMotion = false
-                                    appSettingsState.appearance = AppearanceSettings()
-                                },
-                            )
-                        }
-                        SettingsCategory.About -> {
-                            AboutSettingsPane(
-                                environment = environment,
-                                stackSections = stackSections,
-                                onOpenFolder = { path -> scope.launch { environmentPort?.openFolder(path) } },
-                            )
+                if (selectedCategory == SettingsCategory.MotionLab) {
+                    UiMomentsGallery(Modifier.fillMaxSize())
+                } else {
+                    val scrollState = key(selectedCategory) {
+                        appearanceScrollState?.takeIf { selectedCategory == SettingsCategory.Appearance }
+                            ?: rememberScrollState()
+                    }
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(
+                                start = Spacing.ScreenHorizontal,
+                                top = Spacing.ScreenVertical,
+                                end = Spacing.ScreenHorizontal,
+                                bottom = Spacing.ScreenVertical + Spacing.ExtraExtraLarge * 2,
+                            ),
+                    ) {
+                        val stackSections = maxWidth < GlassDimens.SettingsTwoColumnMinWidth * density.fontScale
+                        when (selectedCategory) {
+                            SettingsCategory.Appearance -> {
+                                AppearanceSettingsPane(
+                                    appSettingsState = appSettingsState,
+                                    stackSections = stackSections,
+                                    onRestoreDefaults = {
+                                        appSettingsState.theme = AppSettingsState.THEME_BLUE
+                                        appSettingsState.effectsEnabled = true
+                                        appSettingsState.reducedMotion = false
+                                        appSettingsState.appearance = AppearanceSettings()
+                                    },
+                                )
+                            }
+                            SettingsCategory.About -> {
+                                AboutSettingsPane(
+                                    environment = environment,
+                                    stackSections = stackSections,
+                                    onOpenFolder = { path -> scope.launch { environmentPort?.openFolder(path) } },
+                                )
+                            }
+                            SettingsCategory.MotionLab -> Unit
                         }
                     }
                 }
@@ -213,7 +220,11 @@ fun SettingsScreenContent(
 private fun categoryToNavId(category: SettingsCategory): String = when (category) {
     SettingsCategory.Appearance -> "appearance"
     SettingsCategory.About -> "about"
+    SettingsCategory.MotionLab -> "motion-lab"
 }
 
-private fun navIdToCategory(id: String): SettingsCategory =
-    if (id == "about") SettingsCategory.About else SettingsCategory.Appearance
+private fun navIdToCategory(id: String): SettingsCategory = when (id) {
+    "about" -> SettingsCategory.About
+    "motion-lab" -> SettingsCategory.MotionLab
+    else -> SettingsCategory.Appearance
+}

@@ -19,4 +19,8 @@ enum class SettingsCategory(val title: String, val subtitle: String) {
         title = "About",
         subtitle = "Version, runtime, and where the app keeps its data and logs",
     ),
+    MotionLab(
+        title = "Motion lab",
+        subtitle = "36 design-system interactions on one shared clock",
+    ),
 }

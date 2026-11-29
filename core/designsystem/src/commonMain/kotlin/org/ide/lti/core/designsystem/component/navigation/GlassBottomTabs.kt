@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -40,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -107,19 +107,24 @@ fun GlassBottomTabs(
     val accentColor = MaterialTheme.colorScheme.primary
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
-    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
-        val density = LocalDensity.current
-        val tabWidth = with(density) {
-            (constraints.maxWidth.toFloat() - Spacing.Small.toPx()) / tabsCount
-        }
+    var barWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val horizontalInsetPx = with(density) { Spacing.Small.toPx() }
+    val resolveTabWidthPx = remember(tabsCount, horizontalInsetPx) {
+        { ((barWidthPx.toFloat() - horizontalInsetPx) / tabsCount).coerceAtLeast(0f) }
+    }
 
+    Box(
+        modifier = modifier.onSizeChanged { barWidthPx = it.width },
+        contentAlignment = Alignment.CenterStart,
+    ) {
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
         var currentIndex by remember(selectedTabIndex) {
             mutableIntStateOf(selectedTabIndex())
         }
 
-        val drag = remember(animationScope) {
+        val drag = remember(animationScope, resolveTabWidthPx, isLtr, tabsCount) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = selectedTabIndex().toFloat(),
@@ -134,6 +139,7 @@ fun GlassBottomTabs(
                     animateToValue(targetIndex.toFloat())
                 },
                 onDrag = { _, dragAmount ->
+                    val tabWidth = resolveTabWidthPx().takeIf { it > 0f } ?: return@DampedDragAnimation
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
                             .fastCoerceIn(0f, (tabsCount - 1).toFloat()),
@@ -151,10 +157,11 @@ fun GlassBottomTabs(
             }
         }
 
-        val interactiveHighlight = remember(animationScope) {
+        val interactiveHighlight = remember(animationScope, resolveTabWidthPx, isLtr) {
             InteractiveHighlight(
                 animationScope = animationScope,
                 position = { size, _ ->
+                    val tabWidth = resolveTabWidthPx()
                     Offset(
                         if (isLtr) {
                             (drag.value + 0.5f) * tabWidth
@@ -177,7 +184,7 @@ fun GlassBottomTabs(
         GlassBottomTabSpotlight(
             accentColor = accentColor,
             tabsCount = tabsCount,
-            tabWidth = tabWidth,
+            tabWidthProvider = resolveTabWidthPx,
             isLtr = isLtr,
             drag = drag,
             interactiveHighlight = interactiveHighlight,
@@ -240,7 +247,7 @@ private fun GlassBottomTabBarBackground(containerColor: Color, interactiveHighli
 private fun GlassBottomTabSpotlight(
     accentColor: Color,
     tabsCount: Int,
-    tabWidth: Float,
+    tabWidthProvider: () -> Float,
     isLtr: Boolean,
     drag: DampedDragAnimation,
     interactiveHighlight: InteractiveHighlight,
@@ -255,6 +262,7 @@ private fun GlassBottomTabSpotlight(
         Modifier
             .padding(horizontal = Spacing.ExtraSmall)
             .graphicsLayer {
+                val tabWidth = tabWidthProvider()
                 translationX = if (isLtr) {
                     drag.value * tabWidth
                 } else {

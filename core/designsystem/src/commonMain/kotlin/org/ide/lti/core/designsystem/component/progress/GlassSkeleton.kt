@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
@@ -72,7 +73,7 @@ fun Modifier.glassShimmer(
     }
 
     val transition = rememberInfiniteTransition(label = "glassShimmerTransition")
-    val progress by transition.animateFloat(
+    val progressState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -85,18 +86,24 @@ fun Modifier.glassShimmer(
     return this
         .clip(shape)
         .drawWithCache {
+            val w = size.width
+            val h = size.height
+            val bandWidth = (w * 0.75f).coerceAtLeast(100f)
+            val totalTravel = w + bandWidth * 2
+            val shimmerBrush = Brush.linearGradient(
+                colors = listOf(base, highlight, base),
+                start = Offset.Zero,
+                end = Offset(bandWidth, h),
+            )
             onDrawBehind {
-                val w = size.width
-                val h = size.height
-                val bandWidth = (w * 0.75f).coerceAtLeast(100f)
-                val totalTravel = w + bandWidth * 2
-                val startX = -bandWidth + totalTravel * progress
-                val brush = Brush.linearGradient(
-                    colors = listOf(base, highlight, base),
-                    start = Offset(startX, 0f),
-                    end = Offset(startX + bandWidth, h),
-                )
-                drawRect(brush = brush)
+                val startX = -bandWidth + totalTravel * progressState.value
+                translate(left = startX, top = 0f) {
+                    drawRect(
+                        brush = shimmerBrush,
+                        topLeft = Offset(-startX, 0f),
+                        size = size,
+                    )
+                }
             }
         }
 }

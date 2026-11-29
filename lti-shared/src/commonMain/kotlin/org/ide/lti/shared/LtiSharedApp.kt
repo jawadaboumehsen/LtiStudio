@@ -16,15 +16,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import org.ide.lti.core.common.timing.StartupTiming
 import org.ide.lti.core.designsystem.component.layout.GlassBackdrop
@@ -35,6 +36,7 @@ import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassSceneHost
 import org.ide.lti.core.designsystem.theme.LtiTheme
 import org.ide.lti.core.designsystem.theme.Spacing
+import org.ide.lti.core.domain.desktop.BackgroundSessionJumpTarget
 import org.ide.lti.core.domain.desktop.BackgroundSessionManager
 import org.ide.lti.core.domain.desktop.DropOverlayState
 import org.ide.lti.core.domain.desktop.WorkspaceDropCoordinator
@@ -66,24 +68,40 @@ fun LtiSharedApp(
 ) {
     var internalDrawerOpen by remember { mutableStateOf(false) }
     val drawerOpen = isSessionDrawerOpen ?: internalDrawerOpen
-    val toggleDrawer = {
-        val next = !drawerOpen
-        if (onSessionDrawerOpenChange != null) {
-            onSessionDrawerOpenChange(next)
-        } else {
-            internalDrawerOpen = next
+    val currentDrawerOpen by rememberUpdatedState(drawerOpen)
+    val currentOnDrawerOpenChange by rememberUpdatedState(onSessionDrawerOpenChange)
+    val toggleDrawer = remember {
+        {
+            val next = !currentDrawerOpen
+            val callback = currentOnDrawerOpenChange
+            if (callback != null) {
+                callback(next)
+            } else {
+                internalDrawerOpen = next
+            }
         }
     }
-    val closeDrawer = {
-        if (onSessionDrawerOpenChange != null) {
-            onSessionDrawerOpenChange(false)
-        } else {
-            internalDrawerOpen = false
+    val closeDrawer = remember {
+        {
+            val callback = currentOnDrawerOpenChange
+            if (callback != null) {
+                callback(false)
+            } else {
+                internalDrawerOpen = false
+            }
         }
     }
 
-    val appTheme = AppTheme.fromId(appSettingsState.theme)
-    val dropState by workspaceDropCoordinator?.state?.collectAsState()
+    val appTheme = remember(appSettingsState.theme) { AppTheme.fromId(appSettingsState.theme) }
+    val appearanceConfig = appSettingsState.appearance
+    val appearance = remember(appearanceConfig) {
+        Appearance(
+            AccentColor.fromId(appearanceConfig.accent),
+            appearanceConfig.compact,
+            appearanceConfig.textScalePercent / PERCENT,
+        )
+    }
+    val dropState by workspaceDropCoordinator?.state?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(DropOverlayState()) }
 
     CompositionLocalProvider(
@@ -99,9 +117,7 @@ fun LtiSharedApp(
                 appTheme = appTheme,
                 effectsEnabled = appSettingsState.effectsEnabled,
                 reducedMotion = appSettingsState.reducedMotion,
-                appearance = appSettingsState.appearance.let {
-                    Appearance(AccentColor.fromId(it.accent), it.compact, it.textScalePercent / PERCENT)
-                },
+                appearance = appearance,
             ) {
                 Box(
                     modifier = modifier.fillMaxSize(),
@@ -118,7 +134,13 @@ fun LtiSharedApp(
                     windowDialogs()
 
                     if (drawerOpen && backgroundSessionManager != null) {
-                        val sessionSnapshot by backgroundSessionManager.state.collectAsState()
+                        val sessionSnapshot by backgroundSessionManager.state.collectAsStateWithLifecycle()
+                        val onJump = remember(backgroundSessionManager, closeDrawer) {
+                            { target: BackgroundSessionJumpTarget ->
+                                backgroundSessionManager.requestJump(target)
+                                closeDrawer()
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
@@ -127,10 +149,7 @@ fun LtiSharedApp(
                         ) {
                             BackgroundSessionDrawer(
                                 snapshot = sessionSnapshot,
-                                onJump = { target ->
-                                    backgroundSessionManager.requestJump(target)
-                                    closeDrawer()
-                                },
+                                onJump = onJump,
                                 onCancelSession = backgroundSessionManager::cancelSession,
                                 onDismissSession = backgroundSessionManager::dismissSession,
                                 onDismissAlert = backgroundSessionManager::dismissAlert,

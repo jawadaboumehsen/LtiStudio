@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.setup
 
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -57,6 +58,7 @@ enum class SetupOperationState {
 /**
  * UI states of the terminal handoff sheet (contracts/ui-states.md §4).
  */
+@Immutable
 sealed interface TerminalHandoffState {
     data object Idle : TerminalHandoffState
 
@@ -64,6 +66,7 @@ sealed interface TerminalHandoffState {
 
     data object Verifying : TerminalHandoffState
 
+    @Immutable
     data class StillMissing(val packages: List<String>, val command: String) : TerminalHandoffState
 
     data object AnotherOperationRunning : TerminalHandoffState

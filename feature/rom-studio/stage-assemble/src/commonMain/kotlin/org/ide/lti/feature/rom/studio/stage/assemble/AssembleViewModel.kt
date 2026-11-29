@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.rom.studio.stage.assemble
 
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.AssemblySettings
 import org.ide.lti.core.model.workspace.SigningPolicy
 
+@Stable
 class AssembleViewModel(
     val workspaceId: String,
     initialSettings: AssemblySettings? = null,

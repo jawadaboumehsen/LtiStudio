@@ -37,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -430,6 +430,7 @@ private fun MarketplaceMasterTable(
                     itemsIndexed(
                         items = filtered,
                         key = { _, e -> "${e.publisher}:${e.id}:${e.version}" },
+                        contentType = { _, _ -> "marketplace_plugin_row" },
                     ) { _, entry ->
                         val isSelected = entry.id == selectedEntry?.id
                         MarketplaceTableRow(
@@ -515,13 +516,18 @@ private fun MarketplaceTableRow(
         )
     } else {
         val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint)
-        Modifier.drawBehind {
-            drawLine(
-                color = dividerColor,
-                start = Offset(0f, size.height),
-                end = Offset(size.width, size.height),
-                strokeWidth = StrokeWidth.Hairline.toPx(),
-            )
+        Modifier.drawWithCache {
+            val start = Offset(0f, size.height)
+            val end = Offset(size.width, size.height)
+            val strokeWidth = StrokeWidth.Hairline.toPx()
+            onDrawBehind {
+                drawLine(
+                    color = dividerColor,
+                    start = start,
+                    end = end,
+                    strokeWidth = strokeWidth,
+                )
+            }
         }
     }
 

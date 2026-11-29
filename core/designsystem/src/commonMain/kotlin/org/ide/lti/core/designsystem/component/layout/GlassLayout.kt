@@ -24,13 +24,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -107,7 +105,6 @@ fun GlassLayout(
     showToggleButtons: Boolean = false,
     appearance: GlassLayoutAppearance = GlassLayoutAppearance.Default,
 ) {
-    val density = LocalDensity.current
     val horizontalDividerColor = MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint)
 
     GlassSurface(
@@ -148,7 +145,7 @@ fun GlassLayout(
                         .fillMaxHeight(),
                 ) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        val animatedLeftWeight by animateFloatAsState(
+                        val leftWeightState = animateFloatAsState(
                             targetValue = state.leftWeight,
                             animationSpec = if (state.isDragging) {
                                 snap()
@@ -161,7 +158,7 @@ fun GlassLayout(
                             label = "leftWeight",
                         )
 
-                        val animatedRightWeight by animateFloatAsState(
+                        val rightWeightState = animateFloatAsState(
                             targetValue = state.rightWeight,
                             animationSpec = if (state.isDragging) {
                                 snap()
@@ -174,7 +171,7 @@ fun GlassLayout(
                             label = "rightWeight",
                         )
 
-                        val animatedBottomWeight by animateFloatAsState(
+                        val bottomWeightState = animateFloatAsState(
                             targetValue = state.bottomWeight,
                             animationSpec = if (state.isDragging) {
                                 snap()
@@ -187,23 +184,16 @@ fun GlassLayout(
                             label = "bottomWeight",
                         )
 
-                        val availableWidth = with(density) { state.containerSize.width.toDp() }
-                        val leftPanelWidth = (availableWidth * animatedLeftWeight)
-                            .coerceIn(LtiLayoutDefaults.MinPanelWidth, LtiLayoutDefaults.MaxPanelWidth)
-                        val rightPanelWidth = (availableWidth * animatedRightWeight)
-                            .coerceIn(LtiLayoutDefaults.MinPanelWidth, LtiLayoutDefaults.MaxPanelWidth)
-
                         GlassLeftPanel(
                             state = state,
-                            width = leftPanelWidth,
+                            weightState = leftWeightState,
                             appearance = appearance,
                             content = leftPanel,
                         )
 
                         GlassCenterColumn(
                             state = state,
-                            density = density,
-                            animatedBottomWeight = animatedBottomWeight,
+                            bottomWeightState = bottomWeightState,
                             appearance = appearance,
                             mainContent = mainContent,
                             bottomPanel = bottomPanel,
@@ -211,7 +201,7 @@ fun GlassLayout(
 
                         GlassRightPanel(
                             state = state,
-                            width = rightPanelWidth,
+                            weightState = rightWeightState,
                             appearance = appearance,
                             content = rightPanel,
                         )

@@ -29,13 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -76,8 +76,8 @@ internal fun GlassDragDivider(
     var isHovered by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
 
-    // Instant alpha during drag for 1:1 mouse tracking, smooth fade on hover
-    val alpha by animateFloatAsState(
+    // Instant alpha during drag for 1:1 mouse tracking, smooth fade on hover; read in Draw phase.
+    val alphaState = animateFloatAsState(
         targetValue = if (isHovered || isDragging) 1f else 0f,
         animationSpec = if (isDragging) snap() else spring(),
         label = "GlassDragDivider_Alpha",
@@ -153,10 +153,10 @@ internal fun GlassDragDivider(
         }
         Box(modifier = idleLineModifier)
 
-        // Divider line active state - animated glow during hover/drag
+        // Divider line active state - animated glow during hover/drag rendered without Composition invalidations
         Box(
             modifier = lineModifier
-                .alpha(alpha)
+                .graphicsLayer { alpha = alphaState.value }
                 .clip(GlassShapes.Capsule)
                 .then(
                     getDividerBackgroundModifier(
@@ -207,26 +207,30 @@ private fun getDividerBackgroundModifier(
             activeColor.copy(alpha = AlphaTokens.Prominent),
             activeColor.copy(alpha = AlphaTokens.Muted),
         )
-        val gradient = when (orientation) {
-            DividerOrientation.Vertical -> Brush.verticalGradient(gradientColors)
-            DividerOrientation.Horizontal -> Brush.horizontalGradient(gradientColors)
-        }
-        Modifier
-            .drawBehind {
-                drawRoundRect(
-                    color = activeColor.copy(alpha = AlphaTokens.Glow),
-                    cornerRadius = CornerRadius(ThemeCornerRadius.Pill.toPx()),
-                    size = size.copy(
-                        width = size.width + Spacing.Small.toPx(),
-                        height = size.height + Spacing.Small.toPx(),
-                    ),
-                    topLeft = Offset(
-                        x = -Spacing.ExtraSmall.toPx(),
-                        y = -Spacing.ExtraSmall.toPx(),
-                    ),
-                )
+        val glowColor = activeColor.copy(alpha = AlphaTokens.Glow)
+        Modifier.drawWithCache {
+            val gradient = when (orientation) {
+                DividerOrientation.Vertical -> Brush.verticalGradient(gradientColors)
+                DividerOrientation.Horizontal -> Brush.horizontalGradient(gradientColors)
             }
-            .background(gradient)
+            val glowCornerRadius = CornerRadius(ThemeCornerRadius.Pill.toPx())
+            val glowPaddingPx = Spacing.Small.toPx()
+            val glowOffsetPx = Spacing.ExtraSmall.toPx()
+            val glowSize = size.copy(
+                width = size.width + glowPaddingPx,
+                height = size.height + glowPaddingPx,
+            )
+            val glowTopLeft = Offset(x = -glowOffsetPx, y = -glowOffsetPx)
+            onDrawBehind {
+                drawRoundRect(
+                    color = glowColor,
+                    cornerRadius = glowCornerRadius,
+                    size = glowSize,
+                    topLeft = glowTopLeft,
+                )
+                drawRect(brush = gradient)
+            }
+        }
     }
     else -> Modifier.background(normalColor)
 }

@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.rom.studio.stage.metadata
 
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import org.ide.lti.core.model.target.DefaultTargetCatalog
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.ReleaseSettings
 
+@Stable
 class MetadataViewModel(
     val workspaceId: String,
     initialSettings: ReleaseSettings? = null,

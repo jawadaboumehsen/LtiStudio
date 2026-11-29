@@ -10,10 +10,12 @@
 package org.ide.lti.feature.rom.studio.stage.extract
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors
@@ -23,6 +25,7 @@ import org.ide.lti.feature.rom.studio.api.StageEditorContext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+@Immutable
 class ExtractStageEditor : StageEditor {
     override val stageId: StageId = StageId.FIRMWARE_EXTRACTION
     override val descriptor: StageDescriptor = CanonicalStageDescriptors.EXTRACT
@@ -30,14 +33,23 @@ class ExtractStageEditor : StageEditor {
     @Composable
     override fun Content(context: StageEditorContext, modifier: Modifier) {
         val viewModel: ExtractViewModel = koinViewModel { parametersOf(context.workspaceId) }
-        val loading by viewModel.settingsLoading.collectAsState()
+        val loading by viewModel.settingsLoading.collectAsStateWithLifecycle()
         if (loading) {
             GlassLoadingPlaceholder("Loading extraction settings…", modifier)
             return
         }
-        val settings by viewModel.settings.collectAsState()
-        val device by viewModel.device.collectAsState()
-        val facts by viewModel.facts.collectAsState()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val device by viewModel.device.collectAsStateWithLifecycle()
+        val facts by viewModel.facts.collectAsStateWithLifecycle()
+        val archiveActions = remember(viewModel) {
+            ArchiveActions(
+                pickArchive = viewModel::openArchive,
+                enter = viewModel::enter,
+                up = viewModel::up,
+                toggle = viewModel::toggleMember,
+                copyOut = viewModel::copyOutSelected,
+            )
+        }
         LaunchedEffect(context.workspaceId) { viewModel.refreshFacts() }
 
         ExtractEditor(
@@ -51,13 +63,7 @@ class ExtractStageEditor : StageEditor {
             onReplace = viewModel::replacePartition,
             onUseStock = viewModel::useStockImage,
             onReextract = viewModel::reextract,
-            archiveActions = ArchiveActions(
-                pickArchive = viewModel::openArchive,
-                enter = viewModel::enter,
-                up = viewModel::up,
-                toggle = viewModel::toggleMember,
-                copyOut = viewModel::copyOutSelected,
-            ),
+            archiveActions = archiveActions,
             modifier = modifier,
         )
     }

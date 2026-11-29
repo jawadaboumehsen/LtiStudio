@@ -89,7 +89,11 @@ fun ConfigurationSidebar(
             contentPadding = PaddingValues(Spacing.Small),
             verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
-            items(filteredTargets, key = { it.id }) { target ->
+            items(
+                items = filteredTargets,
+                key = { it.id },
+                contentType = { "target_device" },
+            ) { target ->
                 val isSelected = target.id == selectedTargetId
                 Row(
                     modifier = Modifier

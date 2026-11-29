@@ -147,7 +147,11 @@ fun PropertyDiffViewer(
                 .glassContainer(),
             verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
-            items(diffResult.entries, key = { it.key }) { entry ->
+            items(
+                items = diffResult.entries,
+                key = { it.key },
+                contentType = { it.kind },
+            ) { entry ->
                 PropertyDiffRow(entry = entry)
             }
         }

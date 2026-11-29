@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.panels.target
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,7 @@ import org.ide.lti.core.model.workspace.ConfigurationSnapshot
 import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.model.workspace.toDraft
 
+@Immutable
 data class WorkspaceConfigurationUiState(
     val currentWorkspace: Workspace? = null,
     val currentTarget: TargetDevice? = null,
@@ -53,6 +56,7 @@ data class WorkspaceConfigurationUiState(
  *
  * Implements FR-029: local edits in the [ConfigurationDraft] survive environment readiness shifts.
  */
+@Stable
 class WorkspaceConfigurationViewModel(
     private val workspaceManager: WorkspaceManager,
     private val snapshotRepository: SnapshotRepository,

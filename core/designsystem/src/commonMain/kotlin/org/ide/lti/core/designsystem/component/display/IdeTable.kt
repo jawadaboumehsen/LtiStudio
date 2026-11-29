@@ -30,9 +30,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -119,7 +119,7 @@ fun IdeTableRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (isEnabled) 1.0f else AlphaTokens.Disabled),
+            .graphicsLayer { alpha = if (isEnabled) 1.0f else AlphaTokens.Disabled },
     ) {
         Row(
             modifier = Modifier

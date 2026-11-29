@@ -160,7 +160,11 @@ fun CommandPaletteModal(
                         .glassContainer(scrollState = listState),
                     verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
                 ) {
-                    itemsIndexed(filteredCommands, key = { _, item -> item.id }) { index, command ->
+                    itemsIndexed(
+                        items = filteredCommands,
+                        key = { _, item -> item.id },
+                        contentType = { _, _ -> "command_item" },
+                    ) { index, command ->
                         CommandItem(
                             command = command,
                             isSelected = index == selectedIndex,

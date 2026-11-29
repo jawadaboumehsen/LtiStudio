@@ -24,13 +24,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,7 +108,7 @@ class WorkspaceStorageViewModel(private val workspaceId: String, private val sto
 /** What each workspace folder takes in WSL, and freeing the ones the next build makes again. */
 @Composable
 fun WorkspaceStoragePanel(viewModel: WorkspaceStorageViewModel, modifier: Modifier = Modifier) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { if (!state.loaded) viewModel.refresh() }
     Box(modifier = modifier.fillMaxSize().testTag("WorkspaceStoragePanel"), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -144,7 +145,11 @@ fun WorkspaceStoragePanel(viewModel: WorkspaceStorageViewModel, modifier: Modifi
                     )
                 }
             }
-            items(state.folders, key = { it.path }) { folder ->
+            items(
+                items = state.folders,
+                key = { it.path },
+                contentType = { "storage_folder" },
+            ) { folder ->
                 FolderRow(folder, busy = state.busy, onClean = { viewModel.clean(folder.path) })
             }
         }
@@ -153,8 +158,9 @@ fun WorkspaceStoragePanel(viewModel: WorkspaceStorageViewModel, modifier: Modifi
 
 @Composable
 private fun Summary(state: StorageState, onRefresh: () -> Unit) {
-    val total = state.folders.sumOf { it.bytes }
-    val freeable = state.folders.filter { it.cleanable }.sumOf { it.bytes }
+    val (total, freeable) = remember(state.folders) {
+        state.folders.sumOf { it.bytes } to state.folders.filter { it.cleanable }.sumOf { it.bytes }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()

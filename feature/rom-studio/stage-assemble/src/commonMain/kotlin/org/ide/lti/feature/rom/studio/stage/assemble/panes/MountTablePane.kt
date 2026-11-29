@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import org.ide.lti.core.designsystem.component.actions.GlassButton
@@ -197,7 +197,11 @@ private fun DeviceTreeMounts(tree: MountTable.DeviceTree?, unread: String?, onRe
             IdeTable {
                 IdeTableHeader { DT_COLUMNS.forEach { (t, w) -> IdeTableHeaderCell(t, Modifier.weight(w)) } }
                 mounts.forEach { m ->
-                    IdeTableRow(modifier = Modifier.alpha(if (m.disabled) AlphaTokens.Disabled else 1f)) {
+                    IdeTableRow(
+                        modifier = Modifier.graphicsLayer {
+                            alpha = if (m.disabled) AlphaTokens.Disabled else 1f
+                        },
+                    ) {
                         listOf(m.mountPoint, m.type, m.device, "${m.mountFlags} ${m.fsMgrFlags}".trim(), m.source)
                             .forEachIndexed { i, v ->
                                 IdeMonoText(v, Modifier.weight(DT_COLUMNS[i].second), maxLines = 1)

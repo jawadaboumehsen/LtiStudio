@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.setup
 
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.core.FileKit
@@ -61,6 +62,7 @@ import org.ide.lti.feature.setup.tools.ToolsPageState
  *   machine-local AVB key generation, REDMAGIC Astra hardware target, workspace discovery, and launch transition.
  * - Dependency Inversion: Depends exclusively on domain use cases rather than concrete managers.
  */
+@Stable
 class SetupViewModel(
     private val getRecentWorkspacesUseCase: GetRecentWorkspacesUseCase,
     private val openWorkspaceUseCase: OpenWorkspaceUseCase,

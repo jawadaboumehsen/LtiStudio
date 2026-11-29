@@ -72,8 +72,10 @@ fun PatchEditor(
     // Every time it is shown: plugins are installed or updated on the Plugins page in between.
     LaunchedEffect(Unit) { onRefresh() }
     val selected = selectedObjectId.lowercase().replace('_', '-')
-    val changes = facts.plans.flatMap { (mod, plan) -> plan.operations.map { mod to it } }
-    val missingPlans = settings.enabledPackages.filterNot(facts.plans::containsKey)
+    val changes = remember(facts.plans) { facts.plans.flatMap { (mod, plan) -> plan.operations.map { mod to it } } }
+    val missingPlans = remember(settings.enabledPackages, facts.plans) {
+        settings.enabledPackages.filterNot(facts.plans::containsKey)
+    }
 
     Box(modifier = modifier.fillMaxSize().testTag("PatchEditor"), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -209,7 +211,7 @@ internal fun conflictsOf(changes: List<Pair<String, Operation>>): Map<String, Li
 
 @Composable
 private fun ConflictsCard(changes: List<Pair<String, Operation>>) {
-    val conflicts = conflictsOf(changes)
+    val conflicts = remember(changes) { conflictsOf(changes) }
     IdeSectionCard(
         modifier = Modifier.testTag("PatchConflicts"),
         title = "Conflicts",
@@ -297,7 +299,7 @@ private fun ModLabCard(lab: LabState, facts: PatchFacts, onCheck: (Boolean) -> U
         lab.error?.let { PatchProblem(it) }
         val result = lab.result ?: return@IdeSectionCard
         result.problems.forEach { PatchProblem(it) }
-        val counts = result.rows.groupingBy { it.status }.eachCount()
+        val counts = remember(result.rows) { result.rows.groupingBy { it.status }.eachCount() }
         if (result.rows.isNotEmpty()) {
             IdeHintText(
                 LabStatus.entries.mapNotNull { s -> counts[s]?.let { "$it ${LAB_WORDS.getValue(s)}" } }
@@ -323,7 +325,8 @@ private fun ModLabCard(lab: LabState, facts: PatchFacts, onCheck: (Boolean) -> U
 /** The lab by mod: each mod's operations in plan order, with what the check said. */
 @Composable
 private fun LabMods(rows: List<LabRow>, facts: PatchFacts) {
-    rows.groupBy { it.mod }.forEach { (mod, group) ->
+    val groupedRows = remember(rows) { rows.groupBy { it.mod } }
+    groupedRows.forEach { (mod, group) ->
         IdeMonoText(modName(mod, facts))
         group.forEach { row ->
             LabLine(row, labOperation(row, facts)?.let(::describe) ?: row.operationId)
@@ -338,7 +341,10 @@ private fun LabMods(rows: List<LabRow>, facts: PatchFacts) {
  */
 @Composable
 private fun LabPackages(rows: List<LabRow>, facts: PatchFacts) {
-    labByPackage(rows) { row -> labOperation(row, facts)?.let(::targetOf) }.forEach { pkg ->
+    val groupedPackages = remember(rows, facts) {
+        labByPackage(rows) { row -> labOperation(row, facts)?.let(::targetOf) }
+    }
+    groupedPackages.forEach { pkg ->
         val mods = pkg.rows.map { it.mod }.distinct()
         IdeMonoText(pkg.target + if (mods.size > 1) "  (${mods.size} mods)" else "")
         pkg.rows.forEach { row ->

@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -550,7 +551,7 @@ private fun TargetPillButton(
         else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = AlphaTokens.Faint)
     }
 
-    val animatedBg by animateColorAsState(
+    val animatedBgState = animateColorAsState(
         targetValue = backgroundState,
         label = "pillBg",
     )
@@ -560,7 +561,7 @@ private fun TargetPillButton(
             modifier = modifier
                 .height(ComponentSize.SegmentedButtonSize)
                 .clip(GlassShapes.Pill)
-                .background(animatedBg)
+                .drawBehind { drawRect(animatedBgState.value) }
                 .onPointerEvent(PointerEventType.Enter) { isHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { isHovered = false }
                 .clickable(onClick = onClick)

@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.panels.target
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -24,6 +26,7 @@ import org.ide.lti.core.domain.workbench.PhoneMode
 import org.ide.lti.core.domain.workbench.PhoneProbe
 import org.ide.lti.core.domain.workbench.ProjectImage
 
+@Immutable
 data class PhoneUiState(
     val phones: List<PhoneFacts> = emptyList(),
     val serial: String? = null,
@@ -38,6 +41,7 @@ data class PhoneUiState(
 }
 
 /** The phone attached to WSL and the plan of what would go where; it reads and reboots, never writes. */
+@Stable
 class PhoneViewModel(private val probe: PhoneProbe? = null) : ViewModel() {
     private val _state = MutableStateFlow(PhoneUiState())
     val state: StateFlow<PhoneUiState> = _state.asStateFlow()

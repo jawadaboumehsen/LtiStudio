@@ -28,6 +28,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,8 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.chrisbanes.haze.glass.hazeGlass
+import org.ide.lti.core.designsystem.component.moments.MomentActivityIndicator
+import org.ide.lti.core.designsystem.component.moments.MomentActivityStyle
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
-import org.ide.lti.core.designsystem.component.progress.GlassSpinner
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassShapes
@@ -159,6 +161,7 @@ fun GlassDialog(
 /**
  * State for loading dialog.
  */
+@Immutable
 sealed class LoadingDialogState {
     data object Hidden : LoadingDialogState()
     data object Shown : LoadingDialogState()
@@ -220,8 +223,9 @@ fun GlassLoadingDialog(visibilityState: LoadingDialogState, modifier: Modifier =
                             color = colors.onSurface,
                             modifier = Modifier.padding(bottom = Spacing.Medium),
                         )
-                        GlassSpinner(
+                        MomentActivityIndicator(
                             color = colors.primary,
+                            style = MomentActivityStyle.BlocksScale,
                         )
                     }
                 }

@@ -11,6 +11,7 @@ package org.ide.lti.feature.rom.studio.stage.debloat
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -27,11 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -126,70 +130,141 @@ private fun AppMapCard(facts: DebloatFacts) {
 @Composable
 private fun RelianceMap(map: AppMap) {
     val measurer = rememberTextMeasurer()
-    val left = map.reliedOnBy.take(SHOWN)
-    val right = map.reliesOn.take(SHOWN)
+    val left = remember(map) { map.reliedOnBy.take(SHOWN) }
+    val right = remember(map) { map.reliesOn.take(SHOWN) }
     val rows = maxOf(left.size, right.size, 1)
     val colors = lossColors()
     val text = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val style = TextStyle(fontSize = FontSize.Micro, fontFamily = codeFontFamily(), color = text)
-    Canvas(
+    val codeFont = codeFontFamily()
+    val style = remember(text, codeFont) {
+        TextStyle(fontSize = FontSize.Micro, fontFamily = codeFont, color = text)
+    }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(ComponentSize.ButtonMinHeight * rows)
-            .testTag("AppMapCanvas"),
-    ) {
-        val row = size.height / rows
-        val column = size.width / COLUMNS
-        val center = Offset(size.width / 2, size.height / 2)
-        fun label(name: String, at: Offset, color: Color) {
-            val laid = measurer.measure(
-                name,
-                style.copy(color = color),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                constraints = Constraints(maxWidth = column.toInt()),
-            )
-            drawText(laid, topLeft = Offset(at.x - laid.size.width / 2, at.y - laid.size.height / 2))
-        }
-        left.forEachIndexed { i, r ->
-            val at = Offset(column / 2, row * (i + HALF))
-            arrow(Offset(column, at.y), Offset(center.x - column / 2, center.y), colors.getValue(r.loss))
-            label(r.from, at, text)
-        }
-        right.forEachIndexed { i, r ->
-            val at = Offset(size.width - column / 2, row * (i + HALF))
-            arrow(Offset(center.x + column / 2, center.y), Offset(size.width - column, at.y), colors.getValue(r.loss))
-            label(r.to, at, muted)
-        }
-        label(map.packageId, center, text)
-    }
+            .testTag("AppMapCanvas")
+            .drawWithCache {
+                val diagram = buildRelianceDiagram(
+                    size = size,
+                    rows = rows,
+                    packageId = map.packageId,
+                    left = left,
+                    right = right,
+                    colors = colors,
+                    text = text,
+                    muted = muted,
+                    strokeWidthPx = StrokeWidth.Focused.toPx(),
+                    measurer = measurer,
+                    style = style,
+                )
+                onDrawBehind {
+                    diagram.arrows.forEach { arrow ->
+                        drawLine(arrow.color, arrow.from, arrow.to, strokeWidth = diagram.strokeWidthPx)
+                        drawPath(arrow.head, arrow.color)
+                    }
+                    diagram.labels.forEach { label ->
+                        drawText(label.layout, topLeft = label.topLeft)
+                    }
+                }
+            },
+    )
     val more = (map.reliedOnBy.size - left.size) + (map.reliesOn.size - right.size)
     if (more > 0) IdeHintText("$more more not drawn; all are listed below.")
 }
 
-/** A line from [from] to [to] with a head at [to]. */
-private fun DrawScope.arrow(from: Offset, to: Offset, color: Color) {
-    val width = StrokeWidth.Focused.toPx()
-    drawLine(color, from, to, strokeWidth = width)
+private data class CachedRelianceArrow(val from: Offset, val to: Offset, val head: Path, val color: Color)
+
+private data class CachedRelianceLabel(val layout: TextLayoutResult, val topLeft: Offset)
+
+private data class CachedRelianceDiagram(
+    val strokeWidthPx: Float,
+    val arrows: List<CachedRelianceArrow>,
+    val labels: List<CachedRelianceLabel>,
+)
+
+@Suppress("LongParameterList")
+private fun buildRelianceDiagram(
+    size: Size,
+    rows: Int,
+    packageId: String,
+    left: List<Reliance>,
+    right: List<Reliance>,
+    colors: Map<Loss, Color>,
+    text: Color,
+    muted: Color,
+    strokeWidthPx: Float,
+    measurer: TextMeasurer,
+    style: TextStyle,
+): CachedRelianceDiagram {
+    val row = size.height / rows
+    val column = size.width / COLUMNS
+    val center = Offset(size.width / 2, size.height / 2)
+    val labelConstraints = Constraints(maxWidth = column.toInt().coerceAtLeast(0))
+    val arrows = ArrayList<CachedRelianceArrow>(left.size + right.size)
+    val labels = ArrayList<CachedRelianceLabel>(left.size + right.size + 1)
+
+    fun addLabel(name: String, at: Offset, color: Color) {
+        val laid = measurer.measure(
+            name,
+            style.copy(color = color),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            constraints = labelConstraints,
+        )
+        labels += CachedRelianceLabel(
+            layout = laid,
+            topLeft = Offset(at.x - laid.size.width / 2, at.y - laid.size.height / 2),
+        )
+    }
+
+    left.forEachIndexed { i, r ->
+        val at = Offset(column / 2, row * (i + HALF))
+        arrows += buildArrow(
+            from = Offset(column, at.y),
+            to = Offset(center.x - column / 2, center.y),
+            strokeWidthPx = strokeWidthPx,
+            color = colors.getValue(r.loss),
+        )
+        addLabel(r.from, at, text)
+    }
+    right.forEachIndexed { i, r ->
+        val at = Offset(size.width - column / 2, row * (i + HALF))
+        arrows += buildArrow(
+            from = Offset(center.x + column / 2, center.y),
+            to = Offset(size.width - column, at.y),
+            strokeWidthPx = strokeWidthPx,
+            color = colors.getValue(r.loss),
+        )
+        addLabel(r.to, at, muted)
+    }
+    addLabel(packageId, center, text)
+    return CachedRelianceDiagram(strokeWidthPx = strokeWidthPx, arrows = arrows, labels = labels)
+}
+
+private fun buildArrow(from: Offset, to: Offset, strokeWidthPx: Float, color: Color): CachedRelianceArrow {
     val dir = (to - from).let { it / it.getDistance().coerceAtLeast(1f) }
-    val head = HEAD * width
+    val head = HEAD * strokeWidthPx
     val side = Offset(-dir.y, dir.x) * (head / 2)
     val back = to - dir * head
-    drawPath(
-        Path().apply {
-            moveTo(to.x, to.y)
-            lineTo(back.x + side.x, back.y + side.y)
-            lineTo(back.x - side.x, back.y - side.y)
-            close()
-        },
-        color,
-    )
+    val path = Path().apply {
+        moveTo(to.x, to.y)
+        lineTo(back.x + side.x, back.y + side.y)
+        lineTo(back.x - side.x, back.y - side.y)
+        close()
+    }
+    return CachedRelianceArrow(from = from, to = to, head = path, color = color)
 }
 
 @Composable
-private fun lossColors(): Map<Loss, Color> = with(GlassTheme.diagnosticColors) {
-    mapOf(Loss.STOPS to error, Loss.FEATURE to gitModified, Loss.PERMISSION to warning, Loss.SKIN to info)
+private fun lossColors(): Map<Loss, Color> {
+    val diagnosticColors = GlassTheme.diagnosticColors
+    return remember(diagnosticColors) {
+        with(diagnosticColors) {
+            mapOf(Loss.STOPS to error, Loss.FEATURE to gitModified, Loss.PERMISSION to warning, Loss.SKIN to info)
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

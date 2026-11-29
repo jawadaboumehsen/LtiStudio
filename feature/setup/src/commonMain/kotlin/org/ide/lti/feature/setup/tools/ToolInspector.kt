@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -37,6 +36,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -48,14 +48,14 @@ import org.ide.lti.core.domain.setup.ToolGroupCatalog
  */
 @Composable
 fun ToolInspector(state: ToolsPageState, modifier: Modifier = Modifier) {
-    val groupState by state.selectedGroupState.collectAsState()
-    val primaryAction by state.primaryButtonAction.collectAsState()
-    val primaryDisabledReason by state.primaryButtonDisabledReason.collectAsState()
-    val selectedVersionId by state.selectedVersionId.collectAsState()
-    val refsError by state.refsError.collectAsState()
-    val showTrustDialog by state.showTrustDialog.collectAsState()
-    val untrustedUrl by state.untrustedRepoUrl.collectAsState()
-    val selectedRef by state.selectedRef.collectAsState()
+    val groupState by state.selectedGroupState.collectAsStateWithLifecycle()
+    val primaryAction by state.primaryButtonAction.collectAsStateWithLifecycle()
+    val primaryDisabledReason by state.primaryButtonDisabledReason.collectAsStateWithLifecycle()
+    val selectedVersionId by state.selectedVersionId.collectAsStateWithLifecycle()
+    val refsError by state.refsError.collectAsStateWithLifecycle()
+    val showTrustDialog by state.showTrustDialog.collectAsStateWithLifecycle()
+    val untrustedUrl by state.untrustedRepoUrl.collectAsStateWithLifecycle()
+    val selectedRef by state.selectedRef.collectAsStateWithLifecycle()
 
     val currentGroup = groupState ?: return
     val groupDef = ToolGroupCatalog.group(currentGroup.group)

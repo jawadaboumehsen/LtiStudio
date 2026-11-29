@@ -47,10 +47,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import org.ide.lti.core.designsystem.component.actions.LocalWindowControlActions
 import org.ide.lti.core.designsystem.component.actions.WindowControlActions
@@ -122,36 +125,35 @@ fun SetupScreen(
     initialTab: SetupTab? = null,
     viewModel: SetupViewModel = koinViewModel(),
 ) {
-    val toolchainSetupState by viewModel.toolchainSetupState.collectAsState()
-    val recentProjects by viewModel.recentProjects.collectAsState()
-    val projectsLoading by viewModel.projectsLoading.collectAsState()
-    val openingWorkspaces by viewModel.openingWorkspaces.collectAsState()
-    val filteredProjects by viewModel.filteredRecentProjects.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val selectedWorkspaceId by viewModel.selectedWorkspaceId.collectAsState()
-    val selectedCockpitTab by viewModel.selectedCockpitTab.collectAsState()
-    val toolSearchQuery by viewModel.toolSearchQuery.collectAsState()
-    val toolSelection by viewModel.toolSelection.collectAsState()
-    val filteredToolsMatrix by viewModel.filteredToolsMatrix.collectAsState()
-    val selectedTab by viewModel.selectedTab.collectAsState()
-    val environmentNotice by viewModel.environmentNotice.collectAsState()
-    val selectedTarget by viewModel.selectedTarget.collectAsState()
-    val availableTargets by viewModel.availableTargets.collectAsState()
-    val environmentReadiness by viewModel.environmentReadiness.collectAsState()
-    val activeOperation by viewModel.activeOperation.collectAsState()
-    val workspaceError by viewModel.workspaceError.collectAsState()
-    val pendingWorkspaceRequest by viewModel.pendingWorkspaceRequest.collectAsState()
-    val isHandoffSheetVisible by viewModel.isHandoffSheetVisible.collectAsState()
-    val handoffSheetState by viewModel.handoffSheetState.collectAsState()
+    val toolchainSetupState by viewModel.toolchainSetupState.collectAsStateWithLifecycle()
+    val recentProjects by viewModel.recentProjects.collectAsStateWithLifecycle()
+    val projectsLoading by viewModel.projectsLoading.collectAsStateWithLifecycle()
+    val openingWorkspaces by viewModel.openingWorkspaces.collectAsStateWithLifecycle()
+    val filteredProjects by viewModel.filteredRecentProjects.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val selectedWorkspaceId by viewModel.selectedWorkspaceId.collectAsStateWithLifecycle()
+    val selectedCockpitTab by viewModel.selectedCockpitTab.collectAsStateWithLifecycle()
+    val toolSearchQuery by viewModel.toolSearchQuery.collectAsStateWithLifecycle()
+    val toolSelection by viewModel.toolSelection.collectAsStateWithLifecycle()
+    val filteredToolsMatrix by viewModel.filteredToolsMatrix.collectAsStateWithLifecycle()
+    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val environmentNotice by viewModel.environmentNotice.collectAsStateWithLifecycle()
+    val selectedTarget by viewModel.selectedTarget.collectAsStateWithLifecycle()
+    val availableTargets by viewModel.availableTargets.collectAsStateWithLifecycle()
+    val environmentReadiness by viewModel.environmentReadiness.collectAsStateWithLifecycle()
+    val activeOperation by viewModel.activeOperation.collectAsStateWithLifecycle()
+    val workspaceError by viewModel.workspaceError.collectAsStateWithLifecycle()
+    val pendingWorkspaceRequest by viewModel.pendingWorkspaceRequest.collectAsStateWithLifecycle()
+    val isHandoffSheetVisible by viewModel.isHandoffSheetVisible.collectAsStateWithLifecycle()
+    val handoffSheetState by viewModel.handoffSheetState.collectAsStateWithLifecycle()
 
     var activeTab by remember(initialTab) {
         mutableStateOf(initialTab ?: SetupTab.PROJECTS)
     }
     var isHelpSheetOpen by remember { mutableStateOf(false) }
 
-    val handleOpenWorkspace: (Workspace) -> Unit = { workspace ->
-        onOpenWorkspace(workspace)
-    }
+    val nav = rememberSetupNav(onOpenWorkspace, onOpenSettings, onCreateWorkspace, onOpenManageTargets, onOpenHelp)
+    val handleOpenWorkspace = nav.openWorkspace
 
     val uiState =
         SetupUiState(
@@ -182,7 +184,8 @@ fun SetupScreen(
             isToolchainBound = viewModel.isToolchainBound,
         )
 
-    val uiActions =
+    // Keyed on initialTab too: the tab actions write activeTab, whose state is new for each initialTab.
+    val uiActions = remember(viewModel, handleOpenWorkspace, initialTab) {
         SetupUiActions(
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onRemoveRecentProject = viewModel::removeRecentProject,
@@ -202,7 +205,7 @@ fun SetupScreen(
                 activeTab = SetupTab.ENVIRONMENT
                 viewModel.navigateToEnvironment()
             },
-            onOpenSettings = onOpenSettings,
+            onOpenSettings = { nav.openSettingsState.value() },
             onSelectTab = { tab ->
                 activeTab = tab
                 viewModel.selectTab(tab)
@@ -220,10 +223,10 @@ fun SetupScreen(
             },
             onDismissEnvironmentNotice = viewModel::dismissEnvironmentNotice,
             onResetToolchainCache = viewModel::previewResetToolchainCache,
-            onCreateWorkspace = onCreateWorkspace,
-            onOpenManageTargets = onOpenManageTargets,
+            onCreateWorkspace = { nav.createWorkspaceState.value() },
+            onOpenManageTargets = { nav.openManageTargetsState.value() },
             onOpenHelp = {
-                onOpenHelp()
+                nav.openHelpState.value()
                 isHelpSheetOpen = true
             },
             onPreviewSetup = viewModel::previewSetup,
@@ -232,7 +235,7 @@ fun SetupScreen(
             onRetryStage = viewModel::retryStage,
             onDismissWorkspaceError = viewModel::dismissWorkspaceError,
             onLaunchStudio = {
-                val firstProject = recentProjects.firstOrNull()
+                val firstProject = viewModel.recentProjects.value.firstOrNull()
                 if (firstProject != null) {
                     viewModel.openRecentProject(firstProject, handleOpenWorkspace)
                 } else {
@@ -251,7 +254,9 @@ fun SetupScreen(
             onCancelOperation = viewModel::cancelOperation,
             onExportLogs = viewModel::exportLogs,
         )
+    }
 
+    val onDismissHelpSheet = remember { { isHelpSheetOpen = false } }
     SetupPerformanceScenarioHook(
         modifier = modifier,
         onOpenWorkspace = handleOpenWorkspace,
@@ -267,9 +272,42 @@ fun SetupScreen(
             actions = uiActions,
             modifier = Modifier,
             isHelpSheetOpen = isHelpSheetOpen,
-            onDismissHelpSheet = { isHelpSheetOpen = false },
+            onDismissHelpSheet = onDismissHelpSheet,
             activityState = viewModel.setupActivityState,
             toolsPageState = viewModel.toolsPageState,
+        )
+    }
+}
+
+@Stable
+private class SetupNav(
+    val openWorkspace: (Workspace) -> Unit,
+    val openSettingsState: State<() -> Unit>,
+    val createWorkspaceState: State<() -> Unit>,
+    val openManageTargetsState: State<() -> Unit>,
+    val openHelpState: State<() -> Unit>,
+)
+
+@Composable
+private fun rememberSetupNav(
+    onOpenWorkspace: (Workspace) -> Unit,
+    onOpenSettings: () -> Unit,
+    onCreateWorkspace: () -> Unit,
+    onOpenManageTargets: () -> Unit,
+    onOpenHelp: () -> Unit,
+): SetupNav {
+    val openWorkspaceState = rememberUpdatedState(onOpenWorkspace)
+    val openSettingsState = rememberUpdatedState(onOpenSettings)
+    val createWorkspaceState = rememberUpdatedState(onCreateWorkspace)
+    val openManageTargetsState = rememberUpdatedState(onOpenManageTargets)
+    val openHelpState = rememberUpdatedState(onOpenHelp)
+    return remember {
+        SetupNav(
+            openWorkspace = { workspace -> openWorkspaceState.value(workspace) },
+            openSettingsState = openSettingsState,
+            createWorkspaceState = createWorkspaceState,
+            openManageTargetsState = openManageTargetsState,
+            openHelpState = openHelpState,
         )
     }
 }

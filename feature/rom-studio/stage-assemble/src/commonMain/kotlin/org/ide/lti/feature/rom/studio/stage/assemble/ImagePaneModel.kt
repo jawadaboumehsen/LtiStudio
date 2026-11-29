@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.assemble
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +36,7 @@ import org.ide.lti.core.domain.workbench.WorkspaceImage
 import org.ide.lti.core.model.workspace.TreeEdit
 
 /** The image browser as the pane shows it (FR-008, FR-010, FR-011). */
+@Immutable
 data class ImagePaneState(
     val partition: String = "system",
     val tree: PartitionTree? = null,
@@ -60,16 +63,18 @@ data class ImagePaneState(
     val renaming: ImageTreeEntry? = null,
     val deleting: ImageTreeEntry? = null,
 ) {
-    val entries: List<ImageTreeEntry>
-        get() = tree?.tree?.entries.orEmpty().let { all ->
+    val entries: List<ImageTreeEntry> by lazy(LazyThreadSafetyMode.NONE) {
+        tree?.tree?.entries.orEmpty().let { all ->
             if (filter.isBlank()) all else all.filter { it.path.contains(filter.trim(), ignoreCase = true) }
         }
+    }
 
     /** An image file or a search across partitions is read-only; only a partition's own tree takes changes. */
     val editable: Boolean get() = tree != null && image == null && partition != ImagePaneModel.ALL
 }
 
 /** What the image browser can ask for (see [ImagePaneModel]). */
+@Immutable
 class ImagePaneActions(
     val selectPartition: (String) -> Unit = {},
     val setFilter: (String) -> Unit = {},
@@ -93,6 +98,7 @@ class ImagePaneActions(
     val browseMember: (String) -> Unit = {},
     /** Shows a row's details: what the build records for it. */
     val focus: (ImageTreeEntry) -> Unit = {},
+    val clearFocus: () -> Unit = {},
     /** Opens the folder holding a row in Explorer. */
     val reveal: (ImageTreeEntry) -> Unit = {},
     val startRename: (ImageTreeEntry) -> Unit = {},
@@ -106,6 +112,7 @@ class ImagePaneActions(
 )
 
 /** The image browser's state and jobs; only the latest job runs (a new one cancels the last). */
+@Stable
 class ImagePaneModel(
     private val scope: CoroutineScope,
     private val workspaceId: String,
@@ -172,6 +179,7 @@ class ImagePaneModel(
         browseImage = ::browseImage,
         browseMember = { member -> state.value.image?.let { read(it, member) } },
         focus = ::focus,
+        clearFocus = { mutableState.update { it.copy(focused = null, details = null) } },
         reveal = ::reveal,
         startRename = { entry -> mutableState.update { it.copy(renaming = entry, deleting = null, refusal = null) } },
         rename = ::rename,

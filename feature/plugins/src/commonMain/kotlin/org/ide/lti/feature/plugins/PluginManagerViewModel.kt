@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.plugins
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -60,6 +62,7 @@ enum class PluginDestination(val id: String, val title: String) {
     }
 }
 
+@Immutable
 data class PluginManagerUiState(
     val destination: PluginDestination = PluginDestination.INSTALLED,
     val activeWorkspaceId: String? = null,
@@ -96,6 +99,7 @@ data class PluginManagerUiState(
     val applyingUpdate: Boolean = false,
 )
 
+@Stable
 @Suppress("TooManyFunctions") // unified state holder for installed, marketplace, import, and author tools
 class PluginManagerViewModel(
     private val installPluginUseCase: InstallPluginUseCase,

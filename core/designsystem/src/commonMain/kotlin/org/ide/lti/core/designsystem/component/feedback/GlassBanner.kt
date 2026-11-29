@@ -12,7 +12,6 @@ package org.ide.lti.core.designsystem.component.feedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,8 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import org.ide.lti.core.designsystem.component.actions.GlassIconButton
 import org.ide.lti.core.designsystem.component.actions.GlassPrimaryButton
 import org.ide.lti.core.designsystem.component.actions.GlassSecondaryButton
@@ -124,41 +126,17 @@ fun GlassBanner(
                 )
                 .padding(horizontal = Spacing.Medium, vertical = Spacing.SmallMedium),
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isNarrow = maxWidth < ComponentSize.PanelHeaderStackBreakpoint
-
-                if (isNarrow) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
-                        ) {
-                            BannerIcon(icon = icon, severity = severity, severityColor = severityColor)
-                            Box(modifier = Modifier.weight(1f)) {
-                                BannerText(title = title, description = description)
-                            }
-                        }
-                        if (hasActions) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                BannerActions(
-                                    primaryAction = primaryAction,
-                                    secondaryAction = secondaryAction,
-                                    onDismiss = onDismiss,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
-                    ) {
+            Layout(
+                modifier = Modifier.fillMaxWidth(),
+                content = {
+                    Box(modifier = Modifier.layoutId(BANNER_ICON_ID)) {
                         BannerIcon(icon = icon, severity = severity, severityColor = severityColor)
-                        Box(modifier = Modifier.weight(1f)) {
-                            BannerText(title = title, description = description)
-                        }
-                        if (hasActions) {
+                    }
+                    Box(modifier = Modifier.layoutId(BANNER_TEXT_ID)) {
+                        BannerText(title = title, description = description)
+                    }
+                    if (hasActions) {
+                        Box(modifier = Modifier.layoutId(BANNER_ACTIONS_ID)) {
                             BannerActions(
                                 primaryAction = primaryAction,
                                 secondaryAction = secondaryAction,
@@ -166,11 +144,84 @@ fun GlassBanner(
                             )
                         }
                     }
+                },
+            ) { measurables, constraints ->
+                val mediumGapPx = Spacing.Medium.roundToPx()
+                val smallGapPx = Spacing.Small.roundToPx()
+                val isNarrow = constraints.hasBoundedWidth &&
+                    constraints.maxWidth.toDp() < ComponentSize.PanelHeaderStackBreakpoint
+                val relaxed = constraints.copy(minWidth = 0, minHeight = 0)
+
+                val iconPlaceable = measurables.first { it.layoutId == BANNER_ICON_ID }.measure(relaxed)
+                val actionsMeasurable = measurables.firstOrNull { it.layoutId == BANNER_ACTIONS_ID }
+
+                if (isNarrow) {
+                    val actionsPlaceable = actionsMeasurable?.measure(relaxed)
+                    val textMaxWidth = (constraints.maxWidth - iconPlaceable.width - mediumGapPx).coerceAtLeast(0)
+                    val textPlaceable = measurables.first { it.layoutId == BANNER_TEXT_ID }.measure(
+                        relaxed.copy(minWidth = textMaxWidth, maxWidth = textMaxWidth),
+                    )
+                    val topRowHeight = maxOf(iconPlaceable.height, textPlaceable.height)
+                    val totalHeight = if (actionsPlaceable != null) {
+                        topRowHeight + smallGapPx + actionsPlaceable.height
+                    } else {
+                        topRowHeight
+                    }.coerceIn(constraints.minHeight, constraints.maxHeight)
+
+                    layout(constraints.maxWidth, totalHeight) {
+                        iconPlaceable.placeRelative(0, (topRowHeight - iconPlaceable.height) / 2)
+                        textPlaceable.placeRelative(
+                            iconPlaceable.width + mediumGapPx,
+                            (topRowHeight - textPlaceable.height) / 2,
+                        )
+                        actionsPlaceable?.placeRelative(0, topRowHeight + smallGapPx)
+                    }
+                } else {
+                    val actionsPlaceable = actionsMeasurable?.measure(relaxed)
+                    val reservedWidth = iconPlaceable.width + mediumGapPx +
+                        (actionsPlaceable?.let { it.width + mediumGapPx } ?: 0)
+                    val hasBounded = constraints.hasBoundedWidth
+                    val textWidth = if (hasBounded) {
+                        (constraints.maxWidth - reservedWidth).coerceAtLeast(0)
+                    } else {
+                        Constraints.Infinity
+                    }
+                    val textPlaceable = measurables.first { it.layoutId == BANNER_TEXT_ID }.measure(
+                        if (hasBounded) {
+                            relaxed.copy(minWidth = textWidth, maxWidth = textWidth)
+                        } else {
+                            relaxed
+                        },
+                    )
+                    val rowWidth = if (hasBounded) {
+                        constraints.maxWidth
+                    } else {
+                        (reservedWidth + textPlaceable.width).coerceAtLeast(constraints.minWidth)
+                    }
+                    val rowHeight = maxOf(
+                        iconPlaceable.height,
+                        textPlaceable.height,
+                        actionsPlaceable?.height ?: 0,
+                    ).coerceIn(constraints.minHeight, constraints.maxHeight)
+
+                    layout(rowWidth, rowHeight) {
+                        iconPlaceable.placeRelative(0, (rowHeight - iconPlaceable.height) / 2)
+                        val textX = iconPlaceable.width + mediumGapPx
+                        textPlaceable.placeRelative(textX, (rowHeight - textPlaceable.height) / 2)
+                        actionsPlaceable?.placeRelative(
+                            textX + textPlaceable.width + mediumGapPx,
+                            (rowHeight - actionsPlaceable.height) / 2,
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private const val BANNER_ICON_ID = "banner_icon"
+private const val BANNER_TEXT_ID = "banner_text"
+private const val BANNER_ACTIONS_ID = "banner_actions"
 
 /**
  * Resolves the primary accent/border color for a banner severity.

@@ -244,3 +244,10 @@ object GlassDimens {
     val TableBodyRowHeight: Dp = 40.dp
     val TableSelectionIndicatorSize: Dp = 18.dp
 }
+
+/** Motion lab control sizes (`MomentTokens`). */
+object MomentDimens {
+    val SwitchWidth: Dp = 56.dp
+    val SwitchHeight: Dp = 32.dp
+    val HitSize: Dp = 44.dp
+}

@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.setup.tools
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,6 +57,7 @@ enum class RefType {
  * The one thing an install is built from: which group, which repository, which ref, and the commit (with its
  * submodules) that exact pair resolved to. Anything that changes any of them drops it.
  */
+@Immutable
 data class ResolvedSelection(
     val group: ToolGroupId,
     val repoUrl: String,
@@ -65,8 +68,10 @@ data class ResolvedSelection(
 }
 
 /** Why the last change to [group] did not happen. */
+@Immutable
 data class ToolActionError(val group: ToolGroupId, val message: String)
 
+@Stable
 @Suppress("TooManyFunctions")
 class ToolsPageState(val manager: ToolManager, private val scope: CoroutineScope) {
     private val _selectedGroup = MutableStateFlow(ToolGroupCatalog.ANDROID_TOOLS.id)

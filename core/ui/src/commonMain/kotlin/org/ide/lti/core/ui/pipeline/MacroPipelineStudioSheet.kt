@@ -118,7 +118,11 @@ fun MacroPipelineStudioSheet(
                 .glassContainer(),
             verticalArrangement = Arrangement.spacedBy(Spacing.Small),
         ) {
-            items(recipe.steps, key = { it.id }) { step ->
+            items(
+                items = recipe.steps,
+                key = { it.id },
+                contentType = { "macro_step" },
+            ) { step ->
                 MacroStepRow(step = step, onRetry = { onRetryStep(step.id) })
             }
         }

@@ -174,7 +174,7 @@ private fun DeodexCard(state: ContentToolsState, viewModel: ContentToolsViewMode
 
 @Composable
 private fun DeodexResults(results: List<DeodexAppResult>, dryRun: Boolean) {
-    val counts = results.groupingBy { it.status }.eachCount()
+    val counts = remember(results) { results.groupingBy { it.status }.eachCount() }
     IdeMonoText(
         "${results.size} checked: ${counts[DeodexStatus.AlreadyDone] ?: 0} already deodexed, " +
             "${counts[DeodexStatus.Failed] ?: 0} only in a VDEX, " +
@@ -182,9 +182,13 @@ private fun DeodexResults(results: List<DeodexAppResult>, dryRun: Boolean) {
             if (dryRun) " (dry run: nothing was changed)" else "",
     )
     // Packages with nothing to say are counted, not listed; every line is also in the Output panel.
-    val shown = results.filter { it.status != DeodexStatus.AlreadyDone || it.reason != "dex is in the package" }
+    val shown = remember(results) {
+        results.filter { it.status != DeodexStatus.AlreadyDone || it.reason != "dex is in the package" }
+    }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight)) {
-        items(shown) { r -> IdeMonoText("${r.status}  ${r.app}  ${r.reason.orEmpty()}") }
+        items(shown, contentType = { "deodex_result" }) { r ->
+            IdeMonoText("${r.status}  ${r.app}  ${r.reason.orEmpty()}")
+        }
     }
 }
 

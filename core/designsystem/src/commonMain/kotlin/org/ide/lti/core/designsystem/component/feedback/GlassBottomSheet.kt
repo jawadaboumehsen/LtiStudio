@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +43,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -178,7 +178,7 @@ fun GlassBottomSheet(
 
     // Animation for slide in/out
     val targetOffsetY = if (state.currentValue == GlassBottomSheetValue.Expanded) 0f else 1f
-    val animatedOffsetY by animateFloatAsState(
+    val animatedOffsetYState = animateFloatAsState(
         targetValue = targetOffsetY,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -188,21 +188,25 @@ fun GlassBottomSheet(
     )
 
     // Scrim alpha animation
-    val scrimAlpha by animateFloatAsState(
+    val scrimAlphaState = animateFloatAsState(
         targetValue = if (state.currentValue == GlassBottomSheetValue.Expanded) 1f else 0f,
         animationSpec = tween(MotionDuration.Standard),
         label = "scrimAlpha",
     )
 
+    val isSheetVisible by remember(state) {
+        derivedStateOf { state.currentValue != GlassBottomSheetValue.Collapsed || scrimAlphaState.value > 0f }
+    }
+
     // Only render when visible or animating out
-    if (state.currentValue != GlassBottomSheetValue.Collapsed || scrimAlpha > 0f) {
+    if (isSheetVisible) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Scrim background
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = scrimAlphaState.value }
                     .background(resolvedScrimColor)
-                    .alpha(scrimAlpha)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -222,7 +226,7 @@ fun GlassBottomSheet(
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
                         // Apply slide animation
-                        val offset = animatedOffsetY * size.height + state.offsetY
+                        val offset = animatedOffsetYState.value * size.height + state.offsetY
                         translationY = offset
                     }
                     .then(modifier),

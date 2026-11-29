@@ -348,7 +348,11 @@ private fun AuthorTasksSidebar(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
             ) {
-                items(fixedTasks, key = { it.id }) { task ->
+                items(
+                    items = fixedTasks,
+                    key = { it.id },
+                    contentType = { "author_task" },
+                ) { task ->
                     val isSelected = task.id == selectedTask
                     AuthorTaskRowItem(
                         task = task,

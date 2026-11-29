@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.panels.target
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -39,6 +41,7 @@ import org.ide.lti.core.model.workspace.ConfigurationSnapshot
 import org.ide.lti.core.model.workspace.Workspace
 import kotlin.time.Duration.Companion.milliseconds
 
+@Immutable
 data class WorkspaceDeviceUiState(
     val workspaceId: String? = null,
     val saved: TargetDevice? = null,
@@ -62,8 +65,9 @@ data class WorkspaceDeviceUiState(
     val revisionUnbound: Boolean = false,
 ) {
     /** [draft] next to the firmware's facts (empty before a check). */
-    val firmwareFacts: List<FirmwareFact>
-        get() = draft?.let { d -> firmware?.let { DeviceFirmwareCheck.compare(d, it) } }.orEmpty()
+    val firmwareFacts: List<FirmwareFact> by lazy(LazyThreadSafetyMode.NONE) {
+        draft?.let { d -> firmware?.let { DeviceFirmwareCheck.compare(d, it) } }.orEmpty()
+    }
 
     val isDirty: Boolean get() = draft != null && draft != saved
 
@@ -75,13 +79,16 @@ data class WorkspaceDeviceUiState(
     fun issuesFor(field: String): List<ValidationError> = issues.filter { it.fieldPath == field }
 
     /** Problems this section can fix; the others (firmware, signing) belong to their pipeline stage. */
-    val deviceIssues: List<ValidationError> get() = issues.filter(DeviceConfigReadiness::isDeviceIssue)
+    val deviceIssues: List<ValidationError> by lazy(LazyThreadSafetyMode.NONE) {
+        issues.filter(DeviceConfigReadiness::isDeviceIssue)
+    }
 }
 
 /**
  * Edits the device configuration that belongs to the current workspace (one to one). Saving is refused while a
  * run is active, so a running build never sees its device change underneath it.
  */
+@Stable
 class WorkspaceDeviceViewModel(
     private val workspaceManager: WorkspaceManager,
     private val workspaceDeviceRepository: WorkspaceDeviceRepository,

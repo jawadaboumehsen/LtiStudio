@@ -103,6 +103,13 @@ class KtorRemoteTransportAdapter(
      */
     private val runOwners = java.util.concurrent.ConcurrentHashMap<String, ServerConnectionDescriptor>()
 
+    @Volatile
+    private var clientStopping = false
+
+    private fun requireCommandAdmission() {
+        if (clientStopping) throw CancellationException("Studio is closing")
+    }
+
     private suspend fun connectionFor(runId: String): ServerConnectionDescriptor =
         runOwners[runId] ?: supervisor.ensureStarted()
 
@@ -127,15 +134,19 @@ class KtorRemoteTransportAdapter(
         conn: ServerConnectionDescriptor,
         send: suspend () -> HttpResponse,
     ): HttpResponse {
+        requireCommandAdmission()
         var response = send()
         if (response.status != HttpStatusCode.ServiceUnavailable) return response
+        requireCommandAdmission()
         when (response.headers["X-LtiRom-Error-Code"]) {
             "CLIENT_HEARTBEAT_REQUIRED" -> {
                 val currentConn = supervisor.getConnectionInfo()
                 if (currentConn != conn || !sendHeartbeat(conn)) {
                     throw CommandAdmissionException("Command admission is closed; client heartbeat required")
                 }
+                requireCommandAdmission()
                 response = send()
+                if (response.status == HttpStatusCode.ServiceUnavailable) requireCommandAdmission()
                 if (response.status == HttpStatusCode.ServiceUnavailable &&
                     response.headers["X-LtiRom-Error-Code"] == "CLIENT_HEARTBEAT_REQUIRED"
                 ) {
@@ -149,6 +160,7 @@ class KtorRemoteTransportAdapter(
     }
 
     override suspend fun execute(request: ToolExecutionRequest): ToolExecutionResponse {
+        requireCommandAdmission()
         // The connection is resolved first: the breaker belongs to it, so a dead server's failures never gate
         // its replacement.
         val conn = supervisor.ensureStarted()
@@ -429,21 +441,20 @@ class KtorRemoteTransportAdapter(
         }
     }
 
-    override suspend fun stopClient(): StopClientResult = try {
-        val conn = supervisor.getConnectionInfo() ?: return StopClientResult(stopped = false)
-        val response =
-            httpClient.post("${conn.httpBaseUrl}/api/v1/client/stop") {
+    override suspend fun stopClient(): StopClientResult {
+        // Closing is irreversible for this client. A retry can still send the stop request.
+        clientStopping = true
+        return try {
+            val conn = supervisor.getConnectionInfo() ?: return StopClientResult(stopped = false)
+            val response = httpClient.post("${conn.httpBaseUrl}/api/v1/client/stop") {
                 withAuth(conn, includeProtocol = true)
             }
-        if (response.status == HttpStatusCode.OK) {
-            response.body<StopClientResult>()
-        } else {
+            if (response.status == HttpStatusCode.OK) response.body<StopClientResult>() else StopClientResult(stopped = false)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
             StopClientResult(stopped = false)
         }
-    } catch (ce: CancellationException) {
-        throw ce
-    } catch (_: Exception) {
-        StopClientResult(stopped = false)
     }
 
     /**
@@ -554,6 +565,7 @@ class KtorRemoteTransportAdapter(
     }
 
     override suspend fun startRun(request: StartRunRequest): RunHandle {
+        requireCommandAdmission()
         val conn = supervisor.ensureStarted()
         return circuitBreaker.execute(conn) {
             val trace = TraceContext.create()

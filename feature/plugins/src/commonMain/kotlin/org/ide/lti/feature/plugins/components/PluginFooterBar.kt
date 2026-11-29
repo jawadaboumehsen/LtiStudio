@@ -23,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import org.ide.lti.core.designsystem.icon.AppIcons
@@ -44,13 +44,18 @@ fun PluginFooterBar(
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint)
-    val borderModifier = Modifier.drawBehind {
-        drawLine(
-            color = dividerColor,
-            start = Offset(0f, 0f),
-            end = Offset(size.width, 0f),
-            strokeWidth = StrokeWidth.Hairline.toPx(),
-        )
+    val borderModifier = Modifier.drawWithCache {
+        val start = Offset(0f, 0f)
+        val end = Offset(size.width, 0f)
+        val strokeWidth = StrokeWidth.Hairline.toPx()
+        onDrawBehind {
+            drawLine(
+                color = dividerColor,
+                start = start,
+                end = end,
+                strokeWidth = strokeWidth,
+            )
+        }
     }
 
     Row(

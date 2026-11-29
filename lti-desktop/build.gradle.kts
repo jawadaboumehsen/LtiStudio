@@ -45,6 +45,7 @@ kotlin {
             implementation(libs.jb.kotlin.stdlib)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
+            implementation(libs.jb.composeLifeCycle)
             implementation("org.slf4j:slf4j-simple:2.0.16")
         }
 
@@ -70,6 +71,7 @@ compose.desktop {
             listOf(
                 "-Xss4m",
                 "-Dskiko.renderApi=DIRECT3D",
+                "-XX:+UseStringDeduplication",
             )
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
@@ -234,7 +236,7 @@ tasks.matching { it.name == "run" || it.name == "createDistributable" || it.name
 
 tasks.matching { it.name == "run" }.configureEach {
     if (this is JavaExec) {
-        jvmArgs("-Xss8m")
+        jvmArgs("-Xss8m", "-XX:+UseStringDeduplication")
         systemProperty("skiko.renderApi", "DIRECT3D")
     }
 }

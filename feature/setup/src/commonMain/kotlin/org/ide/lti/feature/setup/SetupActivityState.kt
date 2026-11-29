@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.setup
 
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ enum class LogFilter {
  * - Selection is keyed by event id and intersected with the retained ids on every eviction, so a
  *   selected line that scrolls out of retention simply disappears (FR-012).
  */
+@Stable
 class SetupActivityState(
     private val scope: CoroutineScope,
     private val maxBufferSize: Int = SetupLogConstants.MAX_BUFFER_LINES,

@@ -356,7 +356,7 @@ private fun Modifier.drawSameRowDividers(
 
 @Composable
 private fun MacOsSegmentDivider(visible: Boolean, reducedMotion: Boolean) {
-    val alpha by animateFloatAsState(
+    val alphaState = animateFloatAsState(
         targetValue = if (visible) AlphaTokens.Prominent else 0f,
         animationSpec = resolveAnimationSpec(reducedMotion, MotionDuration.Quick),
         label = "macOsSegmentDividerAlpha",
@@ -365,7 +365,8 @@ private fun MacOsSegmentDivider(visible: Boolean, reducedMotion: Boolean) {
         modifier = Modifier
             .width(StrokeWidth.Standard)
             .height(IconSize.Segmented)
-            .background(MaterialTheme.colorScheme.outline.copy(alpha = alpha)),
+            .graphicsLayer { alpha = alphaState.value }
+            .background(MaterialTheme.colorScheme.outline),
     )
 }
 

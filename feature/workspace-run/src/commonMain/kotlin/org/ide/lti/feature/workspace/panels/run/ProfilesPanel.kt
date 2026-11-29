@@ -68,7 +68,11 @@ internal fun ProfilesPanel(viewModel: ProfilesViewModel, modifier: Modifier = Mo
         }
         state.message?.let { item { Note(it) } }
         if (state.profiles.isEmpty()) item { Note("No profiles yet.") }
-        items(state.profiles, key = { it.name }) { profile ->
+        items(
+            items = state.profiles,
+            key = { it.name },
+            contentType = { "profile_card" },
+        ) { profile ->
             ProfileCard(
                 profile = profile,
                 differences = state.differences[profile.name],

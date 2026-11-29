@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.patch
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -62,6 +64,7 @@ object ContentTools {
 enum class CompareKind { FILES, ARCHIVES, FOLDERS, CODE }
 
 /** The content tools of the Patches/Mods stage as their panes show them (FR-028..FR-033). */
+@Immutable
 data class ContentToolsState(
     val busy: String? = null,
     val message: String? = null,
@@ -92,6 +95,7 @@ data class ContentToolsState(
     val trees: TreeCompareState = TreeCompareState(),
 )
 
+@Stable
 class ContentToolsViewModel(
     val workspaceId: String,
     private val content: ContentWorkbench? = null,

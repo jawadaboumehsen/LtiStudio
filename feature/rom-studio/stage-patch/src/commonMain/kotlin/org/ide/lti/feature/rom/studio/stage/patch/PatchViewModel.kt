@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.patch
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,6 +55,7 @@ import org.ide.lti.core.model.workspace.CustomizationSettings
 import org.ide.lti.core.model.workspace.PluginLockfileEntry
 
 /** The installed plugins and the plans of those the workspace enables; empty until loaded. */
+@Immutable
 data class PatchFacts(
     val loaded: Boolean = false,
     val installed: List<InstalledRecord> = emptyList(),
@@ -70,6 +73,7 @@ data class PatchFacts(
     val canChangePlugins: Boolean get() = loaded && !loading && loadError == null
 }
 
+@Stable
 class PatchViewModel(
     val workspaceId: String,
     initialSettings: CustomizationSettings? = null,
@@ -388,4 +392,5 @@ internal fun InstalledRecord.matches(pin: PluginLockfileEntry): Boolean = key ==
     identity.version == pin.version && (pin.contentDigest.isEmpty() || identity.contentDigest == pin.contentDigest)
 
 /** The mod lab on screen: checking, its [result], or why it could not run. */
+@Immutable
 data class LabState(val checking: Boolean = false, val result: ModLab? = null, val error: String? = null)

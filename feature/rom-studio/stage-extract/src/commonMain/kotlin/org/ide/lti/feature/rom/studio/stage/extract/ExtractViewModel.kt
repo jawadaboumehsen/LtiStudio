@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.extract
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -39,6 +41,7 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.ExtractionSettings
 
 /** What the workspace holds for Extract: the source archive's members and the images the last run produced. */
+@Immutable
 data class ExtractFacts(
     val loaded: Boolean = false,
     val archive: String? = null,
@@ -59,6 +62,7 @@ data class ExtractFacts(
 )
 
 /** One place in an archive: [archive] itself, or the member [chain] leads to inside it, and what it holds. */
+@Immutable
 data class ArchiveBrowse(
     /** A workspace path (`firmware/downloaded/update.zip`) or a file the user picked (a Windows path). */
     val archive: String? = null,
@@ -71,6 +75,7 @@ data class ArchiveBrowse(
 )
 
 /** What the archive browser can do; [ExtractStageEditor] wires these to [ExtractViewModel]. */
+@Immutable
 data class ArchiveActions(
     val pickArchive: () -> Unit = {},
     val enter: (String) -> Unit = {},
@@ -79,6 +84,7 @@ data class ArchiveActions(
     val copyOut: () -> Unit = {},
 )
 
+@Stable
 class ExtractViewModel(
     val workspaceId: String,
     initialSettings: ExtractionSettings? = null,

@@ -10,7 +10,6 @@
 package org.ide.lti.core.designsystem.component.navigation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -31,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -78,11 +78,11 @@ fun GlassSidebarItem(
     val targetBackground = sidebarBackground(selected, isHovered, colors, effectsEnabled)
     val targetBorderColor = sidebarBorderColor(selected, isFocused, isHovered, colors, effectsEnabled)
 
-    val backgroundColor by animateColorAsState(
+    val backgroundColorState = animateColorAsState(
         targetValue = targetBackground,
         label = "GlassSidebarItem_Background",
     )
-    val borderColor by animateColorAsState(
+    val borderColorState = animateColorAsState(
         targetValue = targetBorderColor,
         label = "GlassSidebarItem_Border",
     )
@@ -91,10 +91,10 @@ fun GlassSidebarItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(GlassShapes.Medium)
-            .background(backgroundColor)
+            .drawBehind { drawRect(backgroundColorState.value) }
             .glassOutlineBorder(
+                colorProvider = { borderColorState.value },
                 width = StrokeWidth.Hairline,
-                color = borderColor,
                 shape = GlassShapes.Medium,
             )
             .clickable(
@@ -110,24 +110,7 @@ fun GlassSidebarItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.SmallMedium),
         ) {
-            val iconTint by animateColorAsState(
-                targetValue = sidebarIconTint(selected, isHovered, colors),
-                label = "GlassSidebarItem_IconTint",
-            )
-            when (icon) {
-                is AppIcon.Vector -> Icon(
-                    imageVector = icon.imageVector,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(IconSize.Medium),
-                )
-                is AppIcon.Painted -> Icon(
-                    painter = icon.painter(),
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(IconSize.Medium),
-                )
-            }
+            SidebarItemIcon(icon = icon, selected = selected, isHovered = isHovered, colors = colors)
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
@@ -198,6 +181,28 @@ private fun sidebarIconTint(selected: Boolean, isHovered: Boolean, colors: Color
     selected -> colors.primary
     isHovered -> colors.onSurface
     else -> colors.onSurfaceVariant
+}
+
+@Composable
+private fun SidebarItemIcon(icon: AppIcon, selected: Boolean, isHovered: Boolean, colors: ColorScheme) {
+    val iconTint by animateColorAsState(
+        targetValue = sidebarIconTint(selected, isHovered, colors),
+        label = "GlassSidebarItem_IconTint",
+    )
+    when (icon) {
+        is AppIcon.Vector -> Icon(
+            imageVector = icon.imageVector,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(IconSize.Medium),
+        )
+        is AppIcon.Painted -> Icon(
+            painter = icon.painter(),
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(IconSize.Medium),
+        )
+    }
 }
 
 /**

@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.creation
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -49,6 +51,7 @@ enum class CreationStage(val stepId: String, val label: String) {
     }
 }
 
+@Immutable
 data class CreateWorkspaceUiState(
     val name: String = "",
     val nameError: String? = null,
@@ -70,6 +73,7 @@ data class CreateWorkspaceUiState(
  * ViewModel governing workspace creation with stepper progression, log streaming,
  * validation, and cancellation.
  */
+@Stable
 class CreateWorkspaceViewModel(
     private val createWorkspaceUseCase: CreateWorkspaceUseCase,
     private val targetRepository: TargetRepository,

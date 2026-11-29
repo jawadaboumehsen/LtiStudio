@@ -28,6 +28,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -197,7 +198,11 @@ private fun LazyListScope.inventorySection(
             )
         }
     }
-    items(shown.orEmpty(), key = { DebloatViewModel.selectorOf(it) }) { candidate ->
+    items(
+        items = shown.orEmpty(),
+        key = { DebloatViewModel.selectorOf(it) },
+        contentType = { "debloat_candidate" },
+    ) { candidate ->
         val selector = DebloatViewModel.selectorOf(candidate)
         val details = remember(facts.apps, selector) { details(facts.apps[selector], selector, facts) }
         InventoryRow(
@@ -213,6 +218,7 @@ private fun LazyListScope.inventorySection(
 }
 
 /** What the Debloat editor can ask for besides picking (see DebloatViewModel). */
+@Immutable
 class DebloatActions(
     val restore: (RestorePoint) -> Unit = {},
     val restoreAll: () -> Unit = {},

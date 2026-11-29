@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.display.GlassCard
@@ -122,8 +122,8 @@ fun StudioScreen(
     workbenchLog: WorkbenchLog? = getKoin().getOrNull(),
     appSettings: AppSettingsState? = getKoin().getOrNull(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val shellState by viewModel.shellState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val shellState by viewModel.shellState.collectAsStateWithLifecycle()
     val stageEditorRegistry = viewModel.stageEditorRegistry
 
     LaunchedEffect(workspaceId, initialStageId, initialObjectId) {

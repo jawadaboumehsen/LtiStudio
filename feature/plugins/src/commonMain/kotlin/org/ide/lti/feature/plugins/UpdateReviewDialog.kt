@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -65,25 +67,35 @@ internal fun UpdateReviewDialog(
             modifier = Modifier.fillMaxWidth().height(ComponentSize.ActionCardHeight * 3).testTag("UpdateReview"),
             verticalArrangement = Arrangement.spacedBy(Spacing.Small),
         ) {
-            update.reviews.forEach { review -> item { ReviewSections(review) } }
-            error?.let { item { Line(it) } }
-            item { Heading("Check current and proposed versions") }
-            update.moves.forEach { move ->
-                item {
-                    WorkspaceCheck(move, checks[move.workspaceId], onCheck)
+            items(
+                items = update.reviews,
+                key = { "review:${it.key}" },
+                contentType = { "mod_update_review" },
+            ) { review -> ReviewSections(review) }
+            error?.let { item(key = "update_error", contentType = "error") { Line(it) } }
+            item(key = "workspace_heading", contentType = "heading") { Heading("Check current and proposed versions") }
+            items(
+                items = update.moves,
+                key = { "move:${it.workspaceId}" },
+                contentType = { "pending_workspace_move" },
+            ) { move ->
+                WorkspaceCheck(move, checks[move.workspaceId], onCheck)
+                val diffLines = remember(move) {
                     val after = move.snapshot.customization.lockfile.entries.associate {
                         "${it.publisher}:${it.id}" to it.version
                     }
-                    (move.using.keys + after.keys).filter { move.using[it] != after[it] }.forEach { key ->
-                        Line("$key · ${move.using[key] ?: "not enabled"} → ${after[key] ?: "removed"}")
+                    (move.using.keys + after.keys).filter { move.using[it] != after[it] }.map { key ->
+                        "$key · ${move.using[key] ?: "not enabled"} → ${after[key] ?: "removed"}"
                     }
-                    val oldOrder = move.before.customization.enabledPackages
-                    val newOrder = move.snapshot.customization.enabledPackages
-                    if (oldOrder != newOrder) {
-                        Line("New application order: ${newOrder.joinToString(" → ")}")
-                    }
-                    checks[move.workspaceId]?.takeUnless { it == CHECKING }?.let { Line(it) }
                 }
+                diffLines.forEach { Line(it) }
+                val oldOrder = move.before.customization.enabledPackages
+                val newOrder = move.snapshot.customization.enabledPackages
+                if (oldOrder != newOrder) {
+                    val orderText = remember(newOrder) { "New application order: ${newOrder.joinToString(" → ")}" }
+                    Line(orderText)
+                }
+                checks[move.workspaceId]?.takeUnless { it == CHECKING }?.let { Line(it) }
             }
         }
     }

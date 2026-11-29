@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.debloat
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -53,6 +55,7 @@ import org.ide.lti.core.model.workspace.DebloatSettings
 import java.io.File
 
 /** What the Debloat editor shows from the workspace: the apps in the assembled tree and the last result. */
+@Immutable
 data class DebloatFacts(
     val inventory: List<DebloatCandidate> = emptyList(),
     val loaded: Boolean = false,
@@ -89,6 +92,7 @@ data class DebloatFacts(
     fun map(selector: String): AppMap? = DebloatMap.of(selector, apps)
 }
 
+@Stable
 class DebloatViewModel(
     val workspaceId: String,
     initialSettings: DebloatSettings? = null,

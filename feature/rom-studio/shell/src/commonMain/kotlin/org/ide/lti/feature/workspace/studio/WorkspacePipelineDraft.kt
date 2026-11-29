@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.workspace.studio
 
+import androidx.compose.runtime.Immutable
 import org.ide.lti.core.domain.pipeline.configuration.StageSettingsValidator
 import org.ide.lti.core.domain.pipeline.configuration.ValidationReport
 import org.ide.lti.core.model.target.DefaultTargetCatalog
@@ -24,6 +25,7 @@ import org.ide.lti.core.model.workspace.PublishSettings
 import org.ide.lti.core.model.workspace.ReleaseSettings
 
 /** In-memory, user-editable settings above the immutable persisted snapshot. */
+@Immutable
 data class WorkspacePipelineDraft(
     val workspaceId: String,
     val draftRevision: Long,

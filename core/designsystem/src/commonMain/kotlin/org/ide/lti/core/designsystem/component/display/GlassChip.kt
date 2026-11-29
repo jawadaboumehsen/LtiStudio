@@ -10,7 +10,6 @@
 package org.ide.lti.core.designsystem.component.display
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.semantics.Role
@@ -77,11 +79,9 @@ fun GlassChip(
     val effectsEnabled = GlassTheme.effectsEnabled
     val targetBackground = chipBackgroundColor(selected, isHovered, colors, effectsEnabled)
     val targetBorder = chipBorderColor(selected, isHovered, colors, effectsEnabled)
-    val targetText = chipTextColor(selected, isHovered, colors)
 
-    val backgroundColor by animateColorAsState(targetBackground, label = "GlassChip_Background")
-    val borderColor by animateColorAsState(targetBorder, label = "GlassChip_Border")
-    val textColor by animateColorAsState(targetText, label = "GlassChip_Text")
+    val backgroundColorState = animateColorAsState(targetBackground, label = "GlassChip_Background")
+    val borderColorState = animateColorAsState(targetBorder, label = "GlassChip_Border")
 
     val effectiveClick = resolveChipClick(enabled, selected, onClick, onSelectedChange)
 
@@ -100,16 +100,22 @@ fun GlassChip(
             },
         )
     } else {
-        Modifier.background(backgroundColor, shape = shape)
+        Modifier.drawOutlineBehind(shape = shape) { backgroundColorState.value }
     }
 
     Box(
         modifier = modifier
             .then(chipModifier)
             // On glass the fill is the material's; a selected chip still needs its own tint to read as selected.
-            .then(if (effectsEnabled && selected) Modifier.background(backgroundColor, shape = shape) else Modifier)
+            .then(
+                if (effectsEnabled && selected) {
+                    Modifier.drawOutlineBehind(shape = shape) { backgroundColorState.value }
+                } else {
+                    Modifier
+                },
+            )
             .clip(shape)
-            .glassOutlineBorder(color = borderColor, width = StrokeWidth.Hairline, shape = shape)
+            .glassOutlineBorder(colorProvider = { borderColorState.value }, width = StrokeWidth.Hairline, shape = shape)
             .onPointerEvent(PointerEventType.Enter) { if (enabled) isHovered = true }
             .onPointerEvent(PointerEventType.Exit) { if (enabled) isHovered = false }
             .then(
@@ -132,17 +138,31 @@ fun GlassChip(
             horizontalArrangement = Arrangement.spacedBy(Spacing.Compact),
         ) {
             leadingIcon?.invoke()
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = FontSize.Chip),
-                color = textColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
+            ChipLabelText(label = label, selected = selected, isHovered = isHovered, colors = colors)
             trailingIcon?.invoke()
         }
     }
+}
+
+private fun Modifier.drawOutlineBehind(shape: Shape, colorProvider: () -> Color): Modifier = this.drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    onDrawBehind {
+        val color = colorProvider()
+        if (color.alpha > 0f) drawOutline(outline = outline, color = color)
+    }
+}
+
+@Composable
+private fun ChipLabelText(label: String, selected: Boolean, isHovered: Boolean, colors: ColorScheme) {
+    val textColor by animateColorAsState(chipTextColor(selected, isHovered, colors), label = "GlassChip_Text")
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = FontSize.Chip),
+        color = textColor,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**

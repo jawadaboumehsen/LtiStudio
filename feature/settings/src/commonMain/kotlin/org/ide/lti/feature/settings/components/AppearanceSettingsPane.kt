@@ -327,7 +327,6 @@ private fun SettingsSwitchRow(
             modifier = if (toggleTestTag != null) Modifier.testTag(toggleTestTag) else Modifier,
             checked = checked,
             onCheckedChange = onCheckedChange,
-            activeColor = MaterialTheme.colorScheme.primary,
         )
     }
 }

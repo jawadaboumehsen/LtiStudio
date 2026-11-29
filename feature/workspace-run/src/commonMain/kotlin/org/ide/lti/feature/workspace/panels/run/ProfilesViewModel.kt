@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.panels.run
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ import org.ide.lti.core.domain.workspace.BuildQueue
 import org.ide.lti.core.domain.workspace.QueueState
 import org.ide.lti.core.domain.workspace.WorkspaceManager
 
+@Immutable
 data class ProfilesUiState(
     val workspaceId: String? = null,
     val profiles: List<BuildProfile> = emptyList(),
@@ -37,6 +40,7 @@ data class ProfilesUiState(
 )
 
 /** Run panel > Profiles: named settings of the workspace, their differences, using one, and building several. */
+@Stable
 class ProfilesViewModel(
     private val workspaceManager: WorkspaceManager,
     private val profiles: BuildProfiles? = null,

@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +51,7 @@ import kotlin.time.TimeSource
  * 3. Coupled organic scale swelling (1.0x to 1.5x): `spring(0.6f, 250f)` and `spring(0.7f, 250f)`
  * 4. Microsecond velocity tracking and pointer gesture arbitration via [MutatorMutex].
  */
+@Stable
 class DampedDragAnimation(
     private val animationScope: CoroutineScope,
     val initialValue: Float,

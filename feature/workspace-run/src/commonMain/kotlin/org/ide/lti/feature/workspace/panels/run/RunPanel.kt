@@ -10,8 +10,6 @@
 package org.ide.lti.feature.workspace.panels.run
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -25,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,8 +30,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.common.utils.formatBytes
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
@@ -76,7 +80,7 @@ fun RunPanel(
     onOpen: (StageId, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    val activeUiState by viewModel.uiState.collectAsState()
+    val activeUiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf("run") }
     var selectedStageFilter by remember(activeUiState.latestRun?.id) { mutableStateOf<StageId?>(null) }
     var selectedStepFilter by remember(activeUiState.latestRun?.id) { mutableStateOf<TimelineStepNode?>(null) }
@@ -194,11 +198,10 @@ private fun RunTopActionBar(uiState: BuildRunUiState, onCancel: () -> Unit, onSt
     // Column (stacked) — a stable breakpoint boolean, not a continuous/animated read, so
     // it stays cheap (see avoiding-subcomposition-pitfalls: nested or per-frame reads are
     // the expensive case, a single top-level breakpoint check is not).
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val isNarrow = maxWidth < ComponentSize.PanelHeaderStackBreakpoint
-
-        val titleBlock: @Composable () -> Unit = {
-            Column {
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            Column(modifier = Modifier.layoutId(RUN_BAR_TITLE_ID)) {
                 Text(
                     text = "ROM Build Pipeline",
                     style = typography.titleMedium,
@@ -219,10 +222,9 @@ private fun RunTopActionBar(uiState: BuildRunUiState, onCancel: () -> Unit, onSt
                     )
                 }
             }
-        }
 
-        val actionsBlock: @Composable () -> Unit = {
             Row(
+                modifier = Modifier.layoutId(RUN_BAR_ACTIONS_ID),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -261,28 +263,84 @@ private fun RunTopActionBar(uiState: BuildRunUiState, onCancel: () -> Unit, onSt
                     )
                 }
             }
-        }
-
-        if (isNarrow) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-            ) {
-                titleBlock()
-                actionsBlock()
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.weight(1f, fill = false)) { titleBlock() }
-                actionsBlock()
-            }
-        }
+        },
+    ) { measurables, constraints ->
+        measureRunTopActionBar(measurables, constraints)
     }
 }
+
+private fun MeasureScope.measureRunTopActionBar(
+    measurables: List<Measurable>,
+    constraints: Constraints,
+): MeasureResult {
+    val smallGapPx = Spacing.Small.roundToPx()
+    val isNarrow = constraints.hasBoundedWidth &&
+        constraints.maxWidth.toDp() < ComponentSize.PanelHeaderStackBreakpoint
+    val relaxed = constraints.copy(minWidth = 0, minHeight = 0)
+    val titleMeasurable = measurables.first { it.layoutId == RUN_BAR_TITLE_ID }
+    val actionsMeasurable = measurables.first { it.layoutId == RUN_BAR_ACTIONS_ID }
+    return if (isNarrow) {
+        measureNarrowRunActionBar(titleMeasurable, actionsMeasurable, relaxed, constraints, smallGapPx)
+    } else {
+        measureWideRunActionBar(titleMeasurable, actionsMeasurable, relaxed, constraints, smallGapPx)
+    }
+}
+
+private fun MeasureScope.measureNarrowRunActionBar(
+    titleMeasurable: Measurable,
+    actionsMeasurable: Measurable,
+    relaxed: Constraints,
+    constraints: Constraints,
+    smallGapPx: Int,
+): MeasureResult {
+    val titlePlaceable = titleMeasurable.measure(relaxed)
+    val actionsPlaceable = actionsMeasurable.measure(relaxed)
+    val width = if (constraints.hasBoundedWidth) {
+        constraints.maxWidth
+    } else {
+        maxOf(titlePlaceable.width, actionsPlaceable.width).coerceAtLeast(constraints.minWidth)
+    }
+    val height = (titlePlaceable.height + smallGapPx + actionsPlaceable.height)
+        .coerceIn(constraints.minHeight, constraints.maxHeight)
+    return layout(width, height) {
+        titlePlaceable.placeRelative(0, 0)
+        actionsPlaceable.placeRelative(0, titlePlaceable.height + smallGapPx)
+    }
+}
+
+private fun MeasureScope.measureWideRunActionBar(
+    titleMeasurable: Measurable,
+    actionsMeasurable: Measurable,
+    relaxed: Constraints,
+    constraints: Constraints,
+    smallGapPx: Int,
+): MeasureResult {
+    val actionsPlaceable = actionsMeasurable.measure(relaxed)
+    val titleConstraints = if (constraints.hasBoundedWidth) {
+        val maxTitleWidth = (constraints.maxWidth - actionsPlaceable.width - smallGapPx).coerceAtLeast(0)
+        relaxed.copy(maxWidth = maxTitleWidth)
+    } else {
+        relaxed
+    }
+    val titlePlaceable = titleMeasurable.measure(titleConstraints)
+    val width = if (constraints.hasBoundedWidth) {
+        constraints.maxWidth
+    } else {
+        (titlePlaceable.width + smallGapPx + actionsPlaceable.width).coerceAtLeast(constraints.minWidth)
+    }
+    val height = maxOf(titlePlaceable.height, actionsPlaceable.height)
+        .coerceIn(constraints.minHeight, constraints.maxHeight)
+    return layout(width, height) {
+        titlePlaceable.placeRelative(0, (height - titlePlaceable.height) / 2)
+        actionsPlaceable.placeRelative(
+            width - actionsPlaceable.width,
+            (height - actionsPlaceable.height) / 2,
+        )
+    }
+}
+
+private const val RUN_BAR_TITLE_ID = "run_bar_title"
+private const val RUN_BAR_ACTIONS_ID = "run_bar_actions"
 
 /** Where the next run stops: the whole build, or after one stage (to inspect or configure what it produced). */
 @Composable
@@ -365,7 +423,7 @@ private fun ActiveRunContent(
     onOpen: (StageId, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ActiveRunContent(
         uiState = uiState,
         selectedStageFilter = selectedStageFilter,

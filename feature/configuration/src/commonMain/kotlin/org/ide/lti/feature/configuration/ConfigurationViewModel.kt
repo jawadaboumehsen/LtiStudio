@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.configuration
 
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,7 @@ import org.ide.lti.core.model.target.TargetDevice
  * - Delegates validation, scaffolding, duplication, deletion, and save orchestration
  *   to dedicated Clean Architecture domain use cases.
  */
+@Stable
 class ConfigurationViewModel(
     private val getAvailableTargetsUseCase: GetAvailableTargetsUseCase,
     private val createTargetScaffoldUseCase: CreateTargetScaffoldUseCase,

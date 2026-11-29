@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -186,6 +187,7 @@ class WslToolchainProvisioner(
 
     companion object {
         private const val STATE_LOG_TAIL_LINES: Int = 100
+        private const val WSL_DENIED_RETRY_MS: Long = 2_000
 
         /** `$1` = output file: a new RSA-4096 key, created readable by its owner only (umask before openssl). */
         private const val AVB_GENERATE_SCRIPT: String =
@@ -319,6 +321,21 @@ class WslToolchainProvisioner(
             runInterruptible(dispatcher) { detector.stillCurrent(env, requireDefault = wanted == null) }
     }
 
+    /**
+     * Every distribution's status. Windows refuses `wsl.exe` now and then for a moment (Wsl/E_ACCESSDENIED while the
+     * WSL service is busy or restarting), so a refusal is logged and detection tried once more before it counts.
+     */
+    private suspend fun detectWsl(): List<DistroStatus> {
+        val first = runInterruptible(dispatcher) { detector.detectAll() }
+        val denied = first.deniedAccess() ?: return first
+        log("[check] ${SetupStepStage.WSL_DETECTION.displayName}: ${denied.detail} Trying again.")
+        delay(WSL_DENIED_RETRY_MS)
+        return runInterruptible(dispatcher) { detector.detectAll() }
+    }
+
+    private fun List<DistroStatus>.deniedAccess(): DistroStatus.WslUnavailable? =
+        filterIsInstance<DistroStatus.WslUnavailable>().firstOrNull { it.accessDenied }
+
     /** Runs the check stages in order; delegated to [EnvironmentCheck]. */
     private suspend fun runStages() {
         val wanted =
@@ -331,11 +348,12 @@ class WslToolchainProvisioner(
             if (alreadyVerifiedWsl && currentEnvironment != null) {
                 listOf(DistroStatus.Usable(currentEnvironment!!))
             } else {
-                detector.detectAll()
+                detectWsl()
             }
-        val accessDenied = detected.filterIsInstance<DistroStatus.WslUnavailable>().firstOrNull { it.accessDenied }
+        val accessDenied = detected.deniedAccess()
         if (accessDenied != null) {
             val stage = SetupStepStage.WSL_DETECTION
+            log("[check] ${stage.displayName}: ${accessDenied.detail}")
             _state.update { it.copy(distroStatuses = detected) }
             setStepStatus(stage, StepStatus.FAILED, desc = accessDenied.detail, error = accessDenied.detail)
             shortCircuitRemaining(stage, "Waiting for Windows to grant access to WSL.")

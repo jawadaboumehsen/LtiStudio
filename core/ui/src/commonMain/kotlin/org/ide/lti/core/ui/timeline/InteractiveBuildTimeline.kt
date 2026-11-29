@@ -9,7 +9,6 @@
  */
 package org.ide.lti.core.ui.timeline
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,15 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.actions.GlassTextButton
@@ -255,29 +255,33 @@ private fun TaskDagCanvasView(
                 .width(canvasWidth)
                 .height(canvasHeight),
         ) {
-            Canvas(
+            Box(
                 modifier = Modifier
                     .width(canvasWidth)
-                    .height(canvasHeight),
-            ) {
-                analysis.edges.forEach { edge ->
-                    drawDagEdge(
-                        analysis = analysis,
-                        edge = edge,
-                        metrics = DagGeometryMetrics(
-                            nodeWidthPx = nodeWidthPx,
-                            nodeHeightPx = nodeHeightPx,
-                            colPitchPx = colPitchPx,
-                            lanePitchPx = lanePitchPx,
-                            strokeWidthPx = connectorStrokePx,
-                        ),
-                        successColor = diagnostics.success,
-                        infoColor = diagnostics.info,
-                        errorColor = diagnostics.error,
-                        outlineColor = outlineColor,
-                    )
-                }
-            }
+                    .height(canvasHeight)
+                    .drawWithCache {
+                        val stroke = Stroke(width = connectorStrokePx, cap = StrokeCap.Round)
+                        val cachedEdges = analysis.edges.mapNotNull { edge ->
+                            buildCachedDagEdge(
+                                analysis = analysis,
+                                edge = edge,
+                                nodeWidthPx = nodeWidthPx,
+                                nodeHeightPx = nodeHeightPx,
+                                colPitchPx = colPitchPx,
+                                lanePitchPx = lanePitchPx,
+                                successColor = diagnostics.success,
+                                infoColor = diagnostics.info,
+                                errorColor = diagnostics.error,
+                                outlineColor = outlineColor,
+                            )
+                        }
+                        onDrawBehind {
+                            cachedEdges.forEach { edge ->
+                                drawPath(path = edge.path, color = edge.color, style = stroke)
+                            }
+                        }
+                    },
+            )
 
             analysis.stages.forEach { node ->
                 DagStageCard(
@@ -285,7 +289,12 @@ private fun TaskDagCanvasView(
                     isSelected = node.stageId == selectedStageId,
                     onClick = { onSelectStage(node.stageId) },
                     modifier = Modifier
-                        .offset(x = colPitch * node.column, y = lanePitch * node.lane)
+                        .offset {
+                            IntOffset(
+                                x = (colPitch * node.column).roundToPx(),
+                                y = (lanePitch * node.lane).roundToPx(),
+                            )
+                        }
                         .width(nodeWidth)
                         .height(nodeHeight),
                 )
@@ -294,30 +303,28 @@ private fun TaskDagCanvasView(
     }
 }
 
-private data class DagGeometryMetrics(
-    val nodeWidthPx: Float,
-    val nodeHeightPx: Float,
-    val colPitchPx: Float,
-    val lanePitchPx: Float,
-    val strokeWidthPx: Float,
-)
+private data class CachedDagEdge(val path: Path, val color: Color)
 
 @Suppress("LongParameterList")
-private fun DrawScope.drawDagEdge(
+private fun buildCachedDagEdge(
     analysis: TimelineAnalysis,
     edge: org.ide.lti.core.domain.workspace.PipelineStageDependencyEdge,
-    metrics: DagGeometryMetrics,
+    nodeWidthPx: Float,
+    nodeHeightPx: Float,
+    colPitchPx: Float,
+    lanePitchPx: Float,
     successColor: Color,
     infoColor: Color,
     errorColor: Color,
     outlineColor: Color,
-) {
-    val from = analysis.stageNode(edge.from) ?: return
-    val to = analysis.stageNode(edge.to) ?: return
-    val startX = (from.column * metrics.colPitchPx) + metrics.nodeWidthPx
-    val startY = (from.lane * metrics.lanePitchPx) + (metrics.nodeHeightPx / 2f)
-    val endX = to.column * metrics.colPitchPx
-    val endY = (to.lane * metrics.lanePitchPx) + (metrics.nodeHeightPx / 2f)
+): CachedDagEdge? {
+    val from = analysis.stageNode(edge.from)
+    val to = analysis.stageNode(edge.to)
+    if (from == null || to == null) return null
+    val startX = (from.column * colPitchPx) + nodeWidthPx
+    val startY = (from.lane * lanePitchPx) + (nodeHeightPx / 2f)
+    val endX = to.column * colPitchPx
+    val endY = (to.lane * lanePitchPx) + (nodeHeightPx / 2f)
     val midX = (startX + endX) / 2f
     val edgeColor = when {
         to.status == TimelineNodeStatus.FAILED -> errorColor
@@ -331,11 +338,7 @@ private fun DrawScope.drawDagEdge(
         moveTo(startX, startY)
         cubicTo(midX, startY, midX, endY, endX, endY)
     }
-    drawPath(
-        path = path,
-        color = edgeColor,
-        style = Stroke(width = metrics.strokeWidthPx, cap = StrokeCap.Round),
-    )
+    return CachedDagEdge(path = path, color = edgeColor)
 }
 
 @Composable

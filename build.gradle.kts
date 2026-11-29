@@ -581,3 +581,27 @@ tasks.register("publishSdkToMavenLocal") {
     description = "Publishes the patch-mod SDK $sdkVersion and its dependencies to ~/.m2."
     dependsOn(sdkModules.map { "$it:publishToMavenLocal" })
 }
+
+subprojects {
+    plugins.withId("org.jetbrains.kotlin.plugin.compose") {
+        val reportsEnabled = providers.gradleProperty("composeCompilerReports").orNull == "true"
+        extensions.configure<org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension> {
+            val stabilityConfig = rootProject.layout.projectDirectory.file("config/compose/stability_config.conf")
+            if (stabilityConfig.asFile.exists()) {
+                stabilityConfigurationFiles.add(stabilityConfig)
+            }
+            if (reportsEnabled) {
+                val outputDir = layout.buildDirectory.dir("compose_compiler")
+                reportsDestination.set(outputDir)
+                metricsDestination.set(outputDir)
+            }
+        }
+        if (reportsEnabled) {
+            val safeModuleName =
+                "${rootProject.name}_${project.path.removePrefix(":").replace(":", "_")}"
+            tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+                compilerOptions.moduleName.set(safeModuleName)
+            }
+        }
+    }
+}

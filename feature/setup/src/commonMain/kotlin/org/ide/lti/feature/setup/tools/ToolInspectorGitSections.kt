@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.TextFieldState
@@ -54,8 +54,8 @@ internal fun GitTagSelector(
     isInstalling: Boolean,
     onResolveRef: (ToolRef) -> Unit,
 ) {
-    val availableRefs by state.availableRefs.collectAsState()
-    val isLoadingRefs by state.isLoadingRefs.collectAsState()
+    val availableRefs by state.availableRefs.collectAsStateWithLifecycle()
+    val isLoadingRefs by state.isLoadingRefs.collectAsStateWithLifecycle()
     var tagQuery by remember(currentGroup.group) { mutableStateOf("") }
 
     LaunchedEffect(currentGroup.group) {
@@ -85,10 +85,12 @@ internal fun GitTagSelector(
         )
     } else {
         val allTags = availableRefs?.tags.orEmpty()
-        val filteredTags = if (tagQuery.isBlank()) {
-            allTags
-        } else {
-            allTags.filter { it.name.contains(tagQuery, ignoreCase = true) }
+        val filteredTags = remember(tagQuery, allTags) {
+            if (tagQuery.isBlank()) {
+                allTags
+            } else {
+                allTags.filter { it.name.contains(tagQuery, ignoreCase = true) }
+            }
         }
 
         LazyColumn(
@@ -223,9 +225,9 @@ internal fun GitCommitSelector(state: ToolsPageState, isInstalling: Boolean, onR
 
 @Composable
 internal fun GitResolutionFeedback(state: ToolsPageState, selectedRef: ToolRef?) {
-    val resolvedCheck by state.resolvedCheck.collectAsState()
-    val isResolving by state.isResolving.collectAsState()
-    val resolveError by state.resolveError.collectAsState()
+    val resolvedCheck by state.resolvedCheck.collectAsStateWithLifecycle()
+    val isResolving by state.isResolving.collectAsStateWithLifecycle()
+    val resolveError by state.resolveError.collectAsStateWithLifecycle()
 
     if (isResolving) {
         Text("Resolving…", style = MaterialTheme.typography.labelSmall)

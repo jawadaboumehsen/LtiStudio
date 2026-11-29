@@ -279,6 +279,8 @@ private fun ConsoleDrawerLogs(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            val colorScheme = MaterialTheme.colorScheme
+            val logTextStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = codeFontFamily())
             LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
@@ -291,13 +293,11 @@ private fun ConsoleDrawerLogs(
                     contentType = { "log_line" },
                 ) { raw ->
                     // Tools draw progress bars with terminal control codes; a log shows only their text.
-                    val line = raw.replace(TERMINAL_CODES, "")
-                    val lineTint = resolveLogLineTint(line, diagnostics, MaterialTheme.colorScheme)
+                    val line = remember(raw) { raw.replace(TERMINAL_CODES, "") }
+                    val lineTint = resolveLogLineTint(line, diagnostics, colorScheme)
                     Text(
                         text = line,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = codeFontFamily(),
-                        ),
+                        style = logTextStyle,
                         color = lineTint,
                         softWrap = false,
                         overflow = TextOverflow.Clip,

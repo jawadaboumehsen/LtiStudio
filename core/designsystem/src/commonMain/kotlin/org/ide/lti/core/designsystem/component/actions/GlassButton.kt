@@ -41,7 +41,8 @@ import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.GlassTransformTarget
 import dev.chrisbanes.haze.glass.hazeGlass
-import org.ide.lti.core.designsystem.component.progress.GlassSpinner
+import org.ide.lti.core.designsystem.component.moments.MomentActivityIndicator
+import org.ide.lti.core.designsystem.component.moments.MomentActivityStyle
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.icon.GlassIcon
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -202,7 +203,13 @@ fun GlassButton(
         val contentColor = if (interactive) contentColor(colors) else colors.onSurfaceVariant
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             ProvideTextStyle(GlassButtonDefaults.TextStyle) {
-                if (loading) GlassSpinner(Modifier.size(IconSize.Small), color = contentColor)
+                if (loading) {
+                    MomentActivityIndicator(
+                        Modifier.size(IconSize.Small),
+                        color = contentColor,
+                        style = MomentActivityStyle.EclipseHalf,
+                    )
+                }
                 content()
             }
         }

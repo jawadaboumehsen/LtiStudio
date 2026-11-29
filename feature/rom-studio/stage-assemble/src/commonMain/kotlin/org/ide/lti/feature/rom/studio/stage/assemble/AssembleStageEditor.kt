@@ -10,9 +10,10 @@
 package org.ide.lti.feature.rom.studio.stage.assemble
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors
@@ -22,6 +23,7 @@ import org.ide.lti.feature.rom.studio.api.StageEditorContext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+@Immutable
 class AssembleStageEditor : StageEditor {
     override val stageId: StageId = StageId.WORK_TREE_ASSEMBLY
     override val descriptor: StageDescriptor = CanonicalStageDescriptors.ASSEMBLE
@@ -29,15 +31,15 @@ class AssembleStageEditor : StageEditor {
     @Composable
     override fun Content(context: StageEditorContext, modifier: Modifier) {
         val viewModel: AssembleViewModel = koinViewModel { parametersOf(context.workspaceId) }
-        val loading by viewModel.settingsLoading.collectAsState()
+        val loading by viewModel.settingsLoading.collectAsStateWithLifecycle()
         if (loading) {
             GlassLoadingPlaceholder("Loading assembly settings…", modifier)
             return
         }
-        val settings by viewModel.settings.collectAsState()
-        val device by viewModel.device.collectAsState()
-        val imageState by viewModel.imagePane.state.collectAsState()
-        val bootState by viewModel.bootPane.state.collectAsState()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val device by viewModel.device.collectAsStateWithLifecycle()
+        val imageState by viewModel.imagePane.state.collectAsStateWithLifecycle()
+        val bootState by viewModel.bootPane.state.collectAsStateWithLifecycle()
 
         AssembleEditor(
             settings = settings,

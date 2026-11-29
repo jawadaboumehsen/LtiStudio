@@ -49,13 +49,28 @@ import androidx.compose.ui.unit.Dp
  * by size is exact for capsules and leaves at most a halfStroke corner-fullness residue
  * (erring inward, never outward) for fixed-radius rounded rectangles.
  */
-fun Modifier.glassOutlineBorder(color: Color, width: Dp, shape: Shape): Modifier = this.drawWithCache {
+fun Modifier.glassOutlineBorder(color: Color, width: Dp, shape: Shape): Modifier =
+    glassOutlineBorderImpl(width = width, shape = shape, skipAll = color.alpha == 0f) { color }
+
+/**
+ * Draws a [width]-thick border along [shape] using a draw-phase [colorProvider],
+ * allowing animated border colors to update without recomposing or rebuilding `Outline`.
+ */
+fun Modifier.glassOutlineBorder(colorProvider: () -> Color, width: Dp, shape: Shape): Modifier =
+    glassOutlineBorderImpl(width = width, shape = shape, skipAll = false, colorProvider = colorProvider)
+
+private fun Modifier.glassOutlineBorderImpl(
+    width: Dp,
+    shape: Shape,
+    skipAll: Boolean,
+    colorProvider: () -> Color,
+): Modifier = this.drawWithCache {
     val strokePx = (if (width == Dp.Hairline) 1f else width.toPx())
         .coerceAtMost(size.minDimension / 2f)
     val innerWidth = size.width - strokePx
     val innerHeight = size.height - strokePx
     val hasZeroArea = innerWidth <= 0f || innerHeight <= 0f
-    val isInvisible = strokePx <= 0f || color.alpha == 0f
+    val isInvisible = strokePx <= 0f || skipAll
 
     if (isInvisible || hasZeroArea) {
         onDrawWithContent { drawContent() }
@@ -69,8 +84,11 @@ fun Modifier.glassOutlineBorder(color: Color, width: Dp, shape: Shape): Modifier
         val stroke = Stroke(width = strokePx)
         onDrawWithContent {
             drawContent()
-            translate(left = halfStroke, top = halfStroke) {
-                drawOutline(outline = outline, color = color, style = stroke)
+            val color = colorProvider()
+            if (color.alpha > 0f) {
+                translate(left = halfStroke, top = halfStroke) {
+                    drawOutline(outline = outline, color = color, style = stroke)
+                }
             }
         }
     }

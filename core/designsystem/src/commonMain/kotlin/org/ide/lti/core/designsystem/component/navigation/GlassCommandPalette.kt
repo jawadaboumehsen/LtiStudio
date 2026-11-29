@@ -84,7 +84,10 @@ fun GlassCommandPalette(isOpen: Boolean, onDismissRequest: () -> Unit, commands:
                 )
                 LazyColumn(modifier = Modifier.fillMaxWidth()) {
                     grouped.forEach { (category, items) ->
-                        item(key = "header_${category.name}") {
+                        item(
+                            key = "header_${category.name}",
+                            contentType = "category_header",
+                        ) {
                             Text(
                                 text = category.displayName,
                                 style = MaterialTheme.typography.labelSmall,
@@ -92,7 +95,11 @@ fun GlassCommandPalette(isOpen: Boolean, onDismissRequest: () -> Unit, commands:
                                 modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
                             )
                         }
-                        items(items, key = { it.id }) { command ->
+                        items(
+                            items = items,
+                            key = { it.id },
+                            contentType = { "command_item" },
+                        ) { command ->
                             CommandRow(command = command, onExecute = {
                                 command.onExecute()
                                 onDismissRequest()

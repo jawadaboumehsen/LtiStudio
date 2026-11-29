@@ -27,7 +27,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -257,17 +258,18 @@ fun GlassEmptyStateBadge(
             MaterialTheme.colorScheme.primary
         }
         val glowModifier = if (effectsEnabled) {
-            Modifier.drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glowColor.copy(alpha = AlphaTokens.Glow),
-                            Color.Transparent,
-                        ),
-                        center = center,
-                        radius = size.minDimension * 0.85f,
+            Modifier.drawWithCache {
+                val brush = Brush.radialGradient(
+                    colors = listOf(
+                        glowColor.copy(alpha = AlphaTokens.Glow),
+                        Color.Transparent,
                     ),
+                    center = size.center,
+                    radius = size.minDimension * 0.85f,
                 )
+                onDrawBehind {
+                    drawCircle(brush = brush)
+                }
             }
         } else {
             Modifier

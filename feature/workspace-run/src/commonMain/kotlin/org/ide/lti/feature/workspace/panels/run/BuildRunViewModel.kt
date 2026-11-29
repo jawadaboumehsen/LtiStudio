@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.panels.run
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -67,6 +69,7 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.Workspace
 import kotlin.time.Duration.Companion.milliseconds
 
+@Immutable
 data class BuildRunUiState(
     val currentWorkspace: Workspace? = null,
     val latestRun: BuildRun? = null,
@@ -110,8 +113,9 @@ data class BuildRunUiState(
         get() = isRunning || currentWorkspace == null || !canStartRun || blockingIssues.isNotEmpty()
 
     /** The device and stage problems that stop a run through [throughStage]. */
-    val blockingIssues: List<ValidationError>
-        get() = DeviceConfigReadiness.upTo(deviceIssues, throughStage)
+    val blockingIssues: List<ValidationError> by lazy(LazyThreadSafetyMode.NONE) {
+        DeviceConfigReadiness.upTo(deviceIssues, throughStage)
+    }
 
     val canCancelRun: Boolean
         get() = latestRun?.state?.isActive == true && !isCancelling && latestRun.state != RunState.CANCELLING
@@ -123,6 +127,7 @@ data class BuildRunUiState(
         get() = latestRun?.state == RunState.PAUSED_WAITING_FOR_APP
 }
 
+@Stable
 class BuildRunViewModel(
     private val workspaceManager: WorkspaceManager,
     private val startPipelineRunUseCase: StartPipelineRunUseCase,

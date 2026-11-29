@@ -119,9 +119,10 @@ private fun OpenOutput(log: WorkbenchLog, snapshot: OutputSnapshot, filter: LogL
     val list = rememberLazyListState()
     var previousHead by remember { mutableStateOf<Long?>(null) }
     var previousFilter by remember { mutableStateOf<LogLevel?>(null) }
+    val head = shown.firstOrNull()?.id
     // Keep the newest row visible at the bottom. When scrolled up, stable IDs keep older rows anchored.
     SideEffect {
-        val head = shown.firstOrNull()?.id
+        if (head == previousHead && snapshot.filter == previousFilter) return@SideEffect
         if (head != null && (previousFilter != snapshot.filter || (head != previousHead && !list.canScrollBackward))) {
             list.requestScrollToItem(0)
         }
@@ -154,17 +155,22 @@ private fun OpenOutput(log: WorkbenchLog, snapshot: OutputSnapshot, filter: LogL
             variant = GlassButtonVariant.Text,
         ) { Text("Clear", fontSize = FontSize.BodySmall) }
     }
+    val monoFont = codeFontFamily()
     LazyColumn(
         state = list,
         reverseLayout = true,
         modifier = Modifier.fillMaxWidth().height(ComponentSize.MinPanelHeight * 2).testTag("WorkbenchOutputLines"),
     ) {
-        items(shown, key = LogLine::id) { entry ->
+        items(
+            items = shown,
+            key = LogLine::id,
+            contentType = { "output_log_line" },
+        ) { entry ->
             Text(
                 text = line(entry),
                 color = levelColor(entry.level),
                 fontSize = FontSize.Micro,
-                fontFamily = codeFontFamily(),
+                fontFamily = monoFont,
             )
         }
     }

@@ -23,13 +23,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.feature.setup.SetupActivityState
 import org.ide.lti.feature.setup.SetupUiState
@@ -59,9 +59,9 @@ fun ToolsStepContent(
     val resolvedActivityState = activityState ?: fallbackActivityState
 
     if (toolsPageState != null) {
-        val rows by toolsPageState.rows.collectAsState()
-        val selectedGroup by toolsPageState.selectedGroup.collectAsState()
-        val isInspectorOpen by toolsPageState.isInspectorOpen.collectAsState()
+        val rows by toolsPageState.rows.collectAsStateWithLifecycle()
+        val selectedGroup by toolsPageState.selectedGroup.collectAsStateWithLifecycle()
+        val isInspectorOpen by toolsPageState.isInspectorOpen.collectAsStateWithLifecycle()
 
         Row(
             modifier =

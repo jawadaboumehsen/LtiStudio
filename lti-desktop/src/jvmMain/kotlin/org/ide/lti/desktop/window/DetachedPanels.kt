@@ -21,8 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.ide.lti.core.common.utils.formatBytes
@@ -83,6 +84,7 @@ private const val WINDOW_WIDTH_MULTIPLIER = 1.45f
 private const val WINDOW_HEIGHT_MULTIPLIER = 1.25f
 
 /** Tracks which detachable secondary monitor windows are currently popped out. */
+@Immutable
 data class DetachedPanelWindowsState(
     val isCopilotOpen: Boolean = false,
     val isPartitionExplorerOpen: Boolean = false,
@@ -113,11 +115,14 @@ fun ApplicationScope.DetachedToolWindows(
 ) {
     val koin = remember { GlobalContext.getOrNull() }
     val settings = remember(koin) { koin?.getOrNull<AppSettingsState>() }
-    val appTheme = AppTheme.fromId(settings?.theme)
+    val appTheme = remember(settings?.theme) { AppTheme.fromId(settings?.theme) }
     val effectsEnabled = settings?.effectsEnabled ?: true
     val reducedMotion = settings?.reducedMotion ?: false
-    val appearance = settings?.appearance?.let {
-        Appearance(AccentColor.fromId(it.accent), it.compact, it.textScalePercent / APPEARANCE_PERCENT)
+    val rawAppearance = settings?.appearance
+    val appearance = remember(rawAppearance) {
+        rawAppearance?.let {
+            Appearance(AccentColor.fromId(it.accent), it.compact, it.textScalePercent / APPEARANCE_PERCENT)
+        }
     }
 
     if (state.isCopilotOpen) {
@@ -218,7 +223,7 @@ private fun ApplicationScope.DetachedToolWindowFrame(
                         content()
                     }
                     if (dropCoordinator != null) {
-                        val dropState by dropCoordinator.state.collectAsState()
+                        val dropState by dropCoordinator.state.collectAsStateWithLifecycle()
                         DropIngestOverlay(
                             state = dropState,
                             onDismissBanner = dropCoordinator::clearBanner,
@@ -236,7 +241,7 @@ fun LiveCopilotPanelBody() {
     val koin = remember { GlobalContext.getOrNull() }
     val workspaceManager = remember(koin) { koin?.getOrNull<WorkspaceManager>() }
     val runRepository = remember(koin) { koin?.getOrNull<RunRepository>() }
-    val workspace = workspaceManager?.currentWorkspace?.collectAsState()?.value
+    val workspace = workspaceManager?.currentWorkspace?.collectAsStateWithLifecycle()?.value
 
     var liveLogs by remember { mutableStateOf<List<String>>(emptyList()) }
     var sourceLabel by remember { mutableStateOf<String?>(null) }
@@ -323,7 +328,10 @@ private fun imageFacts(path: String): String {
 @Composable
 fun LiveSuperLayoutBody() {
     val koin = remember { GlobalContext.getOrNull() }
-    val workspace = remember(koin) { koin?.getOrNull<WorkspaceManager>() }?.currentWorkspace?.collectAsState()?.value
+    val workspace = remember(koin) { koin?.getOrNull<WorkspaceManager>() }
+        ?.currentWorkspace
+        ?.collectAsStateWithLifecycle()
+        ?.value
     val images = remember(koin) { koin?.getOrNull<ImageWorkbench>() }
     val text by produceState<String?>(null, workspace?.id) {
         val ws = workspace
@@ -361,7 +369,7 @@ fun LiveDiffInspectorBody(apkPath: String? = null) {
     val runRepository = remember(koin) { koin?.getOrNull<RunRepository>() }
     val runner = remember(koin) { koin?.getOrNull<WorkbenchRunner>() }
     val archives = remember(koin) { koin?.getOrNull<FirmwareArchives>() }
-    val workspace = workspaceManager?.currentWorkspace?.collectAsState()?.value
+    val workspace = workspaceManager?.currentWorkspace?.collectAsStateWithLifecycle()?.value
 
     var latestRun by remember { mutableStateOf<BuildRun?>(null) }
     var sbomSummary by remember { mutableStateOf<String?>(null) }

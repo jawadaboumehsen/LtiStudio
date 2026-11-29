@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.studio
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -63,6 +65,7 @@ enum class StudioDockTab(val title: String) {
 /**
  * Presentation model for a stage navigation rail item derived from the catalog.
  */
+@Immutable
 data class StudioRailItem(
     val stage: StageDescriptor,
     val isSelected: Boolean,
@@ -74,6 +77,7 @@ data class StudioRailItem(
 /**
  * UI State for ROM Setup Studio.
  */
+@Immutable
 data class StudioUiState(
     val workspaceId: String = "",
     val entry: StudioEntry = StudioEntry.Overview(StudioEntryReason.NEW_WORKSPACE),
@@ -106,6 +110,7 @@ data class StudioUiState(
  * - Guaranteed: Selecting a stage or object NEVER starts work, never mutates a ConfigurationSnapshot,
  *   and never resets a draft.
  */
+@Stable
 @Suppress("TooManyFunctions", "LargeClass")
 class StudioViewModel(
     private val studioPresentationStore: StudioPresentationStorePort,

@@ -29,13 +29,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.common.utils.ByteFormatter
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
@@ -65,7 +65,7 @@ import org.ide.lti.core.ui.timeline.InteractiveBuildTimeline
 
 @Composable
 fun RunHistoryPanel(viewModel: RunHistoryViewModel, modifier: Modifier = Modifier) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val typography = GlassTheme.typography
     var pendingDelete by remember { mutableStateOf<BuildRun?>(null) }
 
@@ -174,7 +174,11 @@ private fun RunMasterList(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
-        items(uiState.runs, key = { it.id }) { run ->
+        items(
+            items = uiState.runs,
+            key = { it.id },
+            contentType = { "run_history_item" },
+        ) { run ->
             val isSelected = run.id == uiState.selectedRun?.id
             RunListItemCard(
                 run = run,
@@ -210,16 +214,15 @@ private fun RunDetailsPane(
             .padding(end = Spacing.Small, bottom = Spacing.ExtraLarge),
         verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
-        Row(
+        Text(
+            text = "Run ${selected.id}",
+            style = typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
         ) {
-            Text(
-                text = "Run ${selected.id}",
-                style = typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
             if (selected.state == RunState.SUCCEEDED) {
                 GlassButton(
                     onClick = onVerifyProvenance,

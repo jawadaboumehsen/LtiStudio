@@ -79,7 +79,7 @@ private fun TextDiff(lines: List<String>?) {
 @Composable
 private fun DiffLines(lines: List<String>, modifier: Modifier = Modifier) {
     LazyColumn(modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight)) {
-        items(lines) { line -> IdeMonoText(line, color = lineColor(line)) }
+        items(lines, contentType = { "diff_line" }) { line -> IdeMonoText(line, color = lineColor(line)) }
     }
 }
 
@@ -95,7 +95,9 @@ private fun Entries(d: ArchiveDiff) {
     if (d.identical) {
         IdeHintText("The same entries with the same CRC (the archive's own bytes differ: order, times, alignment).")
     }
-    val lines = d.missingInB.map { "- $it" } + d.extraInB.map { "+ $it" } + d.modified.map { "~ $it" }
+    val lines = remember(d) {
+        d.missingInB.map { "- $it" } + d.extraInB.map { "+ $it" } + d.modified.map { "~ $it" }
+    }
     if (lines.isNotEmpty()) {
         IdeHintText("Entries: ${d.missingInB.size} only in A, ${d.extraInB.size} only in B, ${d.modified.size} changed")
         DiffLines(lines)
@@ -113,10 +115,10 @@ internal fun CodeDiff(code: CodePackageDiff, entries: ArchiveDiff?, signatures: 
     var openMethod by remember(code) { mutableStateOf<MethodDifference?>(null) }
     signatures?.let { ApkSignatureCard(it) }
     val real = code.realChanges
-    val renumbered = code.methodDifferences.filter { it.renumberedOnly }
+    val renumbered = remember(code) { code.methodDifferences.filter { it.renumberedOnly } }
     CodeDexAndMethodSummary(code = code, entries = entries, real = real, renumberedCount = renumbered.size)
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight).testTag("CompareMethods")) {
-        items(real) { m ->
+        items(real, contentType = { "method_diff" }) { m ->
             MethodRow(m, open = openMethod == m) { openMethod = if (openMethod == m) null else m }
         }
     }

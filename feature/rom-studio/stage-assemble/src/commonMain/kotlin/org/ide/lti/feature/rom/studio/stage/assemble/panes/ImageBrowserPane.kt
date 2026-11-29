@@ -11,6 +11,7 @@ package org.ide.lti.feature.rom.studio.stage.assemble.panes
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -91,79 +92,111 @@ fun ImageBrowserPane(
     /** The renames and deletions kept for every build (Assemble settings). */
     edits: List<TreeEdit> = emptyList(),
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().testTag("ImageBrowserPane"),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
-    ) {
-        // Capped: messages, kept changes and the super's partitions scroll here, the file table keeps its height.
-        ImagePanel(Modifier.heightIn(max = GlassDimens.BrowserControlsMaxHeight), scroll = true) {
-            ImageTitle("Image browser")
-            SourcePicker(target, state, actions)
-            GlassTextField(
-                value = state.filter,
-                onValueChange = actions.setFilter,
-                placeholder = "Filter by path",
-                leading = TextFieldLeadingSlot.Custom {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(IconSize.Small))
-                },
-                modifier = Modifier.fillMaxWidth().testTag("ImageSearchFilter"),
-            )
-            FlowRow(
+    BoxWithConstraints(modifier.fillMaxSize().testTag("ImageBrowserPane")) {
+        val focused = state.focused
+        if (maxHeight < GlassDimens.BrowserControlsMaxHeight) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassButton(
-                    onClick = actions.searchAll,
-                    enabled = state.busy == null && state.filter.trim().length >= 2,
-                    modifier = Modifier.testTag("SearchAllPartitionsButton"),
-                ) {
-                    Text("Search all partitions", fontSize = FontSize.BodySmall)
+                if (focused == null) {
+                    ImageBrowserControls(target, state, actions, edits, Modifier.weight(1f).fillMaxHeight())
+                } else {
+                    ItemDetails(focused, state, actions, Modifier.weight(1f), onClose = actions.clearFocus)
                 }
-                GlassButton(onClick = actions.openTree, enabled = state.tree?.hostFolder != null) {
-                    Text("Open the tree in Explorer", fontSize = FontSize.BodySmall)
-                }
+                EntryTable(state, actions, edits, Modifier.weight(2f), compact = true)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-                itemVerticalAlignment = Alignment.CenterVertically,
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
             ) {
-                state.tree?.let {
-                    val where = if (state.partition == ImagePaneModel.ALL) "every partition" else it.source
-                    ImageHint(
-                        "${it.tree.entries.size} entries from $where. Click a row for its details; tick rows to " +
-                            "copy several.",
-                    )
-                }
-                if (state.selected.isNotEmpty()) {
-                    GlassButton(
-                        onClick = actions.extractSelected,
-                        enabled = state.busy == null,
-                        modifier = Modifier.testTag("ExtractSelectedButton"),
-                    ) { Text("Copy out ${state.selected.size} selected", fontSize = FontSize.BodySmall) }
-                    GlassButton(onClick = actions.clearSelection, variant = GlassButtonVariant.Secondary) {
-                        Text("Clear selection", fontSize = FontSize.BodySmall)
+                ImageBrowserControls(
+                    target = target,
+                    state = state,
+                    actions = actions,
+                    edits = edits,
+                    modifier = Modifier.heightIn(max = GlassDimens.BrowserControlsMaxHeight),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                ) {
+                    EntryTable(state, actions, edits, Modifier.weight(1f))
+                    if (focused != null) {
+                        ItemDetails(focused, state, actions, Modifier.width(ComponentSize.PluginInspectorWidth))
                     }
                 }
-            }
-            val info = state.imageInfo?.takeIf { state.image == null && (it.stock != null || it.built != null) }
-            info?.let { SuperblockPanel(it) }
-            ImageFeedback(state, actions)
-            if (edits.isNotEmpty()) KeptChanges(edits, actions)
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
-        ) {
-            EntryTable(state, actions, edits, Modifier.weight(1f))
-            state.focused?.let { entry ->
-                ItemDetails(entry, state, actions, Modifier.width(ComponentSize.PluginInspectorWidth))
             }
         }
     }
     EditDialogs(state, actions)
+}
+
+@Composable
+private fun ImageBrowserControls(
+    target: TargetDevice,
+    state: ImagePaneState,
+    actions: ImagePaneActions,
+    edits: List<TreeEdit>,
+    modifier: Modifier = Modifier,
+) {
+    ImagePanel(modifier, scroll = true) {
+        ImageTitle("Image browser")
+        SourcePicker(target, state, actions)
+        GlassTextField(
+            value = state.filter,
+            onValueChange = actions.setFilter,
+            placeholder = "Filter by path",
+            leading = TextFieldLeadingSlot.Custom {
+                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+            },
+            modifier = Modifier.fillMaxWidth().testTag("ImageSearchFilter"),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassButton(
+                onClick = actions.searchAll,
+                enabled = state.busy == null && state.filter.trim().length >= 2,
+                modifier = Modifier.testTag("SearchAllPartitionsButton"),
+            ) {
+                Text("Search all partitions", fontSize = FontSize.BodySmall)
+            }
+            GlassButton(onClick = actions.openTree, enabled = state.tree?.hostFolder != null) {
+                Text("Open the tree in Explorer", fontSize = FontSize.BodySmall)
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            state.tree?.let {
+                val where = if (state.partition == ImagePaneModel.ALL) "every partition" else it.source
+                ImageHint(
+                    "${it.tree.entries.size} entries from $where. Click a row for its details; tick rows to " +
+                        "copy several.",
+                )
+            }
+            if (state.selected.isNotEmpty()) {
+                GlassButton(
+                    onClick = actions.extractSelected,
+                    enabled = state.busy == null,
+                    modifier = Modifier.testTag("ExtractSelectedButton"),
+                ) { Text("Copy out ${state.selected.size} selected", fontSize = FontSize.BodySmall) }
+                GlassButton(onClick = actions.clearSelection, variant = GlassButtonVariant.Secondary) {
+                    Text("Clear selection", fontSize = FontSize.BodySmall)
+                }
+            }
+        }
+        val info = state.imageInfo?.takeIf { state.image == null && (it.stock != null || it.built != null) }
+        info?.let { SuperblockPanel(it) }
+        ImageFeedback(state, actions)
+        if (edits.isNotEmpty()) KeptChanges(edits, actions)
+    }
 }
 
 @Composable
@@ -172,6 +205,7 @@ private fun EntryTable(
     actions: ImagePaneActions,
     edits: List<TreeEdit>,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     // A row's kept change, by its tree path: "-> NewName" or "deleted".
     val marks = edits.filter { it.partition == state.partition && state.editable }
@@ -187,9 +221,11 @@ private fun EntryTable(
                 IdeTableHeaderCell(text = "", modifier = Modifier.width(IconSize.ExtraLarge))
                 IdeTableHeaderCell(text = "Path", modifier = Modifier.weight(PATH_WEIGHT))
                 IdeTableHeaderCell(text = "Size", modifier = Modifier.weight(SIZE_WEIGHT))
-                IdeTableHeaderCell(text = "Mode", modifier = Modifier.weight(1f))
-                IdeTableHeaderCell(text = "Owner", modifier = Modifier.weight(1f))
-                IdeTableHeaderCell(text = "SELinux label", modifier = Modifier.weight(LABEL_WEIGHT))
+                if (!compact) {
+                    IdeTableHeaderCell(text = "Mode", modifier = Modifier.weight(1f))
+                    IdeTableHeaderCell(text = "Owner", modifier = Modifier.weight(1f))
+                    IdeTableHeaderCell(text = "SELinux label", modifier = Modifier.weight(LABEL_WEIGHT))
+                }
             }
         }
         val entries = state.entries
@@ -222,13 +258,18 @@ private fun EntryTable(
                 contentPadding = PaddingValues(vertical = Spacing.ExtraSmall),
                 verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
             ) {
-                items(items = entries, key = { it.path }) { entry ->
+                items(
+                    items = entries,
+                    key = { it.path },
+                    contentType = { "image_tree_entry" },
+                ) { entry ->
                     EntryRow(
                         entry = entry,
                         ticked = entry.path in state.selected,
                         focused = entry == state.focused,
                         mark = marks[entry.path.trimEnd('/')],
                         actions = actions,
+                        compact = compact,
                     )
                 }
             }
@@ -243,6 +284,7 @@ private fun EntryRow(
     focused: Boolean,
     mark: String?,
     actions: ImagePaneActions,
+    compact: Boolean,
 ) {
     val isDirectory = entry.path.endsWith("/")
     IdeTableRow(
@@ -274,13 +316,18 @@ private fun EntryRow(
             )
         }
         ImageCell(if (isDirectory) "" else formatBytes(entry.size), Modifier.weight(SIZE_WEIGHT))
-        ImageCell(
-            if (entry.hasOwner) entry.mode.toString(OCTAL).padStart(MODE_DIGITS, '0') else "",
-            Modifier.weight(1f),
-        )
-        val caps = if (entry.capabilities != 0L) " caps 0x${entry.capabilities.toString(HEX)}" else ""
-        ImageCell(if (entry.hasOwner) "${entry.uid}:${entry.gid}$caps" else "no fs_config line", Modifier.weight(1f))
-        ImageCell(entry.label, Modifier.weight(LABEL_WEIGHT))
+        if (!compact) {
+            ImageCell(
+                if (entry.hasOwner) entry.mode.toString(OCTAL).padStart(MODE_DIGITS, '0') else "",
+                Modifier.weight(1f),
+            )
+            val caps = if (entry.capabilities != 0L) " caps 0x${entry.capabilities.toString(HEX)}" else ""
+            ImageCell(
+                if (entry.hasOwner) "${entry.uid}:${entry.gid}$caps" else "no fs_config line",
+                Modifier.weight(1f),
+            )
+            ImageCell(entry.label, Modifier.weight(LABEL_WEIGHT))
+        }
     }
 }
 

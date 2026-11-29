@@ -19,14 +19,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +48,7 @@ import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.ideFontFamily
 
 /** One choice of a [SelectField]: what it stores, how it reads, and a line saying what it does. */
+@Immutable
 internal data class SelectOption<T>(val value: T, val label: String, val detail: String? = null)
 
 /**
@@ -75,7 +77,7 @@ internal fun <T> SelectField(
                     width = GlassDimens.HairlineBorder,
                     shape = GlassShapes.Medium,
                 )
-                .alpha(if (enabled) 1f else AlphaTokens.Disabled)
+                .graphicsLayer { alpha = if (enabled) 1f else AlphaTokens.Disabled }
                 .then(if (enabled) Modifier.clickable { open = true } else Modifier)
                 .semantics {
                     role = Role.DropdownList

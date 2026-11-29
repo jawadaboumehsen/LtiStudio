@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.studio
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -41,6 +43,7 @@ import org.ide.lti.core.domain.workspace.UpgradeSection
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
 import org.ide.lti.core.model.workspace.Workspace
 
+@Immutable
 data class PreflightUiState(
     val findings: List<PreflightFinding>? = null,
     val checking: Boolean = false,
@@ -65,6 +68,7 @@ data class PreflightUiState(
 )
 
 /** Will it build? Runs the preflight and applies a finding's settings fix, then checks again. */
+@Stable
 class PreflightViewModel internal constructor(
     private val workspaceId: String,
     private val report: (suspend (String) -> PreflightReport)?,

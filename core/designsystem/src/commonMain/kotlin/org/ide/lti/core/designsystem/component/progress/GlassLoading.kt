@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.ide.lti.core.designsystem.component.moments.MomentActivityIndicator
+import org.ide.lti.core.designsystem.component.moments.MomentActivityStyle
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.IconSize
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -32,7 +34,7 @@ fun GlassLoadingStatus(label: String, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassSpinner(modifier = Modifier.size(IconSize.Small))
+        MomentActivityIndicator(modifier = Modifier.size(IconSize.Small))
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = FontSize.BodySmall)
     }
 }
@@ -58,7 +60,7 @@ fun GlassLoadingPlaceholder(
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassSpinner(modifier = Modifier.size(IconSize.Small))
+            MomentActivityIndicator(modifier = Modifier.size(IconSize.Small), style = MomentActivityStyle.BarsFade)
             Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = FontSize.BodySmall)
         }
         if (showProgressBar) {

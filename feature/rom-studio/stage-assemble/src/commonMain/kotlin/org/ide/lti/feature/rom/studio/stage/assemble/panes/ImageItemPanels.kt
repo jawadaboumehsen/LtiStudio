@@ -159,6 +159,7 @@ internal fun ItemDetails(
     state: ImagePaneState,
     actions: ImagePaneActions,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -168,6 +169,11 @@ internal fun ItemDetails(
             .testTag("ImageItemDetails"),
         verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
     ) {
+        if (onClose != null) {
+            GlassButton(onClick = onClose, variant = GlassButtonVariant.Text) {
+                Text("Browser controls")
+            }
+        }
         ItemFacts(entry, state)
         if (state.image != null) ReadFromImage(entry) else RecordedForBuild(state)
         ItemOperations(entry, state, actions)
@@ -225,7 +231,10 @@ private fun RecordedForBuild(state: ImagePaneState) {
 @Composable
 private fun ItemOperations(entry: ImageTreeEntry, state: ImagePaneState, actions: ImagePaneActions) {
     Section("Operations")
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+    ) {
         GlassButton(
             onClick = { actions.extract(entry) },
             enabled = state.busy == null,
@@ -247,7 +256,10 @@ private fun ItemOperations(entry: ImageTreeEntry, state: ImagePaneState, actions
         )
         return
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+    ) {
         GlassButton(
             onClick = { actions.startRename(entry) },
             enabled = entry.target == null,

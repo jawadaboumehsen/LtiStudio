@@ -10,9 +10,10 @@
 package org.ide.lti.feature.rom.studio.stage.build
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors
@@ -22,6 +23,7 @@ import org.ide.lti.feature.rom.studio.api.StageEditorContext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+@Immutable
 class BuildStageEditor : StageEditor {
     override val stageId: StageId = StageId.BUILD_FLASHABLE_ZIP
     override val descriptor: StageDescriptor = CanonicalStageDescriptors.BUILD
@@ -29,15 +31,15 @@ class BuildStageEditor : StageEditor {
     @Composable
     override fun Content(context: StageEditorContext, modifier: Modifier) {
         val viewModel: BuildViewModel = koinViewModel { parametersOf(context.workspaceId) }
-        val loading by viewModel.settingsLoading.collectAsState()
+        val loading by viewModel.settingsLoading.collectAsStateWithLifecycle()
         if (loading) {
             GlassLoadingPlaceholder("Loading build and signing settings…", modifier)
             return
         }
-        val settings by viewModel.settings.collectAsState()
-        val device by viewModel.device.collectAsState()
-        val facts by viewModel.facts.collectAsState()
-        val coverage by viewModel.coverage.collectAsState()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val device by viewModel.device.collectAsStateWithLifecycle()
+        val facts by viewModel.facts.collectAsStateWithLifecycle()
+        val coverage by viewModel.coverage.collectAsStateWithLifecycle()
 
         BuildEditor(
             settings = settings,

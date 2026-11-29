@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -175,22 +176,8 @@ fun GlassSidePanelRail(
         }
     }
 
-    val divider = @Composable {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(StrokeWidth.Hairline)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Prominent),
-                            MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Hover),
-                            MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint),
-                        ),
-                    ),
-                ),
-        )
-    }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val outlineColor = MaterialTheme.colorScheme.outline
 
     Row(
         modifier = modifier.fillMaxHeight(),
@@ -199,14 +186,35 @@ fun GlassSidePanelRail(
         when (railPosition) {
             SidePanelRailPosition.Left -> {
                 iconColumn()
-                divider()
+                SidePanelRailDivider(primaryColor = primaryColor, outlineColor = outlineColor)
             }
             SidePanelRailPosition.Right -> {
-                divider()
+                SidePanelRailDivider(primaryColor = primaryColor, outlineColor = outlineColor)
                 iconColumn()
             }
         }
     }
+}
+
+@Composable
+private fun SidePanelRailDivider(primaryColor: Color, outlineColor: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(StrokeWidth.Hairline)
+            .drawWithCache {
+                val brush = Brush.verticalGradient(
+                    listOf(
+                        primaryColor.copy(alpha = AlphaTokens.Prominent),
+                        outlineColor.copy(alpha = AlphaTokens.Hover),
+                        outlineColor.copy(alpha = AlphaTokens.Faint),
+                    ),
+                )
+                onDrawBehind {
+                    drawRect(brush = brush)
+                }
+            },
+    )
 }
 
 /**

@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.acquire
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -31,6 +33,7 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.AcquisitionMode
 import org.ide.lti.core.model.workspace.AcquisitionSettings
 
+@Stable
 class AcquireViewModel(
     val workspaceId: String,
     initialSettings: AcquisitionSettings? = null,
@@ -160,6 +163,7 @@ class AcquireViewModel(
 }
 
 /** What the Existing archives pane shows. */
+@Immutable
 data class ArchiveState(
     val archives: List<FirmwareArchive> = emptyList(),
     val probed: Boolean = false,
@@ -169,6 +173,7 @@ data class ArchiveState(
 )
 
 /** What the Integrity pane shows: the archive in the workspace and the hash its last run measured. */
+@Immutable
 data class IntegrityFacts(
     val archivePath: String? = null,
     val archiveSizeBytes: Long? = null,

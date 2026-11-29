@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.build
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.BuildSettings
 
 /** What the last builds produced, for the Build & Sign panes; empty before Build & Sign has run. */
+@Immutable
 data class BuildFacts(
     val loaded: Boolean = false,
     val images: List<WorkspaceFile> = emptyList(),
@@ -58,6 +61,7 @@ data class BuildFacts(
 )
 
 /** The coverage check of the Build & Sign stage: running, its result, or why it could not run. */
+@Immutable
 data class CoverageState(
     val busy: String? = null,
     val result: CoverageResult? = null,
@@ -70,6 +74,7 @@ data class CoverageState(
     val saveError: String? = null,
 )
 
+@Stable
 class BuildViewModel(
     val workspaceId: String,
     initialSettings: BuildSettings? = null,

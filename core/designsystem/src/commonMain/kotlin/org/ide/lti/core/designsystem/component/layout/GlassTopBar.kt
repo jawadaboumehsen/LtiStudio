@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -252,15 +253,15 @@ private fun GlassTopBarLeftSection(navigation: TopBarNavigation) {
                     },
                 ) {
                     // Branded Logo Badge with gradient and "L" glyph
+                    val brandPrimary = MaterialTheme.colorScheme.primary
                     Box(
                         modifier = Modifier
                             .size(ComponentSize.LogoBadgeSize)
                             .clip(GlassShapes.ExtraSmall)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(MaterialTheme.colorScheme.primary, BrandLogoGradientEnd),
-                                ),
-                            ),
+                            .drawWithCache {
+                                val brush = Brush.linearGradient(listOf(brandPrimary, BrandLogoGradientEnd))
+                                onDrawBehind { drawRect(brush = brush) }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

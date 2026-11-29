@@ -733,6 +733,8 @@ per stage; a failed stage marks every later stage pending and stops.
 - Every check step writes `[check]` start/result lines; the activity buffer is bounded in memory and
   each attempt is also persisted to `<LOCALAPPDATA>/LtiRomGui/logs/setup/<attemptId>.log` (size-capped,
   one rotation). Export saves that file, never the truncated in-memory tail.
+- Windows refuses `wsl.exe` now and then for a moment (`Wsl/E_ACCESSDENIED`, WSL service busy or restarting): the
+  check logs the refusal, waits 2 s and detects once more before failing the WSL step (`WslToolchainProvisioner.detectWsl`).
 - The Recovery tab shows only journal data (`ToolchainSetupState.pendingAttempt`) and real step state;
   with nothing to recover it says so.
 
@@ -1236,6 +1238,9 @@ nothing is shown as done before its job finished.
   stage records where its output begins (`StageOutcome.logStart`, set by `RunRepositoryImpl` when it first sees the
   stage running and kept across the driver's saves); `TimelineLogFilter` cuts the run's log between two starts. A run
   without them says so instead of showing the whole log. The timeline draws the stages as the chain they are.
+- Motion lab (Settings > Motion lab, `docs/ui-moments-compose.md`): its raw colours and sizes live in `theme/Color.kt`
+  (`MomentColors`) and `theme/Dimens.kt` (`MomentDimens`); `MomentTokens` only names them, so the literal rules hold.
+  `config/compose/stability_config.conf` lists only types that are truly immutable (a registry with a mutable map is not).
 - Command palette (`DefaultStudioCommands`): every command opens or does something real. Commands for features the
   palette cannot reach (extract, root patch, rebuild super, phone reboot) and the simulated Macro Pipeline Studio were
   removed; `MacroPipelineRunner` has no built-in recipe.

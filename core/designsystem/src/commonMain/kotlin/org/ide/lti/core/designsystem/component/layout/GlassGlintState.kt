@@ -17,8 +17,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,15 +58,9 @@ sealed interface GlassGlintState {
  * - Crisp emerald glint when a device is connected
  */
 @Composable
-fun Modifier.glassAmbientGlint(
-    glintState: GlassGlintState,
-    shape: Shape = GlassShapes.HazeFlat,
-    borderWidth: Dp = GlassDimens.HairlineBorder,
-): Modifier {
-    if (glintState is GlassGlintState.Idle) return this
-
+private fun rememberActiveBuildPulse(): State<Float> {
     val infiniteTransition = rememberInfiniteTransition(label = "GlassGlintPulse")
-    val pulseProgress by infiniteTransition.animateFloat(
+    return infiniteTransition.animateFloat(
         initialValue = AlphaTokens.Faint,
         targetValue = AlphaTokens.Glow,
         animationSpec = infiniteRepeatable(
@@ -77,6 +72,21 @@ fun Modifier.glassAmbientGlint(
         ),
         label = "GlassGlintAlpha",
     )
+}
+
+@Composable
+fun Modifier.glassAmbientGlint(
+    glintState: GlassGlintState,
+    shape: Shape = GlassShapes.HazeFlat,
+    borderWidth: Dp = GlassDimens.HairlineBorder,
+): Modifier {
+    if (glintState is GlassGlintState.Idle) return this
+
+    val pulseProgressState = if (glintState is GlassGlintState.ActiveBuild) {
+        rememberActiveBuildPulse()
+    } else {
+        null
+    }
 
     return this.drawWithCache {
         val strokePx = if (borderWidth == Dp.Hairline) 1f else borderWidth.toPx()
@@ -84,15 +94,9 @@ fun Modifier.glassAmbientGlint(
         val innerWidth = size.width - strokePx
         val innerHeight = size.height - strokePx
 
-        val (targetColor, strokeAlpha) = when (glintState) {
-            is GlassGlintState.Idle -> Color.Transparent to 0f
-            is GlassGlintState.ActiveBuild -> AccentPresetColors.Cyan to pulseProgress
-            is GlassGlintState.Warning -> AccentPresetColors.Amber to AlphaTokens.Border
-            is GlassGlintState.Error -> AccentPresetColors.Crimson to AlphaTokens.Border
-            is GlassGlintState.DeviceConnected -> AccentPresetColors.Emerald to AlphaTokens.Border
-        }
+        val targetColor = glintTargetColor(glintState)
 
-        if (strokeAlpha <= 0f || targetColor == Color.Transparent || innerWidth <= 0f || innerHeight <= 0f) {
+        if (targetColor == Color.Transparent || innerWidth <= 0f || innerHeight <= 0f) {
             onDrawWithContent { drawContent() }
         } else {
             val outline = shape.createOutline(
@@ -101,30 +105,49 @@ fun Modifier.glassAmbientGlint(
                 this,
             )
             val stroke = Stroke(width = strokePx)
-            val glintColor = targetColor.copy(alpha = strokeAlpha)
+            val sweepBrush = glintSweepBrush(glintState = glintState, targetColor = targetColor)
 
             onDrawWithContent {
                 drawContent()
-                translate(left = halfStroke, top = halfStroke) {
-                    drawOutline(outline = outline, color = glintColor, style = stroke)
-                }
-                if (glintState is GlassGlintState.ActiveBuild) {
-                    val sweepBrush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            glintColor.copy(alpha = pulseProgress * 2f),
-                            Color.Transparent,
-                        ),
-                        startX = 0f,
-                        endX = size.width,
-                    )
-                    drawRect(
-                        brush = sweepBrush,
-                        topLeft = Offset(0f, 0f),
-                        size = Size(size.width, strokePx * 2f),
-                    )
+                val strokeAlpha = pulseProgressState?.value ?: AlphaTokens.Border
+                if (strokeAlpha > 0f) {
+                    translate(left = halfStroke, top = halfStroke) {
+                        drawOutline(
+                            outline = outline,
+                            color = targetColor,
+                            alpha = strokeAlpha,
+                            style = stroke,
+                        )
+                    }
+                    if (sweepBrush != null) {
+                        drawRect(
+                            brush = sweepBrush,
+                            topLeft = Offset(0f, 0f),
+                            size = Size(size.width, strokePx * 2f),
+                            alpha = (strokeAlpha * 2f).coerceIn(0f, 1f),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private fun glintTargetColor(glintState: GlassGlintState): Color = when (glintState) {
+    is GlassGlintState.Idle -> Color.Transparent
+    is GlassGlintState.ActiveBuild -> AccentPresetColors.Cyan
+    is GlassGlintState.Warning -> AccentPresetColors.Amber
+    is GlassGlintState.Error -> AccentPresetColors.Crimson
+    is GlassGlintState.DeviceConnected -> AccentPresetColors.Emerald
+}
+
+private fun CacheDrawScope.glintSweepBrush(glintState: GlassGlintState, targetColor: Color): Brush? =
+    if (glintState is GlassGlintState.ActiveBuild) {
+        Brush.horizontalGradient(
+            colors = listOf(Color.Transparent, targetColor, Color.Transparent),
+            startX = 0f,
+            endX = size.width,
+        )
+    } else {
+        null
+    }

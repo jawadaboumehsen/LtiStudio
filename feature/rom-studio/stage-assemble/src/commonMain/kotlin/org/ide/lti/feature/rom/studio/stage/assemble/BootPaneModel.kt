@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.assemble
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -42,6 +44,7 @@ import org.ide.lti.core.domain.workbench.workFstabs
 import org.ide.lti.core.model.workspace.SigningPolicy
 
 /** The boot-chain workbench as the pane shows it (FR-020..FR-026). */
+@Immutable
 data class BootPaneState(
     val image: String = "boot",
     val parts: BootParts? = null,
@@ -70,15 +73,17 @@ data class BootPaneState(
     /** Why the device trees could not be read (a build holds the workspace, a tool is missing); null otherwise. */
     val dtUnread: String? = null,
 ) {
-    val vbmetaDiff: BootFlagDiff?
-        get() = if (vbmetaFlags != null && vbmetaEdited != null) {
+    val vbmetaDiff: BootFlagDiff? by lazy(LazyThreadSafetyMode.NONE) {
+        if (vbmetaFlags != null && vbmetaEdited != null) {
             BootFlagDiff.compute(vbmetaFlags, vbmetaEdited)
         } else {
             null
         }
+    }
 }
 
 /** What the boot pane can ask for; each one is a real job in the workspace (see [BootPaneModel]). */
+@Immutable
 class BootPaneActions(
     val selectImage: (String) -> Unit = {},
     val unpack: () -> Unit = {},
@@ -117,6 +122,7 @@ class BootPaneActions(
  * The boot pane's state and jobs. A repacked or imported image becomes the partition's override, recorded in the
  * Assemble settings through [overrides] / [setOverrides] (the next build uses it).
  */
+@Stable
 class BootPaneModel(
     private val scope: CoroutineScope,
     private val workspaceId: String,

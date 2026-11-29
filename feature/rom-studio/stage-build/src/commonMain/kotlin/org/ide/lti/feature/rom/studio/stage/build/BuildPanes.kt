@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.IdeDetailRow
 import org.ide.lti.core.designsystem.component.display.IdeHintText
@@ -38,7 +40,8 @@ import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.GlassToggle
 import org.ide.lti.core.designsystem.component.inputs.TextFieldState
-import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.moments.MomentProgressIndicator
+import org.ide.lti.core.designsystem.component.moments.MomentProgressStyle
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -52,6 +55,7 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.BuildSettings
 import org.ide.lti.core.model.workspace.PackageType
 import org.ide.lti.feature.rom.studio.api.formatBytes
+import kotlin.math.roundToLong
 
 /** How each dynamic partition image is built (mkfs.erofs). */
 @Composable
@@ -173,14 +177,18 @@ private fun SuperFill(target: TargetDevice, facts: BuildFacts) {
             ?: 0L
     }
     if (total > 0 && target.superGroupBytes > 0) {
+        val capacityFraction = total.toDouble() / target.superGroupBytes
+        val capacityPercent = (capacityFraction * PERCENT).roundToLong()
         IdeDetailRow(
             "Images in total",
-            "${mb(total)} of ${mb(target.superGroupBytes)} (${target.superGroupName})",
+            "$capacityPercent% · ${mb(total)} of ${mb(target.superGroupBytes)} (${target.superGroupName})",
         )
-        GlassProgressBar(
-            progress = (total.toFloat() / target.superGroupBytes).coerceIn(0f, 1f),
-            modifier = Modifier.fillMaxWidth(),
-            contentDescription = "Images fill ${total * PERCENT / target.superGroupBytes}% of the super group",
+        MomentProgressIndicator(
+            progress = capacityFraction.toFloat(),
+            style = MomentProgressStyle.Tide,
+            modifier = Modifier.semantics {
+                contentDescription = "Images fill $capacityPercent% of the super group"
+            },
         )
     }
 }
@@ -424,7 +432,7 @@ internal fun OutputNamingPane(
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small), verticalAlignment = Alignment.CenterVertically) {
-        GlassToggle(checked = checked, onCheckedChange = onChange, activeColor = MaterialTheme.colorScheme.primary)
+        GlassToggle(checked = checked, onCheckedChange = onChange)
         Text(
             text = label,
             color = MaterialTheme.colorScheme.onSurface,

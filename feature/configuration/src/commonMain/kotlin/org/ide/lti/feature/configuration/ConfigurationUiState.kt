@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.configuration
 
+import androidx.compose.runtime.Immutable
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.target.TargetValidationError
 
@@ -25,6 +26,7 @@ enum class DirtyTargetSelectionDecision {
     STAY,
 }
 
+@Immutable
 data class ConfigurationUiState(
     val availableTargets: List<TargetDevice> = emptyList(),
     val selectedTargetId: String = "",

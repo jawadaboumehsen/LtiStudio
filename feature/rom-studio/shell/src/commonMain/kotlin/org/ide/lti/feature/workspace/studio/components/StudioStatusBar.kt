@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.designsystem.component.layout.IdeStatusBar
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -55,7 +55,7 @@ fun StudioStatusBar(
 ) {
     val sessions = LocalBackgroundSessionManager.current
     val sessionDrawerToggle = LocalSessionDrawerController.current
-    val sessionSnapshot = sessions?.state?.collectAsState()?.value
+    val sessionSnapshot = sessions?.state?.collectAsStateWithLifecycle()?.value
 
     IdeStatusBar(
         modifier = modifier.testTag("StudioStatusBar"),

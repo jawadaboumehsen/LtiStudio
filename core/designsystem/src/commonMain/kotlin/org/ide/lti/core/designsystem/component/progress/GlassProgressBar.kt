@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
@@ -59,7 +58,7 @@ fun GlassProgressBar(progress: Float?, modifier: Modifier = Modifier, contentDes
 
     when {
         progress != null -> {
-            val shown by animateFloatAsState(
+            val shownState = animateFloatAsState(
                 targetValue = progress.coerceIn(0f, 1f),
                 animationSpec =
                 if (reduced) {
@@ -70,7 +69,7 @@ fun GlassProgressBar(progress: Float?, modifier: Modifier = Modifier, contentDes
                 label = "glassProgress",
             )
             LinearProgressIndicator(
-                progress = { shown },
+                progress = { shownState.value },
                 modifier = barModifier,
                 color = color,
                 trackColor = track,

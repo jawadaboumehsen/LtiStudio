@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import kotlinx.coroutines.delay
 import org.ide.lti.core.designsystem.component.actions.GlassIconButton
@@ -116,11 +116,11 @@ fun SetupActivityPanel(
 ) {
     val copyToClipboard = rememberCopyToClipboard()
 
-    val visibleEvents by activityState.visibleEvents.collectAsState()
-    val droppedCount by activityState.droppedLineCount.collectAsState()
-    val followingLatest by activityState.followingLatest.collectAsState()
-    val selectedEventIds by activityState.selectedEventIds.collectAsState()
-    val currentFilter by activityState.filter.collectAsState()
+    val visibleEvents by activityState.visibleEvents.collectAsStateWithLifecycle()
+    val droppedCount by activityState.droppedLineCount.collectAsStateWithLifecycle()
+    val followingLatest by activityState.followingLatest.collectAsStateWithLifecycle()
+    val selectedEventIds by activityState.selectedEventIds.collectAsStateWithLifecycle()
+    val currentFilter by activityState.filter.collectAsStateWithLifecycle()
 
     var isExpanded by remember { mutableStateOf(defaultExpanded) }
     var isCopiedAll by remember { mutableStateOf(false) }

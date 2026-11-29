@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -28,17 +29,19 @@ import org.ide.lti.core.model.run.RunState
 @Composable
 fun ArtifactsPanel(runs: List<BuildRun>, modifier: Modifier = Modifier) {
     val typography = GlassTheme.typography
-    val builds = runs.filter { it.state == RunState.SUCCEEDED && it.artifacts.isNotEmpty() }
-        .sortedByDescending { it.startedAt }
+    val builds = remember(runs) {
+        runs.filter { it.state == RunState.SUCCEEDED && it.artifacts.isNotEmpty() }
+            .sortedByDescending { it.startedAt }
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(Spacing.Medium).testTag("ArtifactsPanel"),
         verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
-        item {
+        item(contentType = "artifacts_header") {
             Text("Artifacts", style = typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
         if (builds.isEmpty()) {
-            item {
+            item(contentType = "artifacts_empty") {
                 Text(
                     text = "No build has produced a package yet. Run the whole build from Run history.",
                     style = typography.bodySmall,
@@ -47,14 +50,18 @@ fun ArtifactsPanel(runs: List<BuildRun>, modifier: Modifier = Modifier) {
             }
         }
         builds.forEach { run ->
-            item(key = run.id) {
+            item(key = run.id, contentType = "artifact_build_header") {
                 Text(
                     text = "Build of ${run.startedAt.toString().substringBefore('.').replace('T', ' ')} UTC",
                     style = typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            items(run.artifacts, key = { "${run.id}/${it.linuxPath}" }) { ArtifactItem(it) }
+            items(
+                items = run.artifacts,
+                key = { "${run.id}/${it.linuxPath}" },
+                contentType = { "artifact_item" },
+            ) { ArtifactItem(it) }
         }
     }
 }

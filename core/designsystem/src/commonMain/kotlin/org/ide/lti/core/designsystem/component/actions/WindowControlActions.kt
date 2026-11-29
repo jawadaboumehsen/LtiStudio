@@ -32,9 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -134,7 +135,9 @@ private fun StudioWindowButton(icon: Painter, label: String, color: Color, onCli
                 painter = icon,
                 contentDescription = label,
                 tint = WindowControlColors.StudioSymbol,
-                modifier = Modifier.size(IconSize.ExtraSmall).alpha(if (hovered || focused || pressed) 1f else 0f),
+                modifier = Modifier
+                    .size(IconSize.ExtraSmall)
+                    .graphicsLayer { alpha = if (hovered || focused || pressed) 1f else 0f },
             )
         }
     }
@@ -205,7 +208,7 @@ fun WindowControlButton(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val backgroundColor by animateColorAsState(targetBackgroundColor, label = "WindowControlButton_Background")
+    val backgroundColorState = animateColorAsState(targetBackgroundColor, label = "WindowControlButton_Background")
     val iconTint by animateColorAsState(targetIconTint, label = "WindowControlButton_IconTint")
 
     val borderModifier = if (isHovered && !isCloseButton) {
@@ -222,7 +225,7 @@ fun WindowControlButton(
         modifier = modifier
             .size(width = ComponentSize.WindowControlWidth, height = ComponentSize.WindowControlHeight)
             .clip(GlassShapes.ExtraSmall)
-            .background(backgroundColor)
+            .drawBehind { drawRect(backgroundColorState.value) }
             .then(borderModifier)
             .onPointerEvent(PointerEventType.Enter) { isHovered = true }
             .onPointerEvent(PointerEventType.Exit) { isHovered = false }

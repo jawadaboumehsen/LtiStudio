@@ -10,22 +10,21 @@
 package org.ide.lti.feature.workspace.studio
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import org.ide.lti.core.designsystem.component.layout.glassContainer
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
@@ -59,16 +58,12 @@ fun WorkspaceOverview(
 ) {
     val scrollState = rememberScrollState()
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("WorkspaceOverview"),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val contentWidth = maxWidth.coerceAtMost(GlassDimens.OverviewMaxContentWidth) - Spacing.ExtraLarge * 2
-        val textScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val sideBySide = contentWidth >= GlassDimens.OverviewTwoColumnMinWidth * textScale
-
         Column(
             modifier = Modifier
                 .widthIn(max = GlassDimens.OverviewMaxContentWidth)
@@ -102,28 +97,65 @@ fun WorkspaceOverview(
 
             preflight?.invoke()
 
-            FlowRow(
+            Layout(
                 modifier = Modifier.fillMaxWidth().glassContainer(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
-                maxItemsInEachRow = if (sideBySide) 2 else 1,
-            ) {
-                ReadinessChecklistSection(
-                    items = state.readinessItems,
-                    reviewCount = state.reviewCount,
-                    onAction = onAction,
-                    modifier = if (sideBySide) Modifier.weight(1f) else Modifier.fillMaxWidth(),
-                )
+                content = {
+                    Box(modifier = Modifier.layoutId(OVERVIEW_CHECKLIST_ID)) {
+                        ReadinessChecklistSection(
+                            items = state.readinessItems,
+                            reviewCount = state.reviewCount,
+                            onAction = onAction,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
-                TargetProfileCard(
-                    summary = state.targetSummary,
-                    onEditProfile = onEditProfile,
-                    modifier = if (sideBySide) {
-                        Modifier.width(GlassDimens.OverviewTargetCardWidth)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    },
-                )
+                    Box(modifier = Modifier.layoutId(OVERVIEW_TARGET_ID)) {
+                        TargetProfileCard(
+                            summary = state.targetSummary,
+                            onEditProfile = onEditProfile,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+            ) { measurables, constraints ->
+                val gapPx = Spacing.Medium.roundToPx()
+                val targetCardWidthPx = GlassDimens.OverviewTargetCardWidth.roundToPx()
+                val textScale = fontScale.coerceAtLeast(1f)
+                val sideBySide = constraints.hasBoundedWidth &&
+                    constraints.maxWidth.toDp() >= GlassDimens.OverviewTwoColumnMinWidth * textScale
+                val checklistMeasurable = measurables.first { it.layoutId == OVERVIEW_CHECKLIST_ID }
+                val profileMeasurable = measurables.first { it.layoutId == OVERVIEW_TARGET_ID }
+
+                if (sideBySide) {
+                    val rightWidth = targetCardWidthPx.coerceAtMost(constraints.maxWidth)
+                    val leftWidth = (constraints.maxWidth - rightWidth - gapPx).coerceAtLeast(0)
+                    val leftPlaceable = checklistMeasurable.measure(
+                        constraints.copy(minWidth = leftWidth, maxWidth = leftWidth, minHeight = 0),
+                    )
+                    val rightPlaceable = profileMeasurable.measure(
+                        constraints.copy(minWidth = rightWidth, maxWidth = rightWidth, minHeight = 0),
+                    )
+                    val totalHeight = maxOf(leftPlaceable.height, rightPlaceable.height)
+                        .coerceIn(constraints.minHeight, constraints.maxHeight)
+                    layout(constraints.maxWidth, totalHeight) {
+                        leftPlaceable.placeRelative(0, 0)
+                        rightPlaceable.placeRelative(leftWidth + gapPx, 0)
+                    }
+                } else {
+                    val stackedConstraints = constraints.copy(
+                        minWidth = constraints.maxWidth,
+                        maxWidth = constraints.maxWidth,
+                        minHeight = 0,
+                    )
+                    val topPlaceable = checklistMeasurable.measure(stackedConstraints)
+                    val bottomPlaceable = profileMeasurable.measure(stackedConstraints)
+                    val totalHeight = (topPlaceable.height + gapPx + bottomPlaceable.height)
+                        .coerceIn(constraints.minHeight, constraints.maxHeight)
+                    layout(constraints.maxWidth, totalHeight) {
+                        topPlaceable.placeRelative(0, 0)
+                        bottomPlaceable.placeRelative(0, topPlaceable.height + gapPx)
+                    }
+                }
             }
 
             // 3. Prominent CTA bar
@@ -144,3 +176,6 @@ fun WorkspaceOverview(
         }
     }
 }
+
+private const val OVERVIEW_CHECKLIST_ID = "overview_checklist"
+private const val OVERVIEW_TARGET_ID = "overview_target"

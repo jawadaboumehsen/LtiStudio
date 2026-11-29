@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.patch
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.flow.first
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage
 import org.ide.lti.core.domain.pipeline.toolkit.ApkSignatureDiff
@@ -23,6 +25,7 @@ import org.ide.lti.core.domain.workbench.SideComparison
 import org.ide.lti.core.domain.workbench.partition
 
 /** Two trees compared (Patches > Compare): the sides picked, what each workspace offers, the result, a row opened. */
+@Immutable
 data class TreeCompareState(
     /** The workspaces a side can come from (id, name). */
     val workspaces: List<Pair<String, String>> = emptyList(),
@@ -42,6 +45,7 @@ data class TreeCompareState(
  * The actions of Patches > Compare's two-tree comparison. Its state lives in [ContentToolsState.trees]; every read runs
  * as one of the content tools' tasks (one at a time, cancellable, a refusal shown like any other).
  */
+@Stable
 class TreeCompareModel internal constructor(
     private val workspaceId: String,
     private val workspaces: WorkspaceRepository?,

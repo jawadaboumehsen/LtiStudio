@@ -511,3 +511,16 @@ object PluginThemeColors {
         @Composable
         get() = GlassTheme.diagnosticColors.warning
 }
+
+/** Grayscale reference artwork of the Motion lab (`MomentTokens`), independent of the Studio theme. */
+object MomentColors {
+    val Background = Color(0xFF060606)
+    val Tile = Color(0xFF0F0F0F)
+    val Border = Color(0xFF262626)
+    val White = Color(0xFFF2F2F2)
+    val Light = Color(0xFFCFCFCF)
+    val Mid = Color(0xFF5A5A5A)
+    val Dark = Color(0xFF2A2A2A)
+    val Track = Color(0xFF1E1E1E)
+    val Caption = Color(0xFF8F8F8F)
+}

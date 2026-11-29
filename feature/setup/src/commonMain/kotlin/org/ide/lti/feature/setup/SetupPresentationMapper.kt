@@ -118,11 +118,13 @@ enum class PrimaryAction {
  * - [Reconnecting]: Reconnecting to a journaled attempt / existing durable run (reuses the attemptId)
  * - [Interrupted]: Reconciliation stopped or is blocked; user-directed recovery (reconnect or reset) required
  */
+@Immutable
 sealed interface EnvironmentState {
     data object Unknown : EnvironmentState
 
     data object Checking : EnvironmentState
 
+    @Immutable
     data class CheckedNeedsSetup(val missingPrerequisites: List<String> = emptyList(), val checkedAt: Long? = null) :
         EnvironmentState
 

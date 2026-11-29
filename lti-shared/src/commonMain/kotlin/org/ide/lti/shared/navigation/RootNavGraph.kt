@@ -11,11 +11,11 @@ package org.ide.lti.shared.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -53,9 +53,9 @@ internal fun RootNavGraph(
         GlobalContext.getOrNull()?.getOrNull<ToolchainProvisioningService>()
     },
 ) {
-    val currentWorkspace by workspaceManager.currentWorkspace.collectAsState()
+    val currentWorkspace by workspaceManager.currentWorkspace.collectAsStateWithLifecycle()
     val toolchainFlow = toolchainService?.state ?: remember { MutableStateFlow(ToolchainSetupState()) }
-    val toolchainState by toolchainFlow.collectAsState()
+    val toolchainState by toolchainFlow.collectAsStateWithLifecycle()
     val canLaunchWorkspace = toolchainState.canLaunchWorkspace
 
     // A mod bundle dropped on the window opens Plugins > Import, which inspects it.
@@ -84,25 +84,38 @@ internal fun RootNavGraph(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val navigateToSetup: () -> Unit = {
-        coroutineScope.launch(Dispatchers.Main.immediate) {
-            navHostController.navigate(SETUP_ROUTE) {
-                popUpTo(navHostController.graph.startDestinationId) { inclusive = false }
-                launchSingleTop = true
+    val navigateToSetup: () -> Unit = remember(coroutineScope, navHostController) {
+        {
+            coroutineScope.launch(Dispatchers.Main.immediate) {
+                navHostController.navigate(SETUP_ROUTE) {
+                    popUpTo(navHostController.graph.startDestinationId) { inclusive = false }
+                    launchSingleTop = true
+                }
             }
         }
     }
-    val navigateToWorkspace: () -> Unit = {
-        coroutineScope.launch(Dispatchers.Main.immediate) {
-            navHostController.openStudioOrSetup(currentWorkspace?.id, canLaunchWorkspace)
-        }
-    }
-    val navigateToSettings: () -> Unit = {
-        coroutineScope.launch(Dispatchers.Main.immediate) {
-            navHostController.navigate(SETTINGS_ROUTE) {
-                launchSingleTop = true
+    val navigateToWorkspace: () -> Unit = remember(coroutineScope, navHostController, workspaceManager, toolchainFlow) {
+        {
+            coroutineScope.launch(Dispatchers.Main.immediate) {
+                navHostController.openStudioOrSetup(
+                    workspaceManager.currentWorkspace.value?.id,
+                    toolchainFlow.value.canLaunchWorkspace,
+                )
             }
         }
+    }
+    val navigateToSettings: () -> Unit = remember(coroutineScope, navHostController) {
+        {
+            coroutineScope.launch(Dispatchers.Main.immediate) {
+                navHostController.navigate(SETTINGS_ROUTE) {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+    val onBackClick: () -> Unit = remember(navHostController) { { navHostController.popBackStack() } }
+    val onWorkspaceCreated = remember(coroutineScope, navHostController, toolchainFlow) {
+        workspaceCreatedCallback(coroutineScope, navHostController, toolchainFlow)
     }
 
     NavHost(
@@ -128,22 +141,20 @@ internal fun RootNavGraph(
 
         // Create Workspace Screen
         createWorkspaceScreen(
-            onBackClick = { navHostController.popBackStack() },
-            onWorkspaceCreated = { workspace ->
-                coroutineScope.launch(Dispatchers.Main.immediate) {
-                    navHostController.openStudioOrSetup(workspace.id, canLaunchWorkspace)
-                }
-            },
+            onBackClick = onBackClick,
+            onWorkspaceCreated = onWorkspaceCreated,
             onNavigateToSetup = navigateToSetup,
             onOpenSettings = navigateToSettings,
         )
 
         // Workspace Route (redirects cleanly to StudioScreen)
         composable(route = "workspace") {
-            val workspace = currentWorkspace
-            if (workspace != null && canLaunchWorkspace) {
-                LaunchedEffect(workspace.id) {
-                    navHostController.navigate(buildStudioRoute(workspaceId = workspace.id)) {
+            val workspace by workspaceManager.currentWorkspace.collectAsStateWithLifecycle()
+            val routeCanLaunch = toolchainFlow.collectAsStateWithLifecycle().value.canLaunchWorkspace
+            if (workspace != null && routeCanLaunch) {
+                LaunchedEffect(workspace?.id) {
+                    val targetWorkspace = workspace ?: return@LaunchedEffect
+                    navHostController.navigate(buildStudioRoute(workspaceId = targetWorkspace.id)) {
                         popUpTo("workspace") { inclusive = true }
                         launchSingleTop = true
                     }
@@ -220,5 +231,15 @@ private fun NavHostController.openStudioOrSetup(workspaceId: String?, canLaunchW
                 launchSingleTop = true
             }
         }
+    }
+}
+
+private fun workspaceCreatedCallback(
+    coroutineScope: kotlinx.coroutines.CoroutineScope,
+    navHostController: NavHostController,
+    toolchainFlow: kotlinx.coroutines.flow.StateFlow<ToolchainSetupState>,
+): (org.ide.lti.core.model.workspace.Workspace) -> Unit = { workspace ->
+    coroutineScope.launch(Dispatchers.Main.immediate) {
+        navHostController.openStudioOrSetup(workspace.id, toolchainFlow.value.canLaunchWorkspace)
     }
 }

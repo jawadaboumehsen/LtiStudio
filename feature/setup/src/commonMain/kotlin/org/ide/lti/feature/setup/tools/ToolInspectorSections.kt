@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.ide.lti.core.designsystem.component.actions.GlassIconButton
 import org.ide.lti.core.designsystem.component.actions.GlassPrimaryButton
@@ -378,7 +378,7 @@ internal fun GitRefsSection(
     isInstalling: Boolean,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val selectedRefType by state.selectedRefType.collectAsState()
+    val selectedRefType by state.selectedRefType.collectAsStateWithLifecycle()
     var customUrlInput by remember(currentGroup.group) { mutableStateOf("") }
     var isCustomUrlMode by remember(currentGroup.group) { mutableStateOf(false) }
 
@@ -520,7 +520,7 @@ internal fun ToolInspectorFooter(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val actionError by state.actionError.collectAsState()
+        val actionError by state.actionError.collectAsStateWithLifecycle()
         actionError?.takeIf { it.group == currentGroup.group }?.let { failure ->
             Text(
                 text = failure.message,

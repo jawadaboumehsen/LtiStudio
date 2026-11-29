@@ -64,11 +64,19 @@ private fun Reason(text: String, color: Color) {
 /** Apps that can never be picked: the built-in list, and those the other apps' manifests show the device needs. */
 internal fun LazyListScope.keepRules(facts: DebloatFacts, risks: Map<String, AppRisk>) {
     item { IdeHintText("These apps are needed to boot, set up, call or install apps; they cannot be picked.") }
-    items(facts.inventory.filter(DebloatInventory::isProtected)) { Line(label(it)) }
+    items(
+        items = facts.inventory.filter(DebloatInventory::isProtected),
+        key = { "keep_${DebloatViewModel.selectorOf(it)}" },
+        contentType = { "keep_rule" },
+    ) { Line(label(it)) }
     val needed = facts.inventory.filter { !risks[DebloatViewModel.selectorOf(it)]?.blockers.isNullOrEmpty() }
     if (needed.isNotEmpty()) {
         item { IdeHintText("Needed by the device, from what the apps' manifests say:") }
-        items(needed) { candidate ->
+        items(
+            items = needed,
+            key = { "needed_${DebloatViewModel.selectorOf(it)}" },
+            contentType = { "needed_rule" },
+        ) { candidate ->
             Column {
                 Line(label(candidate))
                 val blockers = risks[DebloatViewModel.selectorOf(candidate)]?.blockers.orEmpty()
@@ -101,11 +109,19 @@ internal fun LazyListScope.riskReview(
     }
     if (missing.isNotEmpty()) {
         item { IdeHintText("Not apps of this firmware; the build stops until you remove them:") }
-        items(missing) { selector -> PickRow(selector, onUnpick, isProblem = true) }
+        items(
+            items = missing,
+            key = { "missing_$it" },
+            contentType = { "missing_pick" },
+        ) { selector -> PickRow(selector, onUnpick, isProblem = true) }
     }
     if (risky.isNotEmpty()) {
         item { IdeHintText("Parts of the system: remove them only on purpose.") }
-        items(risky) { selector ->
+        items(
+            items = risky,
+            key = { "risky_$it" },
+            contentType = { "risky_pick" },
+        ) { selector ->
             Column {
                 PickRow(selector, onUnpick)
                 val warnings = risks[selector]?.warnings.orEmpty()
@@ -176,14 +192,24 @@ internal fun LazyListScope.removeSelections(
         item { IdeHintText("The list matched ${match.effectiveRemovals.size} app(s).") }
         if (match.blockedProtected.isNotEmpty()) {
             item { IdeHintText("Protected or needed by the device, not picked:") }
-            items(match.blockedProtected) { Line(it.id) }
+            items(
+                items = match.blockedProtected,
+                contentType = { "blocked_item" },
+            ) { Line(it.id) }
         }
         if (match.unknown.isNotEmpty()) {
             item { IdeHintText("Not an app of this firmware, skipped:") }
-            items(match.unknown) { Line(it) }
+            items(
+                items = match.unknown,
+                contentType = { "unknown_item" },
+            ) { Line(it) }
         }
     }
-    items(settings.removeSelectors) { selector -> PickRow(selector, onUnpick) }
+    items(
+        items = settings.removeSelectors,
+        key = { "pick_$it" },
+        contentType = { "pick_row" },
+    ) { selector -> PickRow(selector, onUnpick) }
 }
 
 internal fun LazyListScope.results(facts: DebloatFacts, actions: DebloatActions) {
@@ -196,7 +222,10 @@ internal fun LazyListScope.results(facts: DebloatFacts, actions: DebloatActions)
             } ?: "Debloat has not removed anything yet.",
         )
     }
-    items(result?.removals.orEmpty()) { Line("${it.partition}:${it.relativePath}") }
+    items(
+        items = result?.removals.orEmpty(),
+        contentType = { "debloat_removal" },
+    ) { Line("${it.partition}:${it.relativePath}") }
     item {
         IdeHintText(
             if (facts.restorePoints.isEmpty()) {
@@ -213,7 +242,11 @@ internal fun LazyListScope.results(facts: DebloatFacts, actions: DebloatActions)
             }
         }
     }
-    items(facts.restorePoints, key = { it.id }) { point ->
+    items(
+        items = facts.restorePoints,
+        key = { it.id },
+        contentType = { "restore_point" },
+    ) { point ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),

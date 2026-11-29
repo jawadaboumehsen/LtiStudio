@@ -9,11 +9,13 @@
  */
 package org.ide.lti.feature.rom.studio.api
 
+import androidx.compose.runtime.Immutable
 import org.ide.lti.core.model.run.StageId
 
 /**
  * A selectable subobject/section within a stage editor.
  */
+@Immutable
 data class StudioSubobject(
     val id: StudioSubobjectId,
     val title: String,
@@ -29,6 +31,7 @@ data class StudioSubobject(
  * Metadata descriptor for a pipeline stage editor.
  * Note: Does not declare a positional index; execution and rail order is derived from canonical PipelineStageSequence.
  */
+@Immutable
 data class StageDescriptor(
     val stageId: StageId,
     val title: String,

@@ -53,31 +53,32 @@ data class SetupUiState(
     val projectsLoading: Boolean = false,
     val openingWorkspace: Boolean = false,
 ) {
-    val environmentPresentation: EnvironmentPresentation
-        get() =
-            SetupPresentationMapper.mapEnvironment(
-                state = toolchainSetupState,
-                isToolchainBound = isToolchainBound,
-                activeOperation = activeOperation,
-            )
+    val environmentPresentation: EnvironmentPresentation by lazy(LazyThreadSafetyMode.NONE) {
+        SetupPresentationMapper.mapEnvironment(
+            state = toolchainSetupState,
+            isToolchainBound = isToolchainBound,
+            activeOperation = activeOperation,
+        )
+    }
 
-    val environmentSummary: EnvironmentSummaryPresentation
-        get() = SetupPresentationMapper.mapEnvironmentSummary(toolchainSetupState)
+    val environmentSummary: EnvironmentSummaryPresentation by lazy(LazyThreadSafetyMode.NONE) {
+        SetupPresentationMapper.mapEnvironmentSummary(toolchainSetupState)
+    }
 
-    val statusBarPresentation: SetupStatusBarPresentation
-        get() =
-            SetupPresentationMapper.mapStatusBar(
-                activeOperation = activeOperation,
-                toolchainSetupState = toolchainSetupState,
-            )
+    val statusBarPresentation: SetupStatusBarPresentation by lazy(LazyThreadSafetyMode.NONE) {
+        SetupPresentationMapper.mapStatusBar(
+            activeOperation = activeOperation,
+            toolchainSetupState = toolchainSetupState,
+        )
+    }
 
-    val recoveryPresentation: RecoveryPresentation
-        get() =
-            SetupPresentationMapper.mapRecovery(
-                toolchainSetupState = toolchainSetupState,
-                activeOperation = activeOperation,
-                attemptRecord = attemptRecord,
-            )
+    val recoveryPresentation: RecoveryPresentation by lazy(LazyThreadSafetyMode.NONE) {
+        SetupPresentationMapper.mapRecovery(
+            toolchainSetupState = toolchainSetupState,
+            activeOperation = activeOperation,
+            attemptRecord = attemptRecord,
+        )
+    }
 }
 
 /**

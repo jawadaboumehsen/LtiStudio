@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.rom.studio.stage.publish
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
@@ -23,9 +25,11 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.PublishSettings
 
 /** The settings and release shown together in the confirmation. */
+@Immutable
 class PublishReview internal constructor(val settings: PublishSettings, val preflight: PublishPreflight)
 
 /** What Publish would do now (or why not), and the last attempt's journal. */
+@Immutable
 data class PublishUiState(
     val review: PublishReview? = null,
     val journal: PublishJournal? = null,
@@ -46,6 +50,7 @@ data class PublishUiState(
     }
 }
 
+@Stable
 class PublishViewModel(
     val workspaceId: String,
     initialSettings: PublishSettings? = null,

@@ -23,19 +23,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import org.ide.lti.core.designsystem.component.primitives.GlassSurface
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -71,7 +71,7 @@ internal fun GlassContentPanel(
 @Composable
 internal fun GlassLeftPanel(
     state: LtiLayoutState,
-    width: Dp,
+    weightState: State<Float>,
     appearance: GlassLayoutAppearance,
     content: @Composable () -> Unit,
 ) {
@@ -87,7 +87,7 @@ internal fun GlassLeftPanel(
         ) + fadeOut(animationSpec = LtiLayoutAnimations.PanelFade),
     ) {
         val panelModifier = Modifier
-            .width(width)
+            .panelWidthLayout(containerWidthProvider = { state.containerSize.width }, weightState = weightState)
             .fillMaxHeight()
             .padding(start = Spacing.Small, top = Spacing.Small, bottom = Spacing.Small)
 
@@ -126,23 +126,18 @@ internal fun GlassLeftPanel(
 @Composable
 internal fun RowScope.GlassCenterColumn(
     state: LtiLayoutState,
-    density: Density,
-    animatedBottomWeight: Float,
+    bottomWeightState: State<Float>,
     appearance: GlassLayoutAppearance,
     mainContent: @Composable () -> Unit,
     bottomPanel: @Composable () -> Unit,
 ) {
+    val density = LocalDensity.current
     Column(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight(),
     ) {
         val totalFixedHeight = LtiLayoutDefaults.TopBarHeight + LtiLayoutDefaults.StatusBarHeight
-        val availableHeight = with(density) {
-            (state.containerSize.height - totalFixedHeight.toPx()).toDp()
-        }
-        val bottomPanelHeight = (availableHeight * animatedBottomWeight)
-            .coerceIn(LtiLayoutDefaults.MinPanelHeight, LtiLayoutDefaults.MaxPanelHeight)
 
         val editorModifier = Modifier
             .weight(1f)
@@ -190,7 +185,11 @@ internal fun RowScope.GlassCenterColumn(
                 )
 
                 val bottomModifier = Modifier
-                    .height(bottomPanelHeight)
+                    .panelHeightLayout(
+                        containerHeightProvider = { state.containerSize.height },
+                        fixedHeight = totalFixedHeight,
+                        weightState = bottomWeightState,
+                    )
                     .fillMaxWidth()
                     .padding(start = Spacing.ExtraSmall, end = Spacing.ExtraSmall, bottom = Spacing.Small)
 
@@ -217,12 +216,12 @@ internal fun RowScope.GlassCenterColumn(
 @Composable
 internal fun GlassRightPanel(
     state: LtiLayoutState,
-    width: Dp,
+    weightState: State<Float>,
     appearance: GlassLayoutAppearance,
     content: @Composable () -> Unit,
 ) {
     val rightPanelModifier = Modifier
-        .width(width)
+        .panelWidthLayout(containerWidthProvider = { state.containerSize.width }, weightState = weightState)
         .fillMaxHeight()
         .padding(end = Spacing.Small, top = Spacing.Small, bottom = Spacing.Small)
 
@@ -266,5 +265,38 @@ internal fun GlassRightPanel(
                 content = content,
             )
         }
+    }
+}
+
+private fun Modifier.panelWidthLayout(containerWidthProvider: () -> Int, weightState: State<Float>): Modifier =
+    this.layout { measurable, constraints ->
+        val availableWidthDp = containerWidthProvider().toDp()
+        val targetWidthPx = (availableWidthDp * weightState.value)
+            .coerceIn(LtiLayoutDefaults.MinPanelWidth, LtiLayoutDefaults.MaxPanelWidth)
+            .roundToPx()
+            .coerceIn(constraints.minWidth, constraints.maxWidth)
+        val placeable = measurable.measure(
+            constraints.copy(minWidth = targetWidthPx, maxWidth = targetWidthPx),
+        )
+        layout(placeable.width, placeable.height) {
+            placeable.placeRelative(0, 0)
+        }
+    }
+
+private fun Modifier.panelHeightLayout(
+    containerHeightProvider: () -> Int,
+    fixedHeight: Dp,
+    weightState: State<Float>,
+): Modifier = this.layout { measurable, constraints ->
+    val availableHeightDp = (containerHeightProvider().toFloat() - fixedHeight.toPx()).toDp()
+    val targetHeightPx = (availableHeightDp * weightState.value)
+        .coerceIn(LtiLayoutDefaults.MinPanelHeight, LtiLayoutDefaults.MaxPanelHeight)
+        .roundToPx()
+        .coerceIn(constraints.minHeight, constraints.maxHeight)
+    val placeable = measurable.measure(
+        constraints.copy(minHeight = targetHeightPx, maxHeight = targetHeightPx),
+    )
+    layout(placeable.width, placeable.height) {
+        placeable.placeRelative(0, 0)
     }
 }

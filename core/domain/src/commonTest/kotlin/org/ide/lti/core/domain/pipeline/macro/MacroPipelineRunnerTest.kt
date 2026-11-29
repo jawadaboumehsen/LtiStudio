@@ -10,7 +10,6 @@
 package org.ide.lti.core.domain.pipeline.macro
 
 import kotlinx.coroutines.test.runTest
-import org.ide.lti.core.domain.pipeline.macro.MacroRecipe
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

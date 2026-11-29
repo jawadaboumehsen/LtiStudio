@@ -36,7 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -252,7 +252,11 @@ private fun InstalledMasterTable(
                 InstalledTableHeader()
 
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(filtered, key = { _, r -> r.rowKey }) { index, record ->
+                    itemsIndexed(
+                        items = filtered,
+                        key = { _, r -> r.rowKey },
+                        contentType = { _, _ -> "installed_plugin_row" },
+                    ) { index, record ->
                         val isSelected = record.rowKey == selectedRecord?.rowKey
                         val refs = references[record.rowKey].orEmpty()
 
@@ -340,13 +344,18 @@ private fun InstalledTableRow(
         )
     } else {
         val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint)
-        Modifier.drawBehind {
-            drawLine(
-                color = dividerColor,
-                start = Offset(0f, size.height),
-                end = Offset(size.width, size.height),
-                strokeWidth = StrokeWidth.Hairline.toPx(),
-            )
+        Modifier.drawWithCache {
+            val start = Offset(0f, size.height)
+            val end = Offset(size.width, size.height)
+            val strokeWidth = StrokeWidth.Hairline.toPx()
+            onDrawBehind {
+                drawLine(
+                    color = dividerColor,
+                    start = start,
+                    end = end,
+                    strokeWidth = strokeWidth,
+                )
+            }
         }
     }
 

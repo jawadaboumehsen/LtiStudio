@@ -41,7 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -184,21 +184,24 @@ fun GlassTextField(
             )
         }
 
+        val focusBrushColor = focusGradientColor.copy(alpha = AlphaTokens.Subtle)
         GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    if (isFocused) {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    focusGradientColor.copy(alpha = AlphaTokens.Subtle),
-                                    Color.Transparent,
-                                ),
-                                startY = 0f,
-                                endY = size.height * 0.75f,
-                            ),
+                .drawWithCache {
+                    val brush = if (isFocused) {
+                        Brush.verticalGradient(
+                            colors = listOf(focusBrushColor, Color.Transparent),
+                            startY = 0f,
+                            endY = size.height * 0.75f,
                         )
+                    } else {
+                        null
+                    }
+                    onDrawBehind {
+                        if (brush != null) {
+                            drawRect(brush = brush)
+                        }
                     }
                 },
             shape = GlassShapes.HazeMedium,

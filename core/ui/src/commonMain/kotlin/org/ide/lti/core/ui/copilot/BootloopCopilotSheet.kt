@@ -112,12 +112,14 @@ fun BootloopCopilotSheet(
                     .glassContainer(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.SmallMedium),
             ) {
-                items(diagnoses, key = { it.id }) { item ->
+                items(
+                    items = diagnoses,
+                    key = { it.id },
+                    contentType = { "diagnosis_item" },
+                ) { item ->
                     DiagnosisItem(
                         diagnosis = item,
-                        onCopyRule = { rule ->
-                            copyToClipboard(rule)
-                        },
+                        onCopyRule = copyToClipboard,
                     )
                 }
             }

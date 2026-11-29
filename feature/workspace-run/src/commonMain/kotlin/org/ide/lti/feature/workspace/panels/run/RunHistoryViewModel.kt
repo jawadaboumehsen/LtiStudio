@@ -9,6 +9,8 @@
  */
 package org.ide.lti.feature.workspace.panels.run
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -38,6 +40,7 @@ import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.Workspace
 
+@Immutable
 data class RunHistoryUiState(
     val currentWorkspace: Workspace? = null,
     val runs: List<BuildRun> = emptyList(),
@@ -60,6 +63,7 @@ data class RunHistoryUiState(
     val deviceChecks: Map<String, DeviceCheckResult> = emptyMap(),
 )
 
+@Stable
 class RunHistoryViewModel(
     private val workspaceManager: WorkspaceManager,
     private val getRunHistoryUseCase: GetRunHistoryUseCase,

@@ -8,6 +8,7 @@ import io.ltirom.tooling.client.resilience.CircuitState
 import io.ltirom.tooling.core.ToolingException
 import io.ltirom.tooling.core.ports.DaemonSupervisorPort
 import io.ltirom.tooling.core.ports.ServerConnectionDescriptor
+import io.ltirom.tooling.core.remote.StartRunRequest
 import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import io.ltirom.tooling.core.remote.ToolListResult
@@ -21,6 +22,8 @@ import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
 class KtorRemoteTransportAdapterTest {
@@ -527,6 +530,55 @@ class KtorRemoteTransportAdapterTest {
                     adapter.circuitBreaker.getState(),
                     "a business refusal says nothing about the service's health",
                 )
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    @Test
+    fun `local shutdown cancels late start requests and a racing service refusal`() = runBlocking {
+        SimpleMockServer().use { server ->
+            val starting = CompletableDeferred<Unit>()
+            val sendRefusal = CountDownLatch(1)
+            val stopBody = json.encodeToString(io.ltirom.tooling.core.ports.StopClientResult(stopped = true))
+            server.handler = { _, line, _, output ->
+                val (status, body) = if (line.contains("/api/v1/client/stop")) {
+                    "200 OK" to stopBody
+                } else {
+                    starting.complete(Unit)
+                    check(sendRefusal.await(10, TimeUnit.SECONDS))
+                    "503 Service Unavailable" to "The build service is shutting down"
+                }
+                val bytes = body.encodeToByteArray()
+                output.write(
+                    "HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        .encodeToByteArray(),
+                )
+                output.write(bytes)
+                output.flush()
+            }
+
+            val client = createHttpClient()
+            try {
+                val supervisor = TestSupervisor(ServerConnectionDescriptor("127.0.0.1", server.port, "t", 1L, "U"))
+                val adapter = KtorRemoteTransportAdapter(supervisor, client)
+                val command = ToolExecutionRequest(toolId = "echo", arguments = emptyList())
+                val request = StartRunRequest(command, idempotencyKey = "closing")
+                val inFlight = async {
+                    assertFailsWith<CancellationException> { adapter.startRun(request) }
+                }
+                try {
+                    withTimeout(5_000) { starting.await() }
+                    assertTrue(adapter.stopClient().stopped)
+                    assertFailsWith<CancellationException> { adapter.startRun(request) }
+                    assertFailsWith<CancellationException> { adapter.execute(command) }
+                } finally {
+                    sendRefusal.countDown()
+                }
+                inFlight.await()
+                assertEquals(1, server.receivedRequests.count { it.startsWith("POST /api/v1/runs ") })
+                assertEquals(2, server.receivedRequests.size)
             } finally {
                 client.close()
             }

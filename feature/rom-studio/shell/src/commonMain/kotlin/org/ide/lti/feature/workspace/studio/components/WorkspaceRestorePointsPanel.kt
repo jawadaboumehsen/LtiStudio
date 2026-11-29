@@ -100,7 +100,11 @@ fun WorkspaceRestorePointsPanel(
                     EmptyCard()
                 }
             } else {
-                items(restoreIndex.items) { point ->
+                items(
+                    items = restoreIndex.items,
+                    key = { it.id },
+                    contentType = { "restore_point" },
+                ) { point ->
                     RestorePointCard(
                         point = point,
                         onRestore = { onRestoreOne(point.id) },

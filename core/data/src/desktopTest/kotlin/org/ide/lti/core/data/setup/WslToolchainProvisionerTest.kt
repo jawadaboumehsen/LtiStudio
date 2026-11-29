@@ -116,6 +116,27 @@ class WslToolchainProvisionerTest {
         assertEquals(StepStatus.PENDING, state.steps.first { it.stage == SetupStepStage.SERVER_CONNECTIVITY }.status)
         assertTrue(state.distroStatuses.filterIsInstance<DistroStatus.WslUnavailable>().single().accessDenied)
         assertFalse(cli.commandLog.any { it.startsWith("WSL:") })
+        // Logged, tried once more, then reported.
+        assertTrue(state.logs.any { "Wsl/E_ACCESSDENIED" in it && "Trying again" in it })
+        assertTrue(state.logs.any { "Wsl/E_ACCESSDENIED" in it && "Trying again" !in it })
+    }
+
+    @Test
+    fun `a refusal Windows lifts a moment later does not fail the WSL step`() = runTest {
+        val cli = FakeWslCliExecutor().apply { windowsDeniesWslCalls = 1 }
+        val provisioner = WslToolchainProvisioner(
+            supervisor = FakeDaemonSupervisor(),
+            transport = FakeRemoteTransport(),
+            repository = inMemoryToolchainRepository(),
+            detector = WslEnvironmentDetector(cli),
+            cli = cli,
+            dispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+
+        val state = provisioner.checkStatus()
+
+        assertEquals(StepStatus.SUCCESS, state.steps.first { it.stage == SetupStepStage.WSL_DETECTION }.status)
+        assertTrue(state.logs.any { "Trying again" in it })
     }
 
     @Test

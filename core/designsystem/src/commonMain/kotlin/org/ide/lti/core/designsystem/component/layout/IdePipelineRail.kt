@@ -117,7 +117,7 @@ fun IdePipelineRail(
     val railWidth = if (compactRail) {
         GlassDimens.CompactRailWidth
     } else {
-        GlassDimens.PipelineRailWidth
+        GlassDimens.PipelineRailWidth * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     }
 
     Column(

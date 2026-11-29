@@ -61,7 +61,10 @@ internal fun LazyListScope.suggestions(
             },
         )
     }
-    items(suggested) { s ->
+    items(
+        items = suggested,
+        contentType = { "debloat_suggestion" },
+    ) { s ->
         Row(
             modifier = Modifier.fillMaxWidth().testTag("Suggestion_${s.packageId}"),
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),

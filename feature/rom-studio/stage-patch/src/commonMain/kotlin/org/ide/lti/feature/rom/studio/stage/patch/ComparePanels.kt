@@ -403,7 +403,11 @@ private fun ChangeTable(
             }
         }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight)) {
-            items(rows, key = { it.path }) { change ->
+            items(
+                items = rows,
+                key = { it.path },
+                contentType = { "tree_change" },
+            ) { change ->
                 IdeTableRow(
                     isSelected = change == opened,
                     onClick = { viewModel.trees.open(change) },
