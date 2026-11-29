@@ -1284,7 +1284,11 @@ nothing is shown as done before its job finished.
   not apt/apt-get (Setup shows the user the sudo command) or the autotools that `./autogen.sh` runs. `sh` waits for P3;
   `./configure`, `./autogen.sh`, `gradle` have none. A checking tool becomes a step with
   `PipelineStep.Tool(cmd.toCheckStep(ws), label)`: its accepted codes (0 and 1) complete the step and the answer is
-  `ctx.exitOf(key)`; `toStep()` still refuses it.
+  `ctx.exitOf(key)`; `toStep()` still refuses it. The internal shell scripts are typed operations
+  (`PureToolOperation`, `io.ltirom.tooling.operations`: `RunRecord`, `Image`, `Mounts`, `Vintf`, `ToolStore`, …), their
+  scripts kept byte for byte with today's callers (`OperationScriptParityTest`, `ToolStoreOperationParityTest`). A
+  script's catalog tool (avbtool, unpack_bootimg, …) is filled in by `toStep(pinnedTools = ctx.toolPaths)` through the
+  operation's `pinnedToolArguments`. Callers still build the raw scripts until P4/P5 moves them.
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.
 - Risky features (`RiskyFeature`: kernel override, root patch, vbmeta flags, library patch, package
