@@ -4,6 +4,7 @@ package io.ltirom.tooling.core
 
 object ToolMetadataRegistry {
     val EXPECTED_SHA256: Map<String, String> = mapOf(
+        "7zz" to "d32657a7a0e4cdc0a8aa57cafe474746944d76e861e753e9c902b9c9356fa886",
         "aapt2" to "df312db814c018019b2b79a993b041b738d7b76f4a8f28da25bc874a026368cc",
         "adb" to "e853bd0ffb1a50df2772d9bc135fa30f567b88c093cf4c040f2e2b87ee5583cb",
         "apktool" to "17de374e5e34f90d4e6ac333b970814131b74750de1a1468c23ede19b7308f07",
@@ -108,6 +109,7 @@ object ToolMetadataRegistry {
         "zstd" to "7c5468b370f7c47eda07281e3437fafc568f95d10420051e3aa522709f9342c5"
     )
     val EXPECTED_PLATFORMS: Map<String, Set<String>> = mapOf(
+        "7zz" to setOf("linux-x86_64"),
         "aapt2" to setOf("linux-x86_64"),
         "adb" to setOf("linux-x86_64"),
         "apktool" to setOf("linux-x86_64"),
@@ -213,6 +215,181 @@ object ToolMetadataRegistry {
     )
     private val CHUNKS: Array<String> = arrayOf(
         """[
+    {
+        "schemaVersion": 1,
+        "tool": "7zz",
+        "executable": "7zz",
+        "platform": [
+            "linux-x86_64"
+        ],
+        "sourceRevision": "HEAD",
+        "binarySha256": "d32657a7a0e4cdc0a8aa57cafe474746944d76e861e753e9c902b9c9356fa886",
+        "helpSha256": "61ec017285e011d73186390c02aa56e08e1a7cc8fc632918339aa1522380633d",
+        "commands": [
+            {
+                "name": "extract",
+                "subcommandPath": [
+                    "x"
+                ],
+                "description": "Extract files from archive with full paths",
+                "options": [
+                    {
+                        "name": "yes",
+                        "spelling": "-y",
+                        "description": "Assume Yes on all queries",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "outputDir",
+                        "spelling": "-o",
+                        "description": "Set output directory",
+                        "type": "STRING",
+                        "attached": true
+                    },
+                    {
+                        "name": "disableWildcards",
+                        "spelling": "-spd",
+                        "description": "Disable wildcard matching for file names",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "endOfOptions",
+                        "spelling": "--",
+                        "description": "Stop switches and @listfile parsing",
+                        "type": "BOOLEAN"
+                    }
+                ],
+                "arguments": [
+                    {
+                        "name": "archive",
+                        "description": "Archive file path",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "files",
+                        "description": "Archive member names",
+                        "type": "STRING",
+                        "required": false,
+                        "repeatable": true
+                    }
+                ],
+                "outputParser": "default"
+            },
+            {
+                "name": "extractFlat",
+                "subcommandPath": [
+                    "e"
+                ],
+                "description": "Extract files from archive without using directory names",
+                "options": [
+                    {
+                        "name": "stdout",
+                        "spelling": "-so",
+                        "description": "Write data to stdout",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "disableWildcards",
+                        "spelling": "-spd",
+                        "description": "Disable wildcard matching for file names",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "endOfOptions",
+                        "spelling": "--",
+                        "description": "Stop switches and @listfile parsing",
+                        "type": "BOOLEAN"
+                    }
+                ],
+                "arguments": [
+                    {
+                        "name": "archive",
+                        "description": "Archive file path",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "files",
+                        "description": "Archive member names",
+                        "type": "STRING",
+                        "required": false,
+                        "repeatable": true
+                    }
+                ],
+                "risk": "READ_ONLY",
+                "outputParser": "identity",
+                "outputType": "String"
+            },
+            {
+                "name": "list",
+                "subcommandPath": [
+                    "l"
+                ],
+                "description": "List contents of archive",
+                "options": [
+                    {
+                        "name": "technicalInfo",
+                        "spelling": "-slt",
+                        "description": "Show technical information for l (List) command",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "bare",
+                        "spelling": "-ba",
+                        "description": "Suppress headers in technical listing",
+                        "type": "BOOLEAN"
+                    }
+                ],
+                "arguments": [
+                    {
+                        "name": "archive",
+                        "description": "Archive file path",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "files",
+                        "description": "Archive member names",
+                        "type": "STRING",
+                        "required": false,
+                        "repeatable": true
+                    }
+                ],
+                "risk": "READ_ONLY",
+                "outputParser": "identity",
+                "outputType": "String"
+            },
+            {
+                "name": "info",
+                "subcommandPath": [
+                    "i"
+                ],
+                "description": "Show information about supported formats",
+                "risk": "READ_ONLY",
+                "outputParser": "identity",
+                "outputType": "String"
+            }
+        ],
+        "exitCodes": [
+            {
+                "code": 0,
+                "meaning": "No error",
+                "isSuccess": true
+            },
+            {
+                "code": 1,
+                "meaning": "Warning (non-fatal)",
+                "isSuccess": false
+            },
+            {
+                "code": 2,
+                "meaning": "Fatal error",
+                "isSuccess": false
+            }
+        ],
+        "defaultTimeout": "300s",
+        "risk": "HOST_WRITE",
+        "outputParser": "default",
+        "preserveOptionOrder": true
+    },
     {
         "schemaVersion": 1,
         "tool": "aapt2",
@@ -1383,7 +1560,8 @@ object ToolMetadataRegistry {
         "exitCodes": [
             {
                 "code": 0,
-                "meaning": "Success",
+                "meaning"""",
+        """: "Success",
                 "isSuccess": true
             },
             {
@@ -1566,8 +1744,7 @@ object ToolMetadataRegistry {
                         "required": false,
                         "repeatable": true
                     }
-              """,
-        """  ],
+                ],
                 "risk": "DEVICE_WRITE",
                 "outputParser": "identity",
                 "outputType": "String"
@@ -2979,7 +3156,8 @@ object ToolMetadataRegistry {
                     {
                         "name": "frameTag",
                         "spelling": "--frame-tag",
-                        "aliases": [
+                """,
+        """        "aliases": [
                             "-t"
                         ],
                         "description": "Suffix framework files with <tag>.",
@@ -3145,8 +3323,7 @@ object ToolMetadataRegistry {
                         ],
                         "description": "Increase output verbosity.",
                         "type": "BOOLEAN"
-                 """,
-        """   },
+                    },
                     {
                         "name": "all",
                         "spelling": "--all",
@@ -4500,7 +4677,8 @@ object ToolMetadataRegistry {
                         "name": "image",
                         "type": "FILE",
                         "direction": "INPUT"
-                    },
+   """,
+        """                 },
                     {
                         "name": "output",
                         "type": "FILE",
@@ -4657,8 +4835,7 @@ object ToolMetadataRegistry {
                         "aliases": [
                             "-h"
                         ],
-                        "de""",
-        """scription": "show this help message and exit",
+                        "description": "show this help message and exit",
                         "type": "BOOLEAN"
                     },
                     {
@@ -6113,7 +6290,8 @@ object ToolMetadataRegistry {
                         "type": "STRING",
                         "required": false,
                         "repeatable": true
-                    }
+""",
+        """                    }
                 ],
                 "outputParser": "identity",
                 "outputType": "String"
@@ -6311,8 +6489,7 @@ object ToolMetadataRegistry {
                         "type": "STRING"
                     }
                 ],
-                "arguments""",
-        """": [
+                "arguments": [
                     {
                         "name": "urls",
                         "description": "Target URLs and operands",
@@ -7966,7 +8143,8 @@ object ToolMetadataRegistry {
                 "isSuccess": true
             },
             {
-                "code": 1,
+     """,
+        """           "code": 1,
                 "meaning": "Error/Failure",
                 "isSuccess": false
             }
@@ -8180,8 +8358,7 @@ object ToolMetadataRegistry {
             "-l",
             "-m",
             "-n",
-            """,
-        """"-p",
+            "-p",
             "-r",
             "-s",
             "-v",
@@ -9562,7 +9739,8 @@ object ToolMetadataRegistry {
                         "aliases": [
                             "-h"
                         ],
-                        "description": "string   The hostname of the GitHub instance to log out of",
+                        "description": "string   """,
+        """The hostname of the GitHub instance to log out of",
                         "type": "BOOLEAN"
                     },
                     {
@@ -9717,8 +9895,7 @@ object ToolMetadataRegistry {
                     },
                     {
                         "name": "json",
-""",
-        """                        "spelling": "--json",
+                        "spelling": "--json",
                         "description": "fields       Output JSON with the specified fields",
                         "type": "BOOLEAN"
                     },
@@ -11051,7 +11228,8 @@ object ToolMetadataRegistry {
                 "description": "Generate shell completion scripts for GitHub CLI commands.",
                 "options": [
                     {
-                        "name": "shell",
+                        "nam""",
+        """e": "shell",
                         "spelling": "--shell",
                         "aliases": [
                             "-s"
@@ -11224,8 +11402,7 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     }
                 ],
-      """,
-        """          "risk": "READ_ONLY"
+                "risk": "READ_ONLY"
             },
             {
                 "name": "extensionBrowse",
@@ -12623,7 +12800,8 @@ object ToolMetadataRegistry {
                     "project",
                     "field-delete"
                 ],
-                "description": "Delete a field in a project",
+                "descrip""",
+        """tion": "Delete a field in a project",
                 "options": [
                     {
                         "name": "format",
@@ -12778,8 +12956,7 @@ object ToolMetadataRegistry {
                         "name": "url",
                         "spelling": "--url",
                         "description": "string        URL of the issue or pull request to add to the project",
-                        "type": "BOOLEAN""",
-        """"
+                        "type": "BOOLEAN"
                     },
                     {
                         "name": "help",
@@ -14121,7 +14298,8 @@ object ToolMetadataRegistry {
                     "search",
                     "code"
                 ],
-                "description": "Search within code in GitHub repositories.",
+                "description": "Search within code in GitHub repos""",
+        """itories.",
                 "options": [
                     {
                         "name": "extension",
@@ -14271,8 +14449,7 @@ object ToolMetadataRegistry {
                     },
                     {
                         "name": "committerName",
-     """,
-        """                   "spelling": "--committer-name",
+                        "spelling": "--committer-name",
                         "description": "string    Filter on committer name",
                         "type": "BOOLEAN"
                     },
@@ -15508,7 +15685,8 @@ object ToolMetadataRegistry {
                         "name": "agent",
                         "spelling": "--agent",
                         "description": "string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|zencoder}",
-                        "type": "BOOLEAN"
+       """,
+        """                 "type": "BOOLEAN"
                     },
                     {
                         "name": "dir",
@@ -15659,8 +15837,7 @@ object ToolMetadataRegistry {
                     },
                     {
                         "name": "template",
-                        "spelling""",
-        """": "--template",
+                        "spelling": "--template",
                         "aliases": [
                             "-t"
                         ],
@@ -17113,7 +17290,8 @@ object ToolMetadataRegistry {
                         "spelling": "-n",
                         "description": "Print the first NUM lines",
                         "type": "STRING"
-                    },
+              """,
+        """      },
                     {
                         "name": "bytes",
                         "spelling": "-c",
@@ -17307,8 +17485,7 @@ object ToolMetadataRegistry {
                 "code": 0,
                 "meaning": "Success",
                 "isSuccess": true
-            """,
-        """},
+            },
             {
                 "code": 1,
                 "meaning": "Error/Failure",
@@ -19010,7 +19187,8 @@ object ToolMetadataRegistry {
     },
     {
         "schemaVersion": 1,
-        "tool": "mkf2fsuserimg",
+        "tool": "mkf2fs""",
+        """userimg",
         "executable": "mkf2fsuserimg",
         "platform": [
             "linux-x86_64"
@@ -19191,8 +19369,7 @@ object ToolMetadataRegistry {
                 "spelling": "--all-root",
                 "description": "make all files owned by root",
                 "type": "BOOLEAN"
-""",
-        """            },
+            },
             {
                 "name": "blobdev",
                 "spelling": "--blobdev",
@@ -20803,7 +20980,8 @@ object ToolMetadataRegistry {
                     }
                 ],
                 "arguments": [
-                    {
+              """,
+        """      {
                         "name": "files",
                         "description": "Input file paths",
                         "type": "STRING",
@@ -21001,8 +21179,7 @@ object ToolMetadataRegistry {
                 "type": "STRING"
             },
             {
-                "name": "P"""",
-        """,
+                "name": "P",
                 "spelling": "-p",
                 "description": "product out directory",
                 "type": "STRING"

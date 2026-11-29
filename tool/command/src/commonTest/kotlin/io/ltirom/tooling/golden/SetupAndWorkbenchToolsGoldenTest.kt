@@ -12,6 +12,7 @@ package io.ltirom.tooling.golden
 import io.ltirom.tooling.core.CommandExecutionResult
 import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolRisk
+import io.ltirom.tooling.core.toStep
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -485,5 +486,66 @@ class SetupAndWorkbenchToolsGoldenTest {
                 output = "/ws/raw/super.img",
             ).getArguments(),
         )
+    }
+
+    @Test
+    fun sevenZzMatchesArchiveExtractorAndWorkbenchCallSites() {
+        assertEquals(ToolId.SEVEN_ZZ, ToolId.fromLogicalNameOrNull("7zz"))
+
+        // ArchiveExtractor.kt:36 — stepCommand("7zz", listOf("x", "-y", "-o$destDir", archivePath), workingDir)
+        val extractArchive = io.ltirom.tooling.adapters.sevenzz.ExtractCommand(
+            yes = true,
+            outputDir = "/ws/firmware/raw",
+            archive = "/ws/firmware/rom.7z",
+        )
+        assertEquals(ToolId.SEVEN_ZZ, extractArchive.toolId)
+        assertEquals(ToolRisk.HOST_WRITE, extractArchive.risk)
+        assertEquals(setOf(0), extractArchive.acceptedExitCodes)
+        assertEquals(
+            listOf("x", "-y", "-o/ws/firmware/raw", "/ws/firmware/rom.7z"),
+            extractArchive.getArguments(),
+        )
+        assertEquals(extractArchive.getArguments(), extractArchive.toStep("/ws").args)
+
+        // ContentWorkbench.kt:224 —
+        //   tryRun("7zz", "x", "-y", "-o${abs("$tmp/payload")}", abs("$tmp/apex_payload.img"), library)
+        val extractLibrary = io.ltirom.tooling.adapters.sevenzz.ExtractCommand(
+            yes = true,
+            outputDir = "/ws/workbench/apex/foo.apex/payload",
+            archive = "/ws/workbench/apex/foo.apex/apex_payload.img",
+            files = listOf("lib64/libfoo.so"),
+        )
+        assertEquals(
+            listOf(
+                "x",
+                "-y",
+                "-o/ws/workbench/apex/foo.apex/payload",
+                "/ws/workbench/apex/foo.apex/apex_payload.img",
+                "lib64/libfoo.so",
+            ),
+            extractLibrary.getArguments(),
+        )
+
+        // ArchiveBrowser.kt:63, 86 & ToolGroupCatalog.kt:398
+        val listCmd = io.ltirom.tooling.adapters.sevenzz.ListCommand(
+            technicalInfo = true,
+            bare = true,
+            archive = "/ws/firmware/rom.7z",
+        )
+        assertEquals(ToolRisk.READ_ONLY, listCmd.risk)
+        assertEquals(listOf("l", "-slt", "-ba", "/ws/firmware/rom.7z"), listCmd.getArguments())
+
+        val stdoutCmd = io.ltirom.tooling.adapters.sevenzz.ExtractFlatCommand(
+            stdout = true,
+            disableWildcards = true,
+            archive = "/ws/firmware/rom.7z",
+            files = listOf("super.img"),
+        )
+        assertEquals(ToolRisk.READ_ONLY, stdoutCmd.risk)
+        assertEquals(listOf("e", "-so", "-spd", "/ws/firmware/rom.7z", "super.img"), stdoutCmd.getArguments())
+
+        val infoCmd = io.ltirom.tooling.adapters.sevenzz.InfoCommand()
+        assertEquals(ToolRisk.READ_ONLY, infoCmd.risk)
+        assertEquals(listOf("i"), infoCmd.getArguments())
     }
 }

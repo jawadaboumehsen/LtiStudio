@@ -757,7 +757,7 @@ class PipelineOrchestrator(
                 driver,
                 stage.id,
                 index,
-                StepOutcomeUpdate(exitCode, currentSeq, clock.now(), serverRunId),
+                StepOutcomeUpdate(exitCode, currentSeq, clock.now(), serverRunId, step.acceptedExitCodes),
             )
 
             return finishTool(driver, index, step, stdout?.toString().orEmpty().trim(), exitCode)
@@ -776,7 +776,12 @@ class PipelineOrchestrator(
             driver,
             stage.id,
             index,
-            StepOutcomeUpdate(code, status.lastSeq, status.endedAtEpochMs?.let(Instant::fromEpochMilliseconds)),
+            StepOutcomeUpdate(
+                code,
+                status.lastSeq,
+                status.endedAtEpochMs?.let(Instant::fromEpochMilliseconds),
+                acceptedExitCodes = step.acceptedExitCodes,
+            ),
         )
         // Its recorded result when the run kept it; else this step's own output, replayed by the service (not the
         // whole run's log), when it is used.
@@ -879,20 +884,26 @@ class PipelineOrchestrator(
             driver,
             stage.id,
             index,
-            StepOutcomeUpdate(exitCode, lastSeq, clock.now(), handle.runId),
+            StepOutcomeUpdate(exitCode, lastSeq, clock.now(), handle.runId, step.acceptedExitCodes),
         )
 
         return finishTool(driver, index, step, stdout?.toString().orEmpty().trim(), exitCode)
     }
 
-    private class StepOutcomeUpdate(val code: Int, val seq: Long, val endedAt: Instant?, val seqKey: String? = null)
+    private class StepOutcomeUpdate(
+        val code: Int,
+        val seq: Long,
+        val endedAt: Instant?,
+        val seqKey: String? = null,
+        val acceptedExitCodes: Set<Int> = setOf(0),
+    )
 
     private suspend fun updateStepOutcome(driver: Driver, stageId: StageId, index: Int, update: StepOutcomeUpdate) {
         driver.persist { r ->
             val updatedSteps = r.steps.map {
                 if (it.stageId == stageId && it.index == index) {
                     it.copy(
-                        state = if (update.code == 0) StepState.COMPLETED else StepState.FAILED,
+                        state = if (update.code in update.acceptedExitCodes) StepState.COMPLETED else StepState.FAILED,
                         exitCode = update.code,
                         lastSeq = update.seq,
                         endedAt = update.endedAt,
@@ -925,7 +936,7 @@ class PipelineOrchestrator(
             driver.runtimeValues[key] = output
             driver.runtimeValues[RuntimeKeys.exitOf(key)] = exitCode.toString()
         }
-        if (exitCode != 0 && !step.allowFailure) {
+        if (exitCode !in step.acceptedExitCodes && !step.allowFailure) {
             throw StageFailure(index, exitCode, "${step.label}: ${step.command.toolId} exited with $exitCode")
         }
         step.expectStdoutContains.firstOrNull { it !in output }?.let { missing ->

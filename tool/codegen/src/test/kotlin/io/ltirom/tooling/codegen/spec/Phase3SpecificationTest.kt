@@ -34,7 +34,7 @@ class Phase3SpecificationTest {
             assertFalse(spec.commands.isEmpty(), "${spec.tool} has no invocable command")
             assertEquals(spec.commands.size, spec.commands.map { it.subcommandPath }.toSet().size)
 
-            val packageName = spec.tool.lowercase().replace("-", "").replace(".", "")
+            val packageName = toolPackageName(spec.tool)
             val family = ToolFamily.forTool(spec.tool)
             for (cmd in spec.commands) {
                 val useCaseName = cmd.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } + "UseCase.kt"

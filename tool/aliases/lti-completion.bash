@@ -4,6 +4,7 @@ if command -v lti >/dev/null 2>&1; then
 fi
 
 # Delegate completions for launcher aliases
+complete -F _lti_tools_7zz lti-7zz
 complete -F _lti_tools_aapt2 lti-aapt2
 complete -F _lti_tools_adb lti-adb
 complete -F _lti_tools_apktool lti-apktool

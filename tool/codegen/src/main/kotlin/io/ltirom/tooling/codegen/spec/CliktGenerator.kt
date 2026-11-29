@@ -5,7 +5,7 @@ import java.io.File
 object CliktGenerator {
 
     fun generate(spec: ToolSpecification, outputDir: File) {
-        val toolPackage = spec.tool.lowercase().replace("-", "").replace(".", "")
+        val toolPackage = toolPackageName(spec.tool)
         val cliDir = File(outputDir, "io/ltirom/tooling/adapters/$toolPackage/cli")
         cliDir.mkdirs()
 
@@ -29,7 +29,7 @@ object CliktGenerator {
         cliDir: File,
         toolPackage: String
     ) {
-        val toolName = spec.tool.capitalize().replace("-", "").replace(".", "")
+        val toolName = toolCliClassPrefix(spec.tool)
         val className = "${toolName}CliCommand"
         val useCaseClass = "${cmd.name.capitalize()}UseCase"
         val file = File(cliDir, "$className.kt")
@@ -250,7 +250,7 @@ object CliktGenerator {
     }
 
     private fun generateParentCli(spec: ToolSpecification, cliDir: File, toolPackage: String) {
-        val toolName = spec.tool.capitalize().replace("-", "").replace(".", "")
+        val toolName = toolCliClassPrefix(spec.tool)
         val className = "${toolName}CliCommand"
         val file = File(cliDir, "$className.kt")
 

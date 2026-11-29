@@ -1272,17 +1272,19 @@ nothing is shown as done before its job finished.
   (published in `sdkModules`, a leaf over `core:common`/`core:model`) holding `ToolId`, `PureToolCommand`, the
   parsers and the generated `*Command` classes; UseCase/CLI classes stay generated in `:tool:adapter:*`. Path
   options are `ToolPath`, emitted verbatim (`java.io.File` would turn `/home/…` into `\home\…` on Windows).
-  `toStep()` refuses stdin and non-zero accepted exit codes, which a `StepCommand` cannot carry. Artifact checks
-  read the host disk, so the remote repository skips them (`SafetyCheckInterceptor(checkHostArtifacts = false)`);
+  `toStep()` refuses stdin and non-zero accepted exit codes, which a `StepCommand` cannot carry; checking tools (`test`, `cmp`, `grep`, `pgrep`) use `toCheckStep()` + `PipelineStep.Tool(..., acceptedExitCodes)` (or `.requireExitZero()` for assert-0 gates). Artifact checks read the host disk, so the remote repository skips them (`SafetyCheckInterceptor(checkHostArtifacts = false)`);
   signapk's invocation check replaces the generic input check. `checkToolBoundary` (part of `checkArchitecture`)
   counts raw `StepCommand(`/`ToolExecutionRequest(`, transport and local `WslCliExecutor` calls (by declared type,
   subtypes and aliases) and `"sh", "-c"` outside `tool/` against `config/architecture/tool-boundary.baseline`, per
   file; a rise or an unlowered drop fails. Lower it only with `-PwriteToolBoundaryBaseline=true`. `tool/specs/` holds
-  102 trimmed tool specs (35 original + 67 the app runs); `:tool:codegen:extractToolSpecs` falls back to WSL Ubuntu
+  103 trimmed tool specs (35 original + 68 the app runs); `:tool:codegen:extractToolSpecs` falls back to WSL Ubuntu
   on Windows, and specs use `preserveOptionOrder`/`afterArguments`/`attached` so generated commands reproduce real call
-  sites. A `--` option is always emitted after the other options; `outputType: "Boolean"` (test, cmp) returns exit 0
-  as the answer. Only tools the app itself runs get a spec: not apt/apt-get (Setup shows the user the sudo command) or
-  the autotools that `./autogen.sh` runs. `sh` waits for P3; `7zz`, `./configure`, `./autogen.sh`, `gradle` have none.
+  sites (`7zz` maps to `ToolId.SEVEN_ZZ` and package `sevenzz`). A `--` option is always emitted after the other
+  options; `outputType: "Boolean"` (test, cmp) returns exit 0 as the answer. Only tools the app itself runs get a spec:
+  not apt/apt-get (Setup shows the user the sudo command) or the autotools that `./autogen.sh` runs. `sh` waits for P3;
+  `./configure`, `./autogen.sh`, `gradle` have none. A checking tool becomes a step with
+  `PipelineStep.Tool(cmd.toCheckStep(ws), label)`: its accepted codes (0 and 1) complete the step and the answer is
+  `ctx.exitOf(key)`; `toStep()` still refuses it.
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.
 - Risky features (`RiskyFeature`: kernel override, root patch, vbmeta flags, library patch, package

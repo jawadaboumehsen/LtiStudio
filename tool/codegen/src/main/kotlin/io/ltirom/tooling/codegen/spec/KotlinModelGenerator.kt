@@ -9,7 +9,7 @@ object KotlinModelGenerator {
     }
 
     fun generate(spec: ToolSpecification, commandOutputDir: File, adapterOutputDir: File) {
-        val toolPackage = spec.tool.lowercase().replace("-", "").replace(".", "")
+        val toolPackage = toolPackageName(spec.tool)
         val commandPackageDir = File(commandOutputDir, "io/ltirom/tooling/adapters/$toolPackage")
         val adapterPackageDir = File(adapterOutputDir, "io/ltirom/tooling/adapters/$toolPackage")
         commandPackageDir.mkdirs()
@@ -130,7 +130,7 @@ object KotlinModelGenerator {
             }
             appendLine()
 
-            val toolIdConstant = spec.tool.uppercase().replace("-", "_").replace(".", "_")
+            val toolIdConstant = toolIdConstantName(spec.tool)
             val cmdRisk = cmd.risk ?: spec.risk
             appendLine("    override val toolId: ToolId get() = ToolId.$toolIdConstant")
             appendLine("    override val risk: ToolRisk get() = ToolRisk.$cmdRisk")

@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.pipeline
 
+import io.ltirom.tooling.core.PipelineCheckStep
+
 /**
  * One unit of work in a stage plan. Plans are pure functions of [StageContext]; every value that
  * is only known at run time (a checksum, an image size, a probe result) enters the context through
@@ -23,9 +25,10 @@ sealed interface PipelineStep {
      *
      * @property resultKey when set, the step's trimmed stdout is stored under this key in
      *   `runtimeValues` (and `"$resultKey.exit"` receives the exit code).
-     * @property allowFailure when true a non-zero exit does not fail the stage; the caller reads
-     *   `"$resultKey.exit"` on re-plan to branch.
+     * @property allowFailure when true a non-zero (or unaccepted) exit does not fail the stage; the
+     *   caller reads `"$resultKey.exit"` on re-plan to branch.
      * @property expectStdoutContains every entry must appear in stdout, otherwise the stage fails.
+     * @property acceptedExitCodes exit statuses counted as normal step completion (`StepState.COMPLETED`).
      */
     data class Tool(
         val command: StepCommand,
@@ -33,7 +36,17 @@ sealed interface PipelineStep {
         val resultKey: String? = null,
         val allowFailure: Boolean = false,
         val expectStdoutContains: List<String> = emptyList(),
-    ) : PipelineStep
+        val acceptedExitCodes: Set<Int> = setOf(0),
+    ) : PipelineStep {
+        /** A checking tool's step (`test`, `cmp`, `grep`, `pgrep`): its own accepted exit codes come with it. */
+        constructor(
+            check: PipelineCheckStep,
+            label: String,
+            resultKey: String? = null,
+            allowFailure: Boolean = false,
+            expectStdoutContains: List<String> = emptyList(),
+        ) : this(check.command, label, resultKey, allowFailure, expectStdoutContains, check.acceptedExitCodes)
+    }
 
     /** Writes Kotlin-generated content to `<workspace>/<relPath>` through the binary upload API. */
     class WriteFile(val relPath: String, val content: ByteArray, override val label: String = "write $relPath") :

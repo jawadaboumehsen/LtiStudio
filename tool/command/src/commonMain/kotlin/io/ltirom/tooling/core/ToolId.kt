@@ -111,6 +111,7 @@ enum class ToolId(val logicalName: String) {
     REALPATH("realpath"),
     SDAT2IMG_PY("sdat2img.py"),
     SED("sed"),
+    SEVEN_ZZ("7zz"),
     SPLIT("split"),
     TIMEOUT("timeout"),
     XZ("xz"),

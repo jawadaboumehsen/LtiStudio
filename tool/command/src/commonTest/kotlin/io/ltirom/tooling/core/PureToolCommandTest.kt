@@ -65,6 +65,41 @@ class PureToolCommandTest {
     }
 
     @Test
+    fun `toCheckStep preserves acceptedExitCodes for checking tools without loosening toStep`() {
+        val checkingTools = listOf(
+            io.ltirom.tooling.adapters.test.ExecuteCommand(regularFile = "/work/archive.zip"),
+            io.ltirom.tooling.adapters.cmp.ExecuteCommand(quiet = true, file1 = "/work/a", file2 = "/work/b"),
+            io.ltirom.tooling.adapters.grep.ExecuteCommand(
+                onlyMatching = true,
+                pattern = "ok",
+                files = listOf("/work/log"),
+            ),
+            io.ltirom.tooling.adapters.pgrep.ExecuteCommand(newest = true, full = true, pattern = "gh"),
+        )
+        for (cmd in checkingTools) {
+            assertFailsWith<IllegalArgumentException> { cmd.toStep() }
+            val checkStep = cmd.toCheckStep(workingDir = "/work", timeout = 5_000L, exclusive = false)
+            assertEquals(setOf(0, 1), checkStep.acceptedExitCodes)
+            assertEquals(cmd.toolId.logicalName, checkStep.command.toolId)
+            assertEquals(cmd.getArguments(), checkStep.command.args)
+            assertEquals("/work", checkStep.command.workingDir)
+            assertEquals(5_000L, checkStep.command.timeoutMs)
+            assertEquals(false, checkStep.command.exclusive)
+        }
+
+        val pipeCheckCmd = object : PureToolCommand<Boolean> {
+            override val toolId = ToolId.GREP
+            override val risk = ToolRisk.READ_ONLY
+            override val stdinMode = StdinMode.PIPE_TEXT
+            override val stdinText = "data"
+            override val acceptedExitCodes = setOf(0, 1)
+            override fun getArguments() = listOf("data")
+            override fun parseResult(result: CommandExecutionResult) = result.exitCode == 0
+        }
+        assertFailsWith<IllegalArgumentException> { pipeCheckCmd.toCheckStep() }
+    }
+
+    @Test
     fun `PureBinaryToolCommand preserves raw bytes when stdoutBytes is supplied`() {
         val binary = byteArrayOf(0x00, 0x7F, 0xFF.toByte(), 0x42)
         val cmd = object : PureBinaryToolCommand<ByteArray> {

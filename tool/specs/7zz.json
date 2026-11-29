@@ -1,0 +1,182 @@
+{
+    "schemaVersion": 1,
+    "tool": "7zz",
+    "executable": "7zz",
+    "platform": [
+        "linux-x86_64"
+    ],
+    "sourceRevision": "HEAD",
+    "binarySha256": "d32657a7a0e4cdc0a8aa57cafe474746944d76e861e753e9c902b9c9356fa886",
+    "helpSha256": "61ec017285e011d73186390c02aa56e08e1a7cc8fc632918339aa1522380633d",
+    "commands": [
+        {
+            "name": "extract",
+            "subcommandPath": [
+                "x"
+            ],
+            "description": "Extract files from archive with full paths",
+            "outputParser": "default",
+            "outputType": "Unit",
+            "options": [
+                {
+                    "name": "yes",
+                    "spelling": "-y",
+                    "description": "Assume Yes on all queries",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "outputDir",
+                    "spelling": "-o",
+                    "description": "Set output directory",
+                    "type": "STRING",
+                    "attached": true
+                },
+                {
+                    "name": "disableWildcards",
+                    "spelling": "-spd",
+                    "description": "Disable wildcard matching for file names",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Stop switches and @listfile parsing",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "archive",
+                    "description": "Archive file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Archive member names",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "extractFlat",
+            "subcommandPath": [
+                "e"
+            ],
+            "description": "Extract files from archive without using directory names",
+            "risk": "READ_ONLY",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "stdout",
+                    "spelling": "-so",
+                    "description": "Write data to stdout",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "disableWildcards",
+                    "spelling": "-spd",
+                    "description": "Disable wildcard matching for file names",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "endOfOptions",
+                    "spelling": "--",
+                    "description": "Stop switches and @listfile parsing",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "archive",
+                    "description": "Archive file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Archive member names",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "list",
+            "subcommandPath": [
+                "l"
+            ],
+            "description": "List contents of archive",
+            "risk": "READ_ONLY",
+            "outputParser": "identity",
+            "outputType": "String",
+            "options": [
+                {
+                    "name": "technicalInfo",
+                    "spelling": "-slt",
+                    "description": "Show technical information for l (List) command",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "bare",
+                    "spelling": "-ba",
+                    "description": "Suppress headers in technical listing",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "archive",
+                    "description": "Archive file path",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Archive member names",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ]
+        },
+        {
+            "name": "info",
+            "subcommandPath": [
+                "i"
+            ],
+            "description": "Show information about supported formats",
+            "risk": "READ_ONLY",
+            "outputParser": "identity",
+            "outputType": "String"
+        }
+    ],
+    "exitCodes": [
+        {
+            "code": 0,
+            "meaning": "No error",
+            "isSuccess": true
+        },
+        {
+            "code": 1,
+            "meaning": "Warning (non-fatal)",
+            "isSuccess": false
+        },
+        {
+            "code": 2,
+            "meaning": "Fatal error",
+            "isSuccess": false
+        }
+    ],
+    "defaultTimeout": "300s",
+    "risk": "HOST_WRITE",
+    "outputParser": "default",
+    "preserveOptionOrder": true
+}

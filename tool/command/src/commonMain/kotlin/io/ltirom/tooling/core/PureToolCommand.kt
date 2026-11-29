@@ -104,17 +104,21 @@ interface PureBinaryToolCommand<out R> : PureToolCommand<R> {
 }
 
 /**
- * Converts this typed command into a pipeline [StepCommand].
- *
- * A step carries only the tool, its arguments, the directory and a timeout ([timeout] 0 keeps the service's default),
- * so a command that needs piped stdin or accepts another exit status is refused rather than run differently.
+ * Pairs a pipeline [StepCommand] with the [acceptedExitCodes] of the checking tool it came from
+ * (for example `test`, `cmp`, `grep`, or `pgrep`, which return `0` or `1` for valid outcomes), so a
+ * pipeline step can honor them without loosening [toStep].
  */
-fun PureToolCommand<*>.toStep(workingDir: String? = null, timeout: Long = 0L, exclusive: Boolean = true): StepCommand {
+data class PipelineCheckStep(val command: StepCommand, val acceptedExitCodes: Set<Int>) {
+    init {
+        require(0 in acceptedExitCodes) {
+            "Check step for '${command.toolId}' must accept exit code 0 (got $acceptedExitCodes)"
+        }
+    }
+}
+
+private fun PureToolCommand<*>.buildStepCommand(workingDir: String?, timeout: Long, exclusive: Boolean): StepCommand {
     require(stdinMode == StdinMode.EMPTY && stdinText == null) {
         "${toolId.logicalName} reads stdin, which a pipeline step cannot pass"
-    }
-    require(acceptedExitCodes == setOf(0)) {
-        "${toolId.logicalName} accepts exit codes $acceptedExitCodes; a pipeline step succeeds only on 0"
     }
     return StepCommand(
         toolId = toolId.logicalName,
@@ -124,3 +128,29 @@ fun PureToolCommand<*>.toStep(workingDir: String? = null, timeout: Long = 0L, ex
         exclusive = exclusive,
     )
 }
+
+/**
+ * Converts this typed command into a pipeline [StepCommand].
+ *
+ * A step carries only the tool, its arguments, the directory and a timeout ([timeout] 0 keeps the service's default),
+ * so a command that needs piped stdin or accepts another exit status is refused rather than run differently.
+ */
+fun PureToolCommand<*>.toStep(workingDir: String? = null, timeout: Long = 0L, exclusive: Boolean = true): StepCommand {
+    require(acceptedExitCodes == setOf(0)) {
+        "${toolId.logicalName} accepts exit codes $acceptedExitCodes; a pipeline step succeeds only on 0"
+    }
+    return buildStepCommand(workingDir, timeout, exclusive)
+}
+
+/**
+ * Converts a checking command (whose [acceptedExitCodes] include non-zero statuses such as `1`) into a
+ * [PipelineCheckStep] carrying both the [StepCommand] and [acceptedExitCodes].
+ */
+fun PureToolCommand<*>.toCheckStep(
+    workingDir: String? = null,
+    timeout: Long = 0L,
+    exclusive: Boolean = true,
+): PipelineCheckStep = PipelineCheckStep(
+    command = buildStepCommand(workingDir, timeout, exclusive),
+    acceptedExitCodes = acceptedExitCodes,
+)
