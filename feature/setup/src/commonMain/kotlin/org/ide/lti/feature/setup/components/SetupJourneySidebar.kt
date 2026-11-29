@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.datetime.Clock
 import org.ide.lti.core.designsystem.component.navigation.GlassSidebarItem
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -95,60 +96,67 @@ fun SetupJourneySidebar(
         Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
     }
 
-    Column(
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
         modifier = modifier
             .fillMaxHeight()
-            .then(sidebarBackgroundModifier)
-            .padding(horizontal = Spacing.Small, vertical = Spacing.Small)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+            .then(sidebarBackgroundModifier),
     ) {
-        Text(
-            text = "Machine environment",
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.Small, vertical = Spacing.ExtraSmall),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = Spacing.Small, vertical = Spacing.Small)
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+        ) {
+            Text(
+                text = "Machine environment",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.Small, vertical = Spacing.ExtraSmall),
+            )
 
-        GlassSidebarItem(
-            label = "Projects",
-            icon = AppIcons.Home,
-            selected = isWorkspacesActive,
-            onClick = {
-                onDestinationSelected(SetupDestination.WORKSPACES)
-                onStepSelected(SetupTab.PROJECTS)
-            },
-        )
+            GlassSidebarItem(
+                label = "Projects",
+                icon = AppIcons.Home,
+                selected = isWorkspacesActive,
+                onClick = {
+                    onDestinationSelected(SetupDestination.WORKSPACES)
+                    onStepSelected(SetupTab.PROJECTS)
+                },
+            )
 
-        GlassSidebarItem(
-            label = "Environment",
-            icon = AppIcon.Vector(Icons.Default.Terminal),
-            selected = isEnvironmentActive && !isToolsActive && !isRecoveryActive,
-            onClick = {
-                onDestinationSelected(SetupDestination.ENVIRONMENT)
-                onStepSelected(SetupTab.ENVIRONMENT)
-            },
-        )
+            GlassSidebarItem(
+                label = "Environment",
+                icon = AppIcon.Vector(Icons.Default.Terminal),
+                selected = isEnvironmentActive && !isToolsActive && !isRecoveryActive,
+                onClick = {
+                    onDestinationSelected(SetupDestination.ENVIRONMENT)
+                    onStepSelected(SetupTab.ENVIRONMENT)
+                },
+            )
 
-        GlassSidebarItem(
-            label = "Tools",
-            icon = AppIcon.Vector(Icons.Default.GridView),
-            selected = isToolsActive,
-            onClick = {
-                onDestinationSelected(SetupDestination.TOOLS)
-                onStepSelected(SetupTab.TOOLS)
-            },
-        )
+            GlassSidebarItem(
+                label = "Tools",
+                icon = AppIcon.Vector(Icons.Default.GridView),
+                selected = isToolsActive,
+                onClick = {
+                    onDestinationSelected(SetupDestination.TOOLS)
+                    onStepSelected(SetupTab.TOOLS)
+                },
+            )
 
-        GlassSidebarItem(
-            label = "Recovery",
-            icon = AppIcons.Refresh,
-            selected = isRecoveryActive,
-            onClick = {
-                onDestinationSelected(SetupDestination.RECOVERY)
-                onStepSelected(SetupTab.RECOVERY)
-            },
-        )
+            GlassSidebarItem(
+                label = "Recovery",
+                icon = AppIcons.Refresh,
+                selected = isRecoveryActive,
+                onClick = {
+                    onDestinationSelected(SetupDestination.RECOVERY)
+                    onStepSelected(SetupTab.RECOVERY)
+                },
+            )
+        }
     }
 }
 

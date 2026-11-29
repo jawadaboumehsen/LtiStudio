@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.workspace.BuildProfile
@@ -41,47 +43,57 @@ import org.ide.lti.core.domain.workspace.BuildProfile
 @Composable
 internal fun ProfilesPanel(viewModel: ProfilesViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
-        item {
-            Note(
-                "A profile is this workspace's settings, every stage's, saved under a name. Use one to make it the " +
-                    "current settings, or queue several to build them one after another.",
-            )
-        }
-        item {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlassTextField(
-                    value = state.nameInput,
-                    onValueChange = viewModel::setName,
-                    placeholder = "Profile name",
-                    modifier = Modifier.weight(1f).testTag("ProfileName"),
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier,
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+        ) {
+            item {
+                Note(
+                    "A profile is this workspace's settings, every stage's, saved under a name. Use one to make " +
+                        "it the current settings, or queue several to build them one after another.",
                 )
-                GlassButton(
-                    onClick = viewModel::saveCurrent,
-                    enabled = state.nameInput.isNotBlank(),
-                    modifier = Modifier.testTag("ProfileSave"),
-                ) { Text("Save the current settings") }
             }
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassTextField(
+                        value = state.nameInput,
+                        onValueChange = viewModel::setName,
+                        placeholder = "Profile name",
+                        modifier = Modifier.weight(1f).testTag("ProfileName"),
+                    )
+                    GlassButton(
+                        onClick = viewModel::saveCurrent,
+                        enabled = state.nameInput.isNotBlank(),
+                        modifier = Modifier.testTag("ProfileSave"),
+                    ) { Text("Save the current settings") }
+                }
+            }
+            state.message?.let { item { Note(it) } }
+            if (state.profiles.isEmpty()) item { Note("No profiles yet.") }
+            items(
+                items = state.profiles,
+                key = { it.name },
+                contentType = { "profile_card" },
+            ) { profile ->
+                ProfileCard(
+                    profile = profile,
+                    differences = state.differences[profile.name],
+                    queuedAt = state.queued.indexOf(profile.name).takeIf { it >= 0 }?.plus(1),
+                    queueBusy = state.queue.running,
+                    viewModel = viewModel,
+                )
+            }
+            item { QueueCard(state, viewModel) }
         }
-        state.message?.let { item { Note(it) } }
-        if (state.profiles.isEmpty()) item { Note("No profiles yet.") }
-        items(
-            items = state.profiles,
-            key = { it.name },
-            contentType = { "profile_card" },
-        ) { profile ->
-            ProfileCard(
-                profile = profile,
-                differences = state.differences[profile.name],
-                queuedAt = state.queued.indexOf(profile.name).takeIf { it >= 0 }?.plus(1),
-                queueBusy = state.queue.running,
-                viewModel = viewModel,
-            )
-        }
-        item { QueueCard(state, viewModel) }
     }
 }
 

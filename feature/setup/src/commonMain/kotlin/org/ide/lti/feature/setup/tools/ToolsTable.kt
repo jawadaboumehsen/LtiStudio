@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import org.ide.lti.core.designsystem.component.layout.glassContainer
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.setup.ToolGroupId
@@ -60,31 +61,36 @@ fun ToolsTable(
     onCloseInspector: () -> Unit = {},
 ) {
     val lazyListState = rememberLazyListState()
-    LazyColumn(
-        state = lazyListState,
-        modifier =
-        modifier
+    GlassVerticalScrollBox(
+        listState = lazyListState,
+        modifier = modifier
             .fillMaxWidth()
-            .heightIn(max = ComponentSize.MaxPanelHeight)
-            .glassContainer(scrollState = lazyListState),
-        contentPadding = PaddingValues(bottom = Spacing.Small),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            .heightIn(max = ComponentSize.MaxPanelHeight),
     ) {
-        items(
-            items = rows,
-            key = { it.groupId },
-            contentType = { "ToolGroupRow" },
-        ) { row ->
-            val isSelected = row.groupId == selectedGroupId
-            ToolGroupRow(
-                row = row,
-                isSelected = isSelected,
-                onClick = { onSelectGroup(ToolGroupId(row.groupId)) },
-                onMoveUp = onMoveUp,
-                onMoveDown = onMoveDown,
-                onOpenInspector = onOpenInspector,
-                onCloseInspector = onCloseInspector,
-            )
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassContainer(scrollState = lazyListState),
+            contentPadding = PaddingValues(bottom = Spacing.Small),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+        ) {
+            items(
+                items = rows,
+                key = { it.groupId },
+                contentType = { "ToolGroupRow" },
+            ) { row ->
+                val isSelected = row.groupId == selectedGroupId
+                ToolGroupRow(
+                    row = row,
+                    isSelected = isSelected,
+                    onClick = { onSelectGroup(ToolGroupId(row.groupId)) },
+                    onMoveUp = onMoveUp,
+                    onMoveDown = onMoveDown,
+                    onOpenInspector = onOpenInspector,
+                    onCloseInspector = onCloseInspector,
+                )
+            }
         }
     }
 }

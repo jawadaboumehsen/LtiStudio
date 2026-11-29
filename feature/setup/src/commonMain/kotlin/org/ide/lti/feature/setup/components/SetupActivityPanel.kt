@@ -61,6 +61,7 @@ import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.navigation.GlassFilterChipItem
 import org.ide.lti.core.designsystem.component.navigation.GlassFilterChipRow
 import org.ide.lti.core.designsystem.component.progress.GlassSpinner
+import org.ide.lti.core.designsystem.component.scroll.GlassDualScrollBox
 import org.ide.lti.core.designsystem.component.tooltip.GlassTooltipArea
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.icon.ideGeneralExport
@@ -541,23 +542,29 @@ private fun ActivityPanelViewport(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(horizontalScrollState),
+            GlassDualScrollBox(
+                verticalListState = listState,
+                horizontalScrollState = horizontalScrollState,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                items(
-                    items = visibleEvents,
-                    key = { it.id },
-                    contentType = { "log_line" },
-                ) { event ->
-                    ActivityLogItemRow(
-                        event = event,
-                        isSelected = event.id in selectedEventIds,
-                        onClick = { onSelectEvent(event.id) },
-                    )
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(horizontalScrollState),
+                ) {
+                    items(
+                        items = visibleEvents,
+                        key = { it.id },
+                        contentType = { "log_line" },
+                    ) { event ->
+                        ActivityLogItemRow(
+                            event = event,
+                            isSelected = event.id in selectedEventIds,
+                            onClick = { onSelectEvent(event.id) },
+                        )
+                    }
                 }
             }
         }

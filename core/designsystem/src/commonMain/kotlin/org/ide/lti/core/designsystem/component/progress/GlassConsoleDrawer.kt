@@ -54,6 +54,7 @@ import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
+import org.ide.lti.core.designsystem.component.scroll.GlassDualScrollBox
 import org.ide.lti.core.designsystem.component.tooltip.GlassTooltipArea
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -281,27 +282,33 @@ private fun ConsoleDrawerLogs(
         } else {
             val colorScheme = MaterialTheme.colorScheme
             val logTextStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = codeFontFamily())
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(horizontalScrollState),
+            GlassDualScrollBox(
+                verticalListState = listState,
+                horizontalScrollState = horizontalScrollState,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                items(
-                    items = logs,
-                    contentType = { "log_line" },
-                ) { raw ->
-                    // Tools draw progress bars with terminal control codes; a log shows only their text.
-                    val line = remember(raw) { raw.replace(TERMINAL_CODES, "") }
-                    val lineTint = resolveLogLineTint(line, diagnostics, colorScheme)
-                    Text(
-                        text = line,
-                        style = logTextStyle,
-                        color = lineTint,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                    )
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(horizontalScrollState),
+                ) {
+                    items(
+                        items = logs,
+                        contentType = { "log_line" },
+                    ) { raw ->
+                        // Tools draw progress bars with terminal control codes; a log shows only their text.
+                        val line = remember(raw) { raw.replace(TERMINAL_CODES, "") }
+                        val lineTint = resolveLogLineTint(line, diagnostics, colorScheme)
+                        Text(
+                            text = line,
+                            style = logTextStyle,
+                            color = lineTint,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                        )
+                    }
                 }
             }
         }

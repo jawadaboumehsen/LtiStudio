@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -55,62 +56,67 @@ fun AcquireEditor(
 ) {
     val scrollState = rememberScrollState()
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("AcquireEditor"),
-        contentAlignment = Alignment.TopCenter,
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .verticalScroll(scrollState)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                .fillMaxSize()
+                .testTag("AcquireEditor"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            saveError?.let {
-                Text(
-                    text = "Not saved: $it",
-                    color = GlassTheme.diagnosticColors.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(bottom = Spacing.Small).testTag("StageSaveError"),
-                )
-            }
-            when (selectedObjectId.lowercase()) {
-                "integrity" -> IntegrityPane(
-                    settings = settings,
-                    facts = integrity,
-                    onRefresh = onRefreshIntegrity,
-                    onExpectedChange = { onChange(settings.copy(expectedSha256 = it)) },
-                )
-                "download-policy", "download_policy", "download" -> DownloadPolicyPane(
-                    settings = settings,
-                    target = target,
-                    onChange = onChange,
-                    onValidate = onValidate,
-                    onSave = onSave,
-                )
-                "existing-archives", "existing_archives", "archives" -> ExistingArchivesPane(
-                    settings = settings,
-                    archiveState = archiveState,
-                    onProbe = onProbe,
-                    onImport = onImport,
-                    onSelect = onSelectArchive,
-                )
-                "firmware-baseline", "firmware_baseline", "baseline" -> FirmwareBaselinePane(
-                    settings = settings,
-                    target = target,
-                    onChange = onChange,
-                    onValidate = onValidate,
-                    onSave = onSave,
-                )
-                else -> SourceModePane(
-                    settings = settings,
-                    target = target,
-                    onChange = onChange,
-                    onValidate = onValidate,
-                    onSave = onSave,
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+            ) {
+                saveError?.let {
+                    Text(
+                        text = "Not saved: $it",
+                        color = GlassTheme.diagnosticColors.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = Spacing.Small).testTag("StageSaveError"),
+                    )
+                }
+                when (selectedObjectId.lowercase()) {
+                    "integrity" -> IntegrityPane(
+                        settings = settings,
+                        facts = integrity,
+                        onRefresh = onRefreshIntegrity,
+                        onExpectedChange = { onChange(settings.copy(expectedSha256 = it)) },
+                    )
+                    "download-policy", "download_policy", "download" -> DownloadPolicyPane(
+                        settings = settings,
+                        target = target,
+                        onChange = onChange,
+                        onValidate = onValidate,
+                        onSave = onSave,
+                    )
+                    "existing-archives", "existing_archives", "archives" -> ExistingArchivesPane(
+                        settings = settings,
+                        archiveState = archiveState,
+                        onProbe = onProbe,
+                        onImport = onImport,
+                        onSelect = onSelectArchive,
+                    )
+                    "firmware-baseline", "firmware_baseline", "baseline" -> FirmwareBaselinePane(
+                        settings = settings,
+                        target = target,
+                        onChange = onChange,
+                        onValidate = onValidate,
+                        onSave = onSave,
+                    )
+                    else -> SourceModePane(
+                        settings = settings,
+                        target = target,
+                        onChange = onChange,
+                        onValidate = onValidate,
+                        onSave = onSave,
+                    )
+                }
             }
         }
     }

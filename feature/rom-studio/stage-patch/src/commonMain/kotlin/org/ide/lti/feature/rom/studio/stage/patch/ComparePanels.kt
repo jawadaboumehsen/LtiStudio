@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import org.ide.lti.core.designsystem.component.inputs.GlassToggle
 import org.ide.lti.core.designsystem.component.navigation.GlassDropdownMenu
 import org.ide.lti.core.designsystem.component.navigation.GlassDropdownMenuHeader
 import org.ide.lti.core.designsystem.component.navigation.GlassDropdownMenuItem
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -402,35 +404,44 @@ private fun ChangeTable(
                 IdeHintText(if (same) "No differences: every path is identical on both sides." else "No path matches.")
             }
         }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight)) {
-            items(
-                items = rows,
-                key = { it.path },
-                contentType = { "tree_change" },
-            ) { change ->
-                IdeTableRow(
-                    isSelected = change == opened,
-                    onClick = { viewModel.trees.open(change) },
-                    modifier = Modifier.testTag("CompareRow_${change.path}"),
-                ) {
-                    Text(
-                        KIND_LABEL.getValue(change.kind),
-                        color = kindColor(change.kind),
-                        fontSize = FontSize.BodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = ideFontFamily(),
-                        modifier = Modifier.weight(KIND_WEIGHT),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        IdeMonoText(change.path)
-                        if (change.details.isNotEmpty()) IdeHintText(change.details.joinToString(" · "))
-                        apkAudits[change.path]?.let { sig ->
-                            val sigColor = when {
-                                !sig.right.isSigned -> GlassTheme.diagnosticColors.error
-                                sig.certificatesChanged -> GlassTheme.diagnosticColors.warning
-                                else -> GlassTheme.diagnosticColors.success
+        val listState = rememberLazyListState()
+        GlassVerticalScrollBox(
+            listState = listState,
+            modifier = Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight),
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(
+                    items = rows,
+                    key = { it.path },
+                    contentType = { "tree_change" },
+                ) { change ->
+                    IdeTableRow(
+                        isSelected = change == opened,
+                        onClick = { viewModel.trees.open(change) },
+                        modifier = Modifier.testTag("CompareRow_${change.path}"),
+                    ) {
+                        Text(
+                            KIND_LABEL.getValue(change.kind),
+                            color = kindColor(change.kind),
+                            fontSize = FontSize.BodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = ideFontFamily(),
+                            modifier = Modifier.weight(KIND_WEIGHT),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            IdeMonoText(change.path)
+                            if (change.details.isNotEmpty()) IdeHintText(change.details.joinToString(" · "))
+                            apkAudits[change.path]?.let { sig ->
+                                val sigColor = when {
+                                    !sig.right.isSigned -> GlassTheme.diagnosticColors.error
+                                    sig.certificatesChanged -> GlassTheme.diagnosticColors.warning
+                                    else -> GlassTheme.diagnosticColors.success
+                                }
+                                IdeMonoText(sig.summary, color = sigColor)
                             }
-                            IdeMonoText(sig.summary, color = sigColor)
                         }
                     }
                 }

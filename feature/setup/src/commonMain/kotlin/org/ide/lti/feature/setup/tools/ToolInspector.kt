@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.designsystem.component.display.GlassCard
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.setup.ToolGroupCatalog
@@ -103,54 +104,61 @@ fun ToolInspector(state: ToolsPageState, modifier: Modifier = Modifier) {
 
             HorizontalDivider()
 
-            Column(
+            val inspectorScrollState = rememberScrollState()
+            GlassVerticalScrollBox(
+                scrollState = inspectorScrollState,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .clipToBounds()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                    .fillMaxWidth(),
             ) {
-                ToolInUseSection(currentGroup = currentGroup)
-                ToolOutputsSection(groupDef = groupDef, isIntact = currentGroup.current?.intact == true)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clipToBounds()
+                        .verticalScroll(inspectorScrollState),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                ) {
+                    ToolInUseSection(currentGroup = currentGroup)
+                    ToolOutputsSection(groupDef = groupDef, isIntact = currentGroup.current?.intact == true)
 
-                if (currentGroup.selection != null) {
-                    StudioVersionSection(groupDef = groupDef, state = state)
-                }
+                    if (currentGroup.selection != null) {
+                        StudioVersionSection(groupDef = groupDef, state = state)
+                    }
 
-                HorizontalDivider()
+                    HorizontalDivider()
 
-                InstalledVersionsSection(
-                    currentGroup = currentGroup,
-                    state = state,
-                    selectedVersionId = selectedVersionId,
-                    isInstalling = isInstalling,
-                )
-
-                HorizontalDivider()
-
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
-                    Text(
-                        text = "Change version",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    InstalledVersionsSection(
+                        currentGroup = currentGroup,
+                        state = state,
+                        selectedVersionId = selectedVersionId,
+                        isInstalling = isInstalling,
                     )
-                    if (state.isReleaseGroup) {
-                        CuratedReleasesSection(
-                            currentGroup = currentGroup,
-                            state = state,
-                            selectedVersionId = selectedVersionId,
-                            isInstalling = isInstalling,
+
+                    HorizontalDivider()
+
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                        Text(
+                            text = "Change version",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else {
-                        GitRefsSection(
-                            currentGroup = currentGroup,
-                            state = state,
-                            selectedRef = selectedRef,
-                            selectedVersionId = selectedVersionId,
-                            refsError = refsError,
-                            isInstalling = isInstalling,
-                        )
+                        if (state.isReleaseGroup) {
+                            CuratedReleasesSection(
+                                currentGroup = currentGroup,
+                                state = state,
+                                selectedVersionId = selectedVersionId,
+                                isInstalling = isInstalling,
+                            )
+                        } else {
+                            GitRefsSection(
+                                currentGroup = currentGroup,
+                                state = state,
+                                selectedRef = selectedRef,
+                                selectedVersionId = selectedVersionId,
+                                refsError = refsError,
+                                isInstalling = isInstalling,
+                            )
+                        }
                     }
                 }
             }

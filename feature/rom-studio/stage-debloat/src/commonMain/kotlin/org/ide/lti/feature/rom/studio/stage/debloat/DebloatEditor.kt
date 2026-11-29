@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +59,7 @@ import org.ide.lti.core.designsystem.component.inputs.GlassToggle
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
 import org.ide.lti.core.designsystem.component.progress.GlassSkeletonList
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.icon.GlassIcon
 import org.ide.lti.core.designsystem.theme.FontSize
@@ -119,39 +121,46 @@ fun DebloatEditor(
     val picked = settings.removeSelectors.toSet()
     val risks = remember(facts.inventory, facts.apps, picked) { facts.risks(picked) }
 
-    Box(modifier = modifier.fillMaxSize().testTag("DebloatEditor"), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-        ) {
-            item { Header(settings, facts, onChange, onRefresh) }
-            item { Feedback(facts, actions) }
-            when (selectedObjectId.lowercase()) {
-                "remove-selections", "remove_selections" -> {
-                    suggestions(facts, picked, onToggle, goalShort)
-                    removeSelections(settings, facts, picked, actions, onUnpick)
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Box(modifier = Modifier.fillMaxSize().testTag("DebloatEditor"), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                item { Header(settings, facts, onChange, onRefresh) }
+                item { Feedback(facts, actions) }
+                when (selectedObjectId.lowercase()) {
+                    "remove-selections", "remove_selections" -> {
+                        suggestions(facts, picked, onToggle, goalShort)
+                        removeSelections(settings, facts, picked, actions, onUnpick)
+                    }
+
+                    "keep-rules", "keep_rules" -> keepRules(facts, risks)
+
+                    "risk-review", "risk_review" -> riskReview(settings, facts, risks, onUnpick)
+
+                    "results" -> results(facts, actions)
+
+                    "app-map", "app_map" -> appMap(facts)
+
+                    else -> inventorySection(
+                        query = query,
+                        onQueryChange = { query = it },
+                        shown = shown,
+                        facts = facts,
+                        picked = picked,
+                        risks = risks,
+                        onToggle = onToggle,
+                    )
                 }
-
-                "keep-rules", "keep_rules" -> keepRules(facts, risks)
-
-                "risk-review", "risk_review" -> riskReview(settings, facts, risks, onUnpick)
-
-                "results" -> results(facts, actions)
-
-                "app-map", "app_map" -> appMap(facts)
-
-                else -> inventorySection(
-                    query = query,
-                    onQueryChange = { query = it },
-                    shown = shown,
-                    facts = facts,
-                    picked = picked,
-                    risks = risks,
-                    onToggle = onToggle,
-                )
             }
         }
     }

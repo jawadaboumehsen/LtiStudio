@@ -62,6 +62,7 @@ import org.ide.lti.core.designsystem.component.display.GlassHorizontalDivider
 import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.feedback.GlassBanner
 import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -144,49 +145,55 @@ fun TerminalHandoffSheet(
                 .semantics { paneTitle = "External Terminal Authorization" },
         ) {
             val scrollState = rememberScrollState()
-            Column(
+            GlassVerticalScrollBox(
+                scrollState = scrollState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = ComponentSize.MaxPanelHeight)
-                    .verticalScroll(scrollState)
-                    .padding(Spacing.Large),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                    .heightIn(max = ComponentSize.MaxPanelHeight),
             ) {
-                TerminalHandoffHeader(
-                    packageCount = effectivePackages.size,
-                    distro = handoff.distro,
-                    onDismiss = onDismiss,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .padding(Spacing.Large),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                ) {
+                    TerminalHandoffHeader(
+                        packageCount = effectivePackages.size,
+                        distro = handoff.distro,
+                        onDismiss = onDismiss,
+                    )
 
-                TerminalHandoffBanner(
-                    sheetState = sheetState,
-                    errorMessage = errorMessage,
-                    distro = handoff.distro,
-                )
+                    TerminalHandoffBanner(
+                        sheetState = sheetState,
+                        errorMessage = errorMessage,
+                        distro = handoff.distro,
+                    )
 
-                TerminalHandoffSequenceGuide()
+                    TerminalHandoffSequenceGuide()
 
-                if (effectivePackages.isNotEmpty()) {
-                    TerminalPackagesList(packages = effectivePackages)
+                    if (effectivePackages.isNotEmpty()) {
+                        TerminalPackagesList(packages = effectivePackages)
+                    }
+
+                    TerminalCommandCard(command = effectiveCommand, copied = copiedToClipboard)
+
+                    GlassHorizontalDivider()
+
+                    TerminalHandoffActions(
+                        handoff = handoff,
+                        sheetState = sheetState,
+                        firstActionFocusRequester = firstActionFocusRequester,
+                        onOpenTerminal = onOpenTerminal,
+                        onResume = onResume,
+                        onDismiss = onDismiss,
+                        onAbandon = onAbandon,
+                        onCopy = {
+                            copyToClipboard(effectiveCommand)
+                            copiedToClipboard = true
+                        },
+                    )
                 }
-
-                TerminalCommandCard(command = effectiveCommand, copied = copiedToClipboard)
-
-                GlassHorizontalDivider()
-
-                TerminalHandoffActions(
-                    handoff = handoff,
-                    sheetState = sheetState,
-                    firstActionFocusRequester = firstActionFocusRequester,
-                    onOpenTerminal = onOpenTerminal,
-                    onResume = onResume,
-                    onDismiss = onDismiss,
-                    onAbandon = onAbandon,
-                    onCopy = {
-                        copyToClipboard(effectiveCommand)
-                        copiedToClipboard = true
-                    },
-                )
             }
         }
     }

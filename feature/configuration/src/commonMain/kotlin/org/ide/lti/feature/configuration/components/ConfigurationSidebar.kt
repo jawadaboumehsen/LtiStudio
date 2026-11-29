@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import org.ide.lti.core.designsystem.component.actions.GlassIconButton
 import org.ide.lti.core.designsystem.component.display.GlassHorizontalDivider
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -84,61 +87,68 @@ fun ConfigurationSidebar(
 
         GlassHorizontalDivider(specular = true)
 
-        LazyColumn(
+        val listState = rememberLazyListState()
+        GlassVerticalScrollBox(
+            listState = listState,
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(Spacing.Small),
-            verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
-            items(
-                items = filteredTargets,
-                key = { it.id },
-                contentType = { "target_device" },
-            ) { target ->
-                val isSelected = target.id == selectedTargetId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(GlassShapes.Small)
-                        .background(
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Subtle)
-                            } else {
-                                Color.Transparent
-                            },
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(Spacing.Small),
+                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+            ) {
+                items(
+                    items = filteredTargets,
+                    key = { it.id },
+                    contentType = { "target_device" },
+                ) { target ->
+                    val isSelected = target.id == selectedTargetId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(GlassShapes.Small)
+                            .background(
+                                if (isSelected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Subtle)
+                                } else {
+                                    Color.Transparent
+                                },
+                            )
+                            .clickable { onSelectTarget(target.id) }
+                            .padding(horizontal = Spacing.Small, vertical = Spacing.Compact),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = target.name.ifBlank { "Untitled Target" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = target.codename.ifBlank { target.id },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        GlassIconButton(
+                            icon = AppIcons.Copy,
+                            onClick = { onDuplicateTarget(target) },
+                            contentDescription = "Duplicate ${target.name}",
+                            size = ComponentSize.PanelHeaderAction,
                         )
-                        .clickable { onSelectTarget(target.id) }
-                        .padding(horizontal = Spacing.Small, vertical = Spacing.Compact),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = target.name.ifBlank { "Untitled Target" },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = target.codename.ifBlank { target.id },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        GlassIconButton(
+                            icon = AppIcons.Delete,
+                            onClick = { onDeleteTarget(target.id) },
+                            contentDescription = "Delete ${target.name}",
+                            size = ComponentSize.PanelHeaderAction,
                         )
                     }
-                    GlassIconButton(
-                        icon = AppIcons.Copy,
-                        onClick = { onDuplicateTarget(target) },
-                        contentDescription = "Duplicate ${target.name}",
-                        size = ComponentSize.PanelHeaderAction,
-                    )
-                    GlassIconButton(
-                        icon = AppIcons.Delete,
-                        onClick = { onDeleteTarget(target.id) },
-                        contentDescription = "Delete ${target.name}",
-                        size = ComponentSize.PanelHeaderAction,
-                    )
                 }
             }
         }

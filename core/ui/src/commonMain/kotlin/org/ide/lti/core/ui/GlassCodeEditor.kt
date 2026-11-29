@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.ide.lti.core.designsystem.component.scroll.GlassDualScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.LineHeight
@@ -98,36 +99,42 @@ fun GlassCodeEditor(
                 LineNumbersGutter(content = content, scrollState = verticalScrollState)
             }
 
-            BasicTextField(
-                value = textFieldValue,
-                onValueChange = { newValue ->
-                    val oldText = textFieldValue.text
-                    val oldSelection = textFieldValue.selection
-                    textFieldValue = newValue
-                    if (newValue.text != oldText) {
-                        onContentChange(newValue.text)
-                    }
-                    val cursorMoved = newValue.selection != oldSelection || newValue.text != oldText
-                    if (onCursorPositionChange != null && cursorMoved) {
-                        val (line, col) = calculateCursorPosition(newValue.text, newValue.selection.start)
-                        onCursorPositionChange(line, col)
-                    }
-                },
-                textStyle = TextStyle(
-                    fontFamily = codeFont,
-                    fontSize = FontSize.Code,
-                    color = GlassTheme.syntaxColors.plain,
-                    lineHeight = LineHeight.Code,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = visualTransformation,
-                readOnly = readOnly,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(verticalScrollState)
-                    .horizontalScroll(horizontalScrollState)
-                    .padding(vertical = Spacing.ExtraExtraSmall),
-            )
+            GlassDualScrollBox(
+                verticalScrollState = verticalScrollState,
+                horizontalScrollState = horizontalScrollState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                BasicTextField(
+                    value = textFieldValue,
+                    onValueChange = { newValue ->
+                        val oldText = textFieldValue.text
+                        val oldSelection = textFieldValue.selection
+                        textFieldValue = newValue
+                        if (newValue.text != oldText) {
+                            onContentChange(newValue.text)
+                        }
+                        val cursorMoved = newValue.selection != oldSelection || newValue.text != oldText
+                        if (onCursorPositionChange != null && cursorMoved) {
+                            val (line, col) = calculateCursorPosition(newValue.text, newValue.selection.start)
+                            onCursorPositionChange(line, col)
+                        }
+                    },
+                    textStyle = TextStyle(
+                        fontFamily = codeFont,
+                        fontSize = FontSize.Code,
+                        color = GlassTheme.syntaxColors.plain,
+                        lineHeight = LineHeight.Code,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    visualTransformation = visualTransformation,
+                    readOnly = readOnly,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(verticalScrollState)
+                        .horizontalScroll(horizontalScrollState)
+                        .padding(vertical = Spacing.ExtraExtraSmall),
+                )
+            }
         }
     }
 }

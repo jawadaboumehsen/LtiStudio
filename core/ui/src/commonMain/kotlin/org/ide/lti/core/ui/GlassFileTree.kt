@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -98,25 +100,33 @@ fun GlassFileTree(
         flattenFileTree(rootNode, expandedNodes)
     }
 
-    LazyColumn(
+    val listState = rememberLazyListState()
+
+    GlassVerticalScrollBox(
+        listState = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = Spacing.ExtraSmall,
-            vertical = Spacing.ExtraSmall,
-        ),
     ) {
-        items(
-            items = visibleNodes,
-            key = { it.node.path },
-            contentType = { it.node.type },
-        ) { item ->
-            GlassFileTreeItem(
-                node = item.node,
-                level = item.level,
-                isExpanded = item.node.path in expandedNodes,
-                isSelected = item.node.path == selectedPath,
-                onNodeClick = onNodeClick,
-            )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = Spacing.ExtraSmall,
+                vertical = Spacing.ExtraSmall,
+            ),
+        ) {
+            items(
+                items = visibleNodes,
+                key = { it.node.path },
+                contentType = { it.node.type },
+            ) { item ->
+                GlassFileTreeItem(
+                    node = item.node,
+                    level = item.level,
+                    isExpanded = item.node.path in expandedNodes,
+                    isSelected = item.node.path == selectedPath,
+                    onNodeClick = onNodeClick,
+                )
+            }
         }
     }
 }

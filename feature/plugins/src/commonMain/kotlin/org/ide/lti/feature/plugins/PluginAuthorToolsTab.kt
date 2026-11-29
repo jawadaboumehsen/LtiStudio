@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +52,7 @@ import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.TextFieldConfig
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.icon.AppIconsRomStages
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -344,23 +346,30 @@ private fun AuthorTasksSidebar(
 
             GlassHorizontalDivider(specular = true)
 
-            LazyColumn(
+            val listState = rememberLazyListState()
+            GlassVerticalScrollBox(
+                listState = listState,
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
             ) {
-                items(
-                    items = fixedTasks,
-                    key = { it.id },
-                    contentType = { "author_task" },
-                ) { task ->
-                    val isSelected = task.id == selectedTask
-                    AuthorTaskRowItem(
-                        task = task,
-                        isSelected = isSelected,
-                        isRunning = isRunningTask && isSelected,
-                        taskResult = if (isSelected) taskResult else null,
-                        onClick = { onSelectTask(task.id) },
-                    )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                ) {
+                    items(
+                        items = fixedTasks,
+                        key = { it.id },
+                        contentType = { "author_task" },
+                    ) { task ->
+                        val isSelected = task.id == selectedTask
+                        AuthorTaskRowItem(
+                            task = task,
+                            isSelected = isSelected,
+                            isRunning = isRunningTask && isSelected,
+                            taskResult = if (isSelected) taskResult else null,
+                            onClick = { onSelectTask(task.id) },
+                        )
+                    }
                 }
             }
         }

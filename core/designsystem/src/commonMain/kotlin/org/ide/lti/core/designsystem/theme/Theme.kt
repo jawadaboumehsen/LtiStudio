@@ -266,7 +266,14 @@ fun LtiTheme(
             colorScheme = colorScheme,
             typography = appTypography(),
             shapes = AppShapes,
-            content = content,
-        )
+        ) {
+            ProvidePlatformScrollbarStyle(content)
+        }
     }
 }
+
+/**
+ * Provides the platform-appropriate native scrollbar styling for composables inside [LtiTheme].
+ */
+@Composable
+internal expect fun ProvidePlatformScrollbarStyle(content: @Composable () -> Unit)

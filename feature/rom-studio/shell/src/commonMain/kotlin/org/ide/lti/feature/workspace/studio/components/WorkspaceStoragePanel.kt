@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import org.ide.lti.core.designsystem.component.feedback.GlassBanner
 import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
 import org.ide.lti.core.designsystem.component.progress.GlassSkeletonList
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -110,47 +112,57 @@ class WorkspaceStorageViewModel(private val workspaceId: String, private val sto
 fun WorkspaceStoragePanel(viewModel: WorkspaceStorageViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { if (!state.loaded) viewModel.refresh() }
-    Box(modifier = modifier.fillMaxSize().testTag("WorkspaceStoragePanel"), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            contentPadding = PaddingValues(bottom = Spacing.ExtraExtraLarge * 2),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().testTag("WorkspaceStoragePanel"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            item { Summary(state, onRefresh = viewModel::refresh) }
-            if (state.busy == "Measuring") {
-                item {
-                    GlassProgressBar(
-                        progress = null,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
-                    )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                contentPadding = PaddingValues(bottom = Spacing.ExtraExtraLarge * 2),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                item { Summary(state, onRefresh = viewModel::refresh) }
+                if (state.busy == "Measuring") {
+                    item {
+                        GlassProgressBar(
+                            progress = null,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
+                        )
+                    }
                 }
-            }
-            if (!state.loaded) {
-                item {
-                    GlassSkeletonList(
-                        count = 4,
-                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.Small),
-                    )
+                if (!state.loaded) {
+                    item {
+                        GlassSkeletonList(
+                            count = 4,
+                            modifier = Modifier.fillMaxWidth().padding(top = Spacing.Small),
+                        )
+                    }
                 }
-            }
-            state.message?.let { message ->
-                item {
-                    GlassBanner(
-                        severity = GlassBannerSeverity.INFO,
-                        title = message,
-                        onDismiss = viewModel::dismissMessage,
-                    )
+                state.message?.let { message ->
+                    item {
+                        GlassBanner(
+                            severity = GlassBannerSeverity.INFO,
+                            title = message,
+                            onDismiss = viewModel::dismissMessage,
+                        )
+                    }
                 }
-            }
-            items(
-                items = state.folders,
-                key = { it.path },
-                contentType = { "storage_folder" },
-            ) { folder ->
-                FolderRow(folder, busy = state.busy, onClean = { viewModel.clean(folder.path) })
+                items(
+                    items = state.folders,
+                    key = { it.path },
+                    contentType = { "storage_folder" },
+                ) { folder ->
+                    FolderRow(folder, busy = state.busy, onClean = { viewModel.clean(folder.path) })
+                }
             }
         }
     }

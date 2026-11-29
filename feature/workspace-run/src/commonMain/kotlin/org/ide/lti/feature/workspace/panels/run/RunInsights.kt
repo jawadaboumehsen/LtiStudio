@@ -29,6 +29,7 @@ import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.feedback.GlassDialog
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -190,24 +191,30 @@ internal fun MarkdownDialog(title: String, markdown: String, problems: List<Stri
             GlassButton(onClick = onClose, variant = GlassButtonVariant.Text) { Text("Close") }
         },
     ) {
-        Column(
-            modifier = Modifier.heightIn(max = ComponentSize.MaxPanelHeight).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+        val scrollState = rememberScrollState()
+        GlassVerticalScrollBox(
+            scrollState = scrollState,
+            modifier = Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight),
         ) {
-            if (problems.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                if (problems.isNotEmpty()) {
+                    Text(
+                        "Needs a look: " + problems.joinToString("; "),
+                        style = GlassTheme.typography.bodySmall,
+                        color = GlassTheme.diagnosticColors.error,
+                    )
+                }
                 Text(
-                    "Needs a look: " + problems.joinToString("; "),
+                    markdown,
                     style = GlassTheme.typography.bodySmall,
-                    color = GlassTheme.diagnosticColors.error,
+                    fontFamily = codeFontFamily(),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("BuildReportText"),
                 )
             }
-            Text(
-                markdown,
-                style = GlassTheme.typography.bodySmall,
-                fontFamily = codeFontFamily(),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("BuildReportText"),
-            )
         }
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +56,7 @@ import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.GlassHorizontalDivider
 import org.ide.lti.core.designsystem.component.feedback.GlassBanner
 import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -232,65 +234,73 @@ private fun ProvisioningPreviewContent(
     plan: SetupPlan?,
     contextualError: String?,
 ) {
-    LazyColumn(
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = ComponentSize.MaxPanelHeight),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
     ) {
-        if (contextualError != null) {
-            item(key = "contextual_error") {
-                GlassBanner(
-                    severity = GlassBannerSeverity.ERROR,
-                    title = "Operation Warning / Error",
-                    description = contextualError,
-                )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        ) {
+            if (contextualError != null) {
+                item(key = "contextual_error") {
+                    GlassBanner(
+                        severity = GlassBannerSeverity.ERROR,
+                        title = "Operation Warning / Error",
+                        description = contextualError,
+                    )
+                }
             }
-        }
 
-        item(key = "target_subsystem") {
-            ProvisioningPreviewTargetBadge(targetDistro = plannedChanges.targetDistro, plan = plan)
-        }
-
-        if (plannedChanges.requiresElevation) {
-            item(key = "elevation_banner") {
-                val reason = plannedChanges.elevationReason
-                    ?: "sudo apt-get install / system configuration"
-                GlassBanner(
-                    severity = GlassBannerSeverity.WARNING,
-                    title = "Root / Sudo Elevation Required",
-                    description = "System packages or toolchain binaries require administrative permissions: $reason",
-                )
+            item(key = "target_subsystem") {
+                ProvisioningPreviewTargetBadge(targetDistro = plannedChanges.targetDistro, plan = plan)
             }
-        }
 
-        if (plannedChanges.packagesToInstall.isNotEmpty()) {
-            item(key = "packages_section") {
-                ProvisioningPreviewPackages(packages = plannedChanges.packagesToInstall)
+            if (plannedChanges.requiresElevation) {
+                item(key = "elevation_banner") {
+                    val reason = plannedChanges.elevationReason
+                        ?: "sudo apt-get install / system configuration"
+                    GlassBanner(
+                        severity = GlassBannerSeverity.WARNING,
+                        title = "Root / Sudo Elevation Required",
+                        description = "System packages or toolchain binaries require administrative " +
+                            "permissions: $reason",
+                    )
+                }
             }
-        }
 
-        if (plannedChanges.submodulesToSync.isNotEmpty()) {
-            item(key = "submodules_section") {
-                ProvisioningPreviewSubmodules(submodules = plannedChanges.submodulesToSync)
+            if (plannedChanges.packagesToInstall.isNotEmpty()) {
+                item(key = "packages_section") {
+                    ProvisioningPreviewPackages(packages = plannedChanges.packagesToInstall)
+                }
             }
-        }
 
-        if (plannedChanges.toolsToCompile.isNotEmpty()) {
-            item(key = "tools_to_compile_section") {
-                ProvisioningPreviewTools(tools = plannedChanges.toolsToCompile)
+            if (plannedChanges.submodulesToSync.isNotEmpty()) {
+                item(key = "submodules_section") {
+                    ProvisioningPreviewSubmodules(submodules = plannedChanges.submodulesToSync)
+                }
             }
-        }
 
-        if (plannedChanges.toolsToPublish.isNotEmpty()) {
-            item(key = "tools_to_publish_section") {
-                ProvisioningPreviewToolsToPublish(tools = plannedChanges.toolsToPublish)
+            if (plannedChanges.toolsToCompile.isNotEmpty()) {
+                item(key = "tools_to_compile_section") {
+                    ProvisioningPreviewTools(tools = plannedChanges.toolsToCompile)
+                }
             }
-        }
 
-        if (plannedChanges.isEmpty) {
-            item(key = "empty_changes_notice") {
-                ProvisioningPreviewEmptyNotice(plan = plan)
+            if (plannedChanges.toolsToPublish.isNotEmpty()) {
+                item(key = "tools_to_publish_section") {
+                    ProvisioningPreviewToolsToPublish(tools = plannedChanges.toolsToPublish)
+                }
+            }
+
+            if (plannedChanges.isEmpty) {
+                item(key = "empty_changes_notice") {
+                    ProvisioningPreviewEmptyNotice(plan = plan)
+                }
             }
         }
     }

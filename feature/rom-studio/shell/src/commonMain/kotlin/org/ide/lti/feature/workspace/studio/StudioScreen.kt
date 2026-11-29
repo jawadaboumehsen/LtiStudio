@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Memory
@@ -50,6 +51,7 @@ import org.ide.lti.core.designsystem.component.layout.IdeSubMenuItem
 import org.ide.lti.core.designsystem.component.layout.IdeSubMenuTabBar
 import org.ide.lti.core.designsystem.component.layout.resolveNavIcon
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIconsRomStages
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.FontSize
@@ -704,114 +706,121 @@ private fun StageObjectEditor(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(Spacing.Medium),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        item(key = "editor-placeholder-card") {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = Spacing.Large,
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(Spacing.Medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        ) {
+            item(key = "editor-placeholder-card") {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = Spacing.Large,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
                     ) {
-                        Icon(
-                            painter = stage.iconKey.painter(),
-                            contentDescription = stage.accessibleLabel,
-                            modifier = Modifier.size(IconSize.ActionCard),
-                            tint = MaterialTheme.colorScheme.primary,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                        ) {
+                            Icon(
+                                painter = stage.iconKey.painter(),
+                                contentDescription = stage.accessibleLabel,
+                                modifier = Modifier.size(IconSize.ActionCard),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column {
+                                Text(
+                                    text = "${stage.title} Editor: ${objectId ?: "Settings"}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                val position = PipelineStageSequence.ORDER.indexOf(stage.stageId) + 1
+                                Text(
+                                    text = "Pipeline Stage $position • Dedicated configuration editor placeholder",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(StrokeWidth.Hairline)
+                                .background(MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint)),
                         )
-                        Column {
-                            Text(
-                                text = "${stage.title} Editor: ${objectId ?: "Settings"}",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            val position = PipelineStageSequence.ORDER.indexOf(stage.stageId) + 1
-                            Text(
-                                text = "Pipeline Stage $position • Dedicated configuration editor placeholder",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(StrokeWidth.Hairline)
-                            .background(MaterialTheme.colorScheme.outline.copy(alpha = AlphaTokens.Faint)),
-                    )
+                        Text(
+                            text = "The dedicated editor components for stage ${stage.title} " +
+                                "(subobject: ${objectId ?: "default"}) are under active development. " +
+                                "Configuration parameters defined in this stage can be reviewed below.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
 
-                    Text(
-                        text = "The dedicated editor components for stage ${stage.title} " +
-                            "(subobject: ${objectId ?: "default"}) are under active development. " +
-                            "Configuration parameters defined in this stage can be reviewed below.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                    ) {
-                        GlassButton(
-                            onClick = {},
-                            enabled = false,
-                            variant = GlassButtonVariant.Standard,
-                            shape = GlassShapes.HazeCompact,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
                         ) {
-                            Text(
-                                "Execute Stage (Unavailable in Studio)",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                            GlassButton(
+                                onClick = {},
+                                enabled = false,
+                                variant = GlassButtonVariant.Standard,
+                                shape = GlassShapes.HazeCompact,
+                            ) {
+                                Text(
+                                    "Execute Stage (Unavailable in Studio)",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
 
-                        GlassButton(
-                            onClick = onSave,
-                            variant = GlassButtonVariant.Primary,
-                            shape = GlassShapes.HazeCompact,
-                        ) {
-                            Text("Save Draft", color = MaterialTheme.colorScheme.onSurface)
+                            GlassButton(
+                                onClick = onSave,
+                                variant = GlassButtonVariant.Primary,
+                                shape = GlassShapes.HazeCompact,
+                            ) {
+                                Text("Save Draft", color = MaterialTheme.colorScheme.onSurface)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        if (validationErrors.isNotEmpty()) {
-            item(key = "editor-validation-issues") {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = Spacing.Medium,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
-                        Text(
-                            text = "Validation Issues for ${objectId ?: "this object"}:",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = GlassTheme.diagnosticColors.error,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        validationErrors.forEach { err ->
+            if (validationErrors.isNotEmpty()) {
+                item(key = "editor-validation-issues") {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = Spacing.Medium,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
                             Text(
-                                text = "• [${err.fieldPath}] ${err.message}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                text = "Validation Issues for ${objectId ?: "this object"}:",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = GlassTheme.diagnosticColors.error,
+                                fontWeight = FontWeight.SemiBold,
                             )
-                            if (err.remediation != null) {
+                            validationErrors.forEach { err ->
                                 Text(
-                                    text = "  Remediation: ${err.remediation}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = "• [${err.fieldPath}] ${err.message}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                if (err.remediation != null) {
+                                    Text(
+                                        text = "  Remediation: ${err.remediation}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

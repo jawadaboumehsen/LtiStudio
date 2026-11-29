@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.setPlainText
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -156,22 +158,28 @@ private fun OpenOutput(log: WorkbenchLog, snapshot: OutputSnapshot, filter: LogL
         ) { Text("Clear", fontSize = FontSize.BodySmall) }
     }
     val monoFont = codeFontFamily()
-    LazyColumn(
-        state = list,
+    GlassVerticalScrollBox(
+        listState = list,
         reverseLayout = true,
-        modifier = Modifier.fillMaxWidth().height(ComponentSize.MinPanelHeight * 2).testTag("WorkbenchOutputLines"),
+        modifier = Modifier.fillMaxWidth().height(ComponentSize.MinPanelHeight * 2),
     ) {
-        items(
-            items = shown,
-            key = LogLine::id,
-            contentType = { "output_log_line" },
-        ) { entry ->
-            Text(
-                text = line(entry),
-                color = levelColor(entry.level),
-                fontSize = FontSize.Micro,
-                fontFamily = monoFont,
-            )
+        LazyColumn(
+            state = list,
+            reverseLayout = true,
+            modifier = Modifier.fillMaxSize().testTag("WorkbenchOutputLines"),
+        ) {
+            items(
+                items = shown,
+                key = LogLine::id,
+                contentType = { "output_log_line" },
+            ) { entry ->
+                Text(
+                    text = line(entry),
+                    color = levelColor(entry.level),
+                    fontSize = FontSize.Micro,
+                    fontFamily = monoFont,
+                )
+            }
         }
     }
 }

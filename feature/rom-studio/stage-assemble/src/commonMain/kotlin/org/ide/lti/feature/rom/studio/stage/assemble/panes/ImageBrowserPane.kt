@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,7 @@ import org.ide.lti.core.designsystem.component.inputs.TextFieldLeadingSlot
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
@@ -253,24 +255,31 @@ private fun EntryTable(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().testTag("ImageTreeLazyList"),
-                contentPadding = PaddingValues(vertical = Spacing.ExtraSmall),
-                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+            val listState = rememberLazyListState()
+            GlassVerticalScrollBox(
+                listState = listState,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                items(
-                    items = entries,
-                    key = { it.path },
-                    contentType = { "image_tree_entry" },
-                ) { entry ->
-                    EntryRow(
-                        entry = entry,
-                        ticked = entry.path in state.selected,
-                        focused = entry == state.focused,
-                        mark = marks[entry.path.trimEnd('/')],
-                        actions = actions,
-                        compact = compact,
-                    )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().testTag("ImageTreeLazyList"),
+                    contentPadding = PaddingValues(vertical = Spacing.ExtraSmall),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                ) {
+                    items(
+                        items = entries,
+                        key = { it.path },
+                        contentType = { "image_tree_entry" },
+                    ) { entry ->
+                        EntryRow(
+                            entry = entry,
+                            ticked = entry.path in state.selected,
+                            focused = entry == state.focused,
+                            mark = marks[entry.path.trimEnd('/')],
+                            actions = actions,
+                            compact = compact,
+                        )
+                    }
                 }
             }
         }
@@ -467,12 +476,32 @@ internal fun ImageFeedback(state: ImagePaneState, actions: ImagePaneActions) {
 
 @Composable
 internal fun ImagePanel(modifier: Modifier = Modifier, scroll: Boolean = false, content: @Composable () -> Unit) {
-    val scrollModifier = if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .ideShellCardSurface()
+    if (scroll) {
+        val scrollState = rememberScrollState()
+        GlassVerticalScrollBox(
+            scrollState = scrollState,
+            modifier = cardModifier,
+        ) {
+            ImagePanelColumn(
+                content = content,
+                modifier = Modifier.fillMaxWidth().verticalScroll(scrollState),
+            )
+        }
+    } else {
+        ImagePanelColumn(
+            content = content,
+            modifier = cardModifier,
+        )
+    }
+}
+
+@Composable
+private fun ImagePanelColumn(content: @Composable () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .ideShellCardSurface()
-            .then(scrollModifier),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
         content()

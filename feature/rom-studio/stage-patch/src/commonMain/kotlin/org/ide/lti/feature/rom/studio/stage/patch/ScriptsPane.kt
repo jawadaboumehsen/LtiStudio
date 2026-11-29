@@ -35,6 +35,7 @@ import org.ide.lti.core.designsystem.component.display.IdeHintText
 import org.ide.lti.core.designsystem.component.display.IdeSectionCard
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.GlassToggle
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
@@ -69,82 +70,89 @@ fun ScriptsPane(
     val errors = StageSettingsValidator.validateCustomization(settings).errors
         .filter { it.code == StageSettingsValidator.INVALID_SCRIPT }
 
-    Column(
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium)
-            .testTag("ScriptsPane"),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            .widthIn(max = GlassDimens.OverviewMaxContentWidth),
     ) {
-        saveError?.let { IdeHintText("Changes could not be saved. $it", color = GlassTheme.diagnosticColors.error) }
-        IdeSectionCard(title = "Scripts") {
-            IdeHintText(
-                "Shell scripts run on the work tree after the modules, top to bottom: \$1 is work/, \$2 the " +
-                    "workspace. Files a script adds are labelled as Android's build would: the ROM's own SELinux " +
-                    "rules and fs_config tables (else Android's defaults), then their folder. A script that exits " +
-                    "with an error stops the build.",
-            )
-            scripts.forEachIndexed { index, script ->
-                ScriptRow(
-                    script = script,
-                    selected = script.name == selected,
-                    first = index == 0,
-                    last = index == scripts.lastIndex,
-                    onSelect = { selected = script.name },
-                    onEnable = { on -> update(scripts.map { if (it === script) it.copy(enabled = on) else it }) },
-                    onMove = { by -> update(scripts.toMutableList().apply { add(index + by, removeAt(index)) }) },
-                    onDelete = { update(scripts - script) },
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium)
+                .testTag("ScriptsPane"),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        ) {
+            saveError?.let { IdeHintText("Changes could not be saved. $it", color = GlassTheme.diagnosticColors.error) }
+            IdeSectionCard(title = "Scripts") {
+                IdeHintText(
+                    "Shell scripts run on the work tree after the modules, top to bottom: \$1 is work/, \$2 the " +
+                        "workspace. Files a script adds are labelled as Android's build would: the ROM's own " +
+                        "SELinux rules and fs_config tables (else Android's defaults), then their folder. A " +
+                        "script that exits with an error stops the build.",
                 )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlassTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    placeholder = "New script name (letters, digits, _ and -)",
-                    modifier = Modifier.weight(1f).testTag("NewScriptName"),
-                )
-                GlassButton(
-                    onClick = {
-                        update(scripts + ProjectScript(newName.trim(), "#!/bin/sh\nset -e\nwork=\"\$1\"\n"))
-                        selected = newName.trim()
-                        newName = ""
-                    },
-                    enabled = newName.isNotBlank() && scripts.none { it.name == newName.trim() },
-                    variant = GlassButtonVariant.Standard,
-                ) { Text("Add", fontSize = FontSize.BodySmall) }
-            }
-            errors.forEach { IdeHintText(it.message, color = GlassTheme.diagnosticColors.error) }
-        }
-        scripts.firstOrNull { it.name == selected }?.let { script ->
-            IdeSectionCard(title = script.name) {
-                GlassCodeEditor(
-                    content = script.content,
-                    onContentChange = { text ->
-                        update(
-                            scripts.map { if (it === script) it.copy(content = text) else it },
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().height(ComponentSize.MaxPanelHeight).testTag("ScriptEditor"),
-                )
+                scripts.forEachIndexed { index, script ->
+                    ScriptRow(
+                        script = script,
+                        selected = script.name == selected,
+                        first = index == 0,
+                        last = index == scripts.lastIndex,
+                        onSelect = { selected = script.name },
+                        onEnable = { on -> update(scripts.map { if (it === script) it.copy(enabled = on) else it }) },
+                        onMove = { by -> update(scripts.toMutableList().apply { add(index + by, removeAt(index)) }) },
+                        onDelete = { update(scripts - script) },
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    GlassTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        placeholder = "New script name (letters, digits, _ and -)",
+                        modifier = Modifier.weight(1f).testTag("NewScriptName"),
+                    )
                     GlassButton(
-                        onClick = { onCheck(script.name) },
+                        onClick = {
+                            update(scripts + ProjectScript(newName.trim(), "#!/bin/sh\nset -e\nwork=\"\$1\"\n"))
+                            selected = newName.trim()
+                            newName = ""
+                        },
+                        enabled = newName.isNotBlank() && scripts.none { it.name == newName.trim() },
                         variant = GlassButtonVariant.Standard,
-                        modifier = Modifier.testTag("CheckScriptButton"),
-                    ) { Text("Check", fontSize = FontSize.BodySmall) }
-                    checks[script.name]?.let { result ->
-                        if (result == "ok") {
-                            IdeHintText("sh -n: no syntax error.")
-                        } else {
-                            IdeHintText(result, color = GlassTheme.diagnosticColors.error)
+                    ) { Text("Add", fontSize = FontSize.BodySmall) }
+                }
+                errors.forEach { IdeHintText(it.message, color = GlassTheme.diagnosticColors.error) }
+            }
+            scripts.firstOrNull { it.name == selected }?.let { script ->
+                IdeSectionCard(title = script.name) {
+                    GlassCodeEditor(
+                        content = script.content,
+                        onContentChange = { text ->
+                            update(
+                                scripts.map { if (it === script) it.copy(content = text) else it },
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().height(ComponentSize.MaxPanelHeight).testTag("ScriptEditor"),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassButton(
+                            onClick = { onCheck(script.name) },
+                            variant = GlassButtonVariant.Standard,
+                            modifier = Modifier.testTag("CheckScriptButton"),
+                        ) { Text("Check", fontSize = FontSize.BodySmall) }
+                        checks[script.name]?.let { result ->
+                            if (result == "ok") {
+                                IdeHintText("sh -n: no syntax error.")
+                            } else {
+                                IdeHintText(result, color = GlassTheme.diagnosticColors.error)
+                            }
                         }
                     }
                 }

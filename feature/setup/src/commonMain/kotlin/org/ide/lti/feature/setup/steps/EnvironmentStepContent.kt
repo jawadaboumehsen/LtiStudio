@@ -10,7 +10,6 @@
 package org.ide.lti.feature.setup.steps
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -48,6 +47,7 @@ import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.progress.GlassConsoleDrawer
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
 import org.ide.lti.core.designsystem.component.progress.GlassSpinner
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.icon.ideStatusSuccess
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -178,7 +178,9 @@ fun EnvironmentStepContent(
             activeOperation = activeOperation,
         )
 
-    Box(
+    val cockpitScrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = cockpitScrollState,
         modifier =
         modifier
             .widthIn(max = ComponentSize.SetupCockpitMaxWidth)
@@ -190,7 +192,7 @@ fun EnvironmentStepContent(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(cockpitScrollState)
                 .padding(
                     start = Spacing.ScreenHorizontal,
                     end = Spacing.ScreenHorizontal,

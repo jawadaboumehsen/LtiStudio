@@ -40,6 +40,7 @@ import org.ide.lti.core.common.utils.formatBytes
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.layout.GlassBackdrop
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.AccentColor
 import org.ide.lti.core.designsystem.theme.AppTheme
 import org.ide.lti.core.designsystem.theme.Appearance
@@ -424,42 +425,48 @@ fun LiveDiffInspectorBody(apkPath: String? = null) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        apkPath?.let { path ->
-            GlassChip(label = "APK: $path", selected = true)
-            (apkReport ?: "Reading its signers…").lines().forEach { PanelNote(it) }
-        }
-        val pair = props
-        if (pair != null) {
-            PropertyDiffViewer(
-                diffResult = remember(pair) { ConfigDiffEngine.computeDiff(pair.first, pair.second) },
-                snapshotName = "Stock firmware → ${workspace?.name ?: "work/"}",
-            )
-        } else {
-            propsNote?.let { PanelNote(it) }
-        }
-
-        val run = latestRun
-        if (run != null) {
-            // No log in this window: choosing a stage (or a step's logs) shows that stage's details.
-            var selectedStage by remember(run.id) { mutableStateOf<StageId?>(null) }
-            InteractiveBuildTimeline(
-                run = run,
-                selectedStageId = selectedStage,
-                onSelectStage = { selectedStage = it },
-                onJumpToLogs = { stage, _ -> selectedStage = stage },
-            )
-            sbomSummary?.let { summary ->
-                Text(
-                    text = summary,
-                    style = GlassTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        ) {
+            apkPath?.let { path ->
+                GlassChip(label = "APK: $path", selected = true)
+                (apkReport ?: "Reading its signers…").lines().forEach { PanelNote(it) }
+            }
+            val pair = props
+            if (pair != null) {
+                PropertyDiffViewer(
+                    diffResult = remember(pair) { ConfigDiffEngine.computeDiff(pair.first, pair.second) },
+                    snapshotName = "Stock firmware → ${workspace?.name ?: "work/"}",
                 )
+            } else {
+                propsNote?.let { PanelNote(it) }
+            }
+
+            val run = latestRun
+            if (run != null) {
+                // No log in this window: choosing a stage (or a step's logs) shows that stage's details.
+                var selectedStage by remember(run.id) { mutableStateOf<StageId?>(null) }
+                InteractiveBuildTimeline(
+                    run = run,
+                    selectedStageId = selectedStage,
+                    onSelectStage = { selectedStage = it },
+                    onJumpToLogs = { stage, _ -> selectedStage = stage },
+                )
+                sbomSummary?.let { summary ->
+                    Text(
+                        text = summary,
+                        style = GlassTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

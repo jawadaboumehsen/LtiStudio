@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import org.ide.lti.core.designsystem.component.layout.glassContainer
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.feature.workspace.studio.components.OverviewBreadcrumbHeader
@@ -58,121 +59,126 @@ fun WorkspaceOverview(
 ) {
     val scrollState = rememberScrollState()
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("WorkspaceOverview"),
-        contentAlignment = Alignment.TopCenter,
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .padding(
-                    start = Spacing.ExtraLarge,
-                    top = Spacing.Medium,
-                    end = Spacing.ExtraLarge,
-                    bottom = Spacing.ExtraExtraLarge * 2,
-                ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+                .fillMaxSize()
+                .testTag("WorkspaceOverview"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // 1. Content Header: Title, target context pill, and action buttons
-            val summary = state.targetSummary
-            OverviewBreadcrumbHeader(
-                title = state.workspaceTitle,
-                subtitle = state.subtitle,
-                onReload = onReload,
-                onAction = onAction,
-                targetLine = listOf(summary.deviceId, summary.channel)
-                    .filterIsInstance<DisplayValue.Available>().joinToString(" / ") { it.text },
-                targetDetail = (summary.revision as? DisplayValue.Available)?.text
-                    ?.let { "Device ${it.replace("rev ", "revision ")}" }.orEmpty(),
-            )
+            Column(
+                modifier = Modifier
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(
+                        start = Spacing.ExtraLarge,
+                        top = Spacing.Medium,
+                        end = Spacing.ExtraLarge,
+                        bottom = Spacing.ExtraExtraLarge * 2,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+            ) {
+                // 1. Content Header: Title, target context pill, and action buttons
+                val summary = state.targetSummary
+                OverviewBreadcrumbHeader(
+                    title = state.workspaceTitle,
+                    subtitle = state.subtitle,
+                    onReload = onReload,
+                    onAction = onAction,
+                    targetLine = listOf(summary.deviceId, summary.channel)
+                        .filterIsInstance<DisplayValue.Available>().joinToString(" / ") { it.text },
+                    targetDetail = (summary.revision as? DisplayValue.Available)?.text
+                        ?.let { "Device ${it.replace("rev ", "revision ")}" }.orEmpty(),
+                )
 
-            if (state.loadState == ContentLoadState.Loading) {
-                GlassLoadingPlaceholder("Loading workspace overview…")
-                return@Column
-            }
+                if (state.loadState == ContentLoadState.Loading) {
+                    GlassLoadingPlaceholder("Loading workspace overview…")
+                    return@Column
+                }
 
-            preflight?.invoke()
+                preflight?.invoke()
 
-            Layout(
-                modifier = Modifier.fillMaxWidth().glassContainer(),
-                content = {
-                    Box(modifier = Modifier.layoutId(OVERVIEW_CHECKLIST_ID)) {
-                        ReadinessChecklistSection(
-                            items = state.readinessItems,
-                            reviewCount = state.reviewCount,
-                            onAction = onAction,
-                            modifier = Modifier.fillMaxWidth(),
+                Layout(
+                    modifier = Modifier.fillMaxWidth().glassContainer(),
+                    content = {
+                        Box(modifier = Modifier.layoutId(OVERVIEW_CHECKLIST_ID)) {
+                            ReadinessChecklistSection(
+                                items = state.readinessItems,
+                                reviewCount = state.reviewCount,
+                                onAction = onAction,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        Box(modifier = Modifier.layoutId(OVERVIEW_TARGET_ID)) {
+                            TargetProfileCard(
+                                summary = state.targetSummary,
+                                onEditProfile = onEditProfile,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    },
+                ) { measurables, constraints ->
+                    val gapPx = Spacing.Medium.roundToPx()
+                    val targetCardWidthPx = GlassDimens.OverviewTargetCardWidth.roundToPx()
+                    val textScale = fontScale.coerceAtLeast(1f)
+                    val sideBySide = constraints.hasBoundedWidth &&
+                        constraints.maxWidth.toDp() >= GlassDimens.OverviewTwoColumnMinWidth * textScale
+                    val checklistMeasurable = measurables.first { it.layoutId == OVERVIEW_CHECKLIST_ID }
+                    val profileMeasurable = measurables.first { it.layoutId == OVERVIEW_TARGET_ID }
+
+                    if (sideBySide) {
+                        val rightWidth = targetCardWidthPx.coerceAtMost(constraints.maxWidth)
+                        val leftWidth = (constraints.maxWidth - rightWidth - gapPx).coerceAtLeast(0)
+                        val leftPlaceable = checklistMeasurable.measure(
+                            constraints.copy(minWidth = leftWidth, maxWidth = leftWidth, minHeight = 0),
                         )
-                    }
-
-                    Box(modifier = Modifier.layoutId(OVERVIEW_TARGET_ID)) {
-                        TargetProfileCard(
-                            summary = state.targetSummary,
-                            onEditProfile = onEditProfile,
-                            modifier = Modifier.fillMaxWidth(),
+                        val rightPlaceable = profileMeasurable.measure(
+                            constraints.copy(minWidth = rightWidth, maxWidth = rightWidth, minHeight = 0),
                         )
-                    }
-                },
-            ) { measurables, constraints ->
-                val gapPx = Spacing.Medium.roundToPx()
-                val targetCardWidthPx = GlassDimens.OverviewTargetCardWidth.roundToPx()
-                val textScale = fontScale.coerceAtLeast(1f)
-                val sideBySide = constraints.hasBoundedWidth &&
-                    constraints.maxWidth.toDp() >= GlassDimens.OverviewTwoColumnMinWidth * textScale
-                val checklistMeasurable = measurables.first { it.layoutId == OVERVIEW_CHECKLIST_ID }
-                val profileMeasurable = measurables.first { it.layoutId == OVERVIEW_TARGET_ID }
-
-                if (sideBySide) {
-                    val rightWidth = targetCardWidthPx.coerceAtMost(constraints.maxWidth)
-                    val leftWidth = (constraints.maxWidth - rightWidth - gapPx).coerceAtLeast(0)
-                    val leftPlaceable = checklistMeasurable.measure(
-                        constraints.copy(minWidth = leftWidth, maxWidth = leftWidth, minHeight = 0),
-                    )
-                    val rightPlaceable = profileMeasurable.measure(
-                        constraints.copy(minWidth = rightWidth, maxWidth = rightWidth, minHeight = 0),
-                    )
-                    val totalHeight = maxOf(leftPlaceable.height, rightPlaceable.height)
-                        .coerceIn(constraints.minHeight, constraints.maxHeight)
-                    layout(constraints.maxWidth, totalHeight) {
-                        leftPlaceable.placeRelative(0, 0)
-                        rightPlaceable.placeRelative(leftWidth + gapPx, 0)
-                    }
-                } else {
-                    val stackedConstraints = constraints.copy(
-                        minWidth = constraints.maxWidth,
-                        maxWidth = constraints.maxWidth,
-                        minHeight = 0,
-                    )
-                    val topPlaceable = checklistMeasurable.measure(stackedConstraints)
-                    val bottomPlaceable = profileMeasurable.measure(stackedConstraints)
-                    val totalHeight = (topPlaceable.height + gapPx + bottomPlaceable.height)
-                        .coerceIn(constraints.minHeight, constraints.maxHeight)
-                    layout(constraints.maxWidth, totalHeight) {
-                        topPlaceable.placeRelative(0, 0)
-                        bottomPlaceable.placeRelative(0, topPlaceable.height + gapPx)
+                        val totalHeight = maxOf(leftPlaceable.height, rightPlaceable.height)
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(constraints.maxWidth, totalHeight) {
+                            leftPlaceable.placeRelative(0, 0)
+                            rightPlaceable.placeRelative(leftWidth + gapPx, 0)
+                        }
+                    } else {
+                        val stackedConstraints = constraints.copy(
+                            minWidth = constraints.maxWidth,
+                            maxWidth = constraints.maxWidth,
+                            minHeight = 0,
+                        )
+                        val topPlaceable = checklistMeasurable.measure(stackedConstraints)
+                        val bottomPlaceable = profileMeasurable.measure(stackedConstraints)
+                        val totalHeight = (topPlaceable.height + gapPx + bottomPlaceable.height)
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(constraints.maxWidth, totalHeight) {
+                            topPlaceable.placeRelative(0, 0)
+                            bottomPlaceable.placeRelative(0, topPlaceable.height + gapPx)
+                        }
                     }
                 }
+
+                // 3. Prominent CTA bar
+                OverviewCallToAction(
+                    buildState = state.buildState,
+                    nextAction = state.nextAction,
+                    onAction = onAction,
+                )
+
+                // 4. Recent activity feed
+                RecentActivitySection(
+                    activities = state.recentActivity,
+                    onOpenHistory = onOpenHistory,
+                    onAction = onAction,
+                )
+
+                Spacer(modifier = Modifier.height(Spacing.Large))
             }
-
-            // 3. Prominent CTA bar
-            OverviewCallToAction(
-                buildState = state.buildState,
-                nextAction = state.nextAction,
-                onAction = onAction,
-            )
-
-            // 4. Recent activity feed
-            RecentActivitySection(
-                activities = state.recentActivity,
-                onOpenHistory = onOpenHistory,
-                onAction = onAction,
-            )
-
-            Spacer(modifier = Modifier.height(Spacing.Large))
         }
     }
 }

@@ -74,6 +74,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.launch
 import org.ide.lti.core.designsystem.component.layout.glassContainer
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
+import org.ide.lti.core.designsystem.component.scroll.GlassHorizontalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -207,32 +208,34 @@ private fun MacOsSingleRowSegmentedTrack(
     val reducedMotion = GlassTheme.reducedMotionPolicy == GlassReducedMotionPolicy.Reduced
 
     Box(modifier = modifier.macOsTrackSurface(shape = GlassShapes.Pill)) {
-        Row(
-            modifier = Modifier
-                .horizontalScroll(scrollState)
-                .wheelScrollsRow(scrollState)
-                .padding(Spacing.ExtraExtraSmall),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
-        ) {
-            items.forEachIndexed { index, item ->
-                if (index > 0) {
-                    val left = items[index - 1]
-                    val visible = left.id != selectedId &&
-                        item.id != selectedId &&
-                        hoveredIndex != index - 1 &&
-                        hoveredIndex != index
-                    MacOsSegmentDivider(visible = visible, reducedMotion = reducedMotion)
-                }
+        GlassHorizontalScrollBox(scrollState = scrollState) {
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(scrollState)
+                    .wheelScrollsRow(scrollState)
+                    .padding(Spacing.ExtraExtraSmall),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
+            ) {
+                items.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        val left = items[index - 1]
+                        val visible = left.id != selectedId &&
+                            item.id != selectedId &&
+                            hoveredIndex != index - 1 &&
+                            hoveredIndex != index
+                        MacOsSegmentDivider(visible = visible, reducedMotion = reducedMotion)
+                    }
 
-                MacOsSegmentedPill(
-                    item = item,
-                    selected = item.id == selectedId,
-                    shape = GlassShapes.Pill,
-                    hazeShape = GlassShapes.HazeCapsule,
-                    onHoverChanged = { hovered -> onHoveredIndexChange(index, hovered) },
-                    onClick = { onSelect(item.id) },
-                )
+                    MacOsSegmentedPill(
+                        item = item,
+                        selected = item.id == selectedId,
+                        shape = GlassShapes.Pill,
+                        hazeShape = GlassShapes.HazeCapsule,
+                        onHoverChanged = { hovered -> onHoveredIndexChange(index, hovered) },
+                        onClick = { onSelect(item.id) },
+                    )
+                }
             }
         }
     }

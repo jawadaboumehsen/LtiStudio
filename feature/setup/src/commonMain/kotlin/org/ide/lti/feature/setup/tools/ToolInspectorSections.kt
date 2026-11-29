@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import org.ide.lti.core.designsystem.component.actions.GlassSecondaryButton
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassShapes
@@ -227,63 +229,70 @@ internal fun InstalledVersionsSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(
+            val installedListState = rememberLazyListState()
+            GlassVerticalScrollBox(
+                listState = installedListState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = ComponentSize.MinPanelWidth),
-                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
             ) {
-                items(
-                    items = currentGroup.installed,
-                    key = { it.id },
-                    contentType = { "InstalledVersionItem" },
-                ) { v ->
-                    val isCurrent = v.id == currentGroup.current?.id
-                    val isVersionSelected = selectedVersionId == v.id
-                    GlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectableBorder(isVersionSelected)
-                            .clip(GlassShapes.Card)
-                            .clickable(enabled = !isInstalling) {
-                                state.selectInstalledVersion(v.id)
-                            },
-                        contentPadding = Spacing.Small,
-                    ) {
-                        Row(
+                LazyColumn(
+                    state = installedListState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                ) {
+                    items(
+                        items = currentGroup.installed,
+                        key = { it.id },
+                        contentType = { "InstalledVersionItem" },
+                    ) { v ->
+                        val isCurrent = v.id == currentGroup.current?.id
+                        val isVersionSelected = selectedVersionId == v.id
+                        GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .selectableBorder(isVersionSelected)
+                                .clip(GlassShapes.Card)
+                                .clickable(enabled = !isInstalling) {
+                                    state.selectInstalledVersion(v.id)
+                                },
+                            contentPadding = Spacing.Small,
                         ) {
-                            Text(
-                                text = v.id,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = codeFontFamily(),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (isCurrent) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
                                 Text(
-                                    text = "in use",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    text = v.id,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = codeFontFamily(),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            } else {
-                                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
-                                    InspectorSecondaryButton(
-                                        text = "Use",
-                                        onClick = { state.use(v.id) },
-                                        enabled = state.canUseVersion(v.id),
+                                if (isCurrent) {
+                                    Text(
+                                        text = "in use",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
                                     )
-                                    InspectorSecondaryButton(
-                                        text = "Remove",
-                                        onClick = { state.remove(v.id) },
-                                        enabled = state.canRemoveVersion(v.id),
-                                    )
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                                        InspectorSecondaryButton(
+                                            text = "Use",
+                                            onClick = { state.use(v.id) },
+                                            enabled = state.canUseVersion(v.id),
+                                        )
+                                        InspectorSecondaryButton(
+                                            text = "Remove",
+                                            onClick = { state.remove(v.id) },
+                                            enabled = state.canRemoveVersion(v.id),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -301,67 +310,74 @@ internal fun CuratedReleasesSection(
     selectedVersionId: String?,
     isInstalling: Boolean,
 ) {
-    LazyColumn(
+    val releasesListState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = releasesListState,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = ComponentSize.MinPanelWidth),
-        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
     ) {
-        items(
-            items = state.curatedReleases,
-            key = { it.version },
-            contentType = { "CuratedRelease" },
-        ) { rel ->
-            val isInstalled = currentGroup.installed.any { it.id == rel.version && it.intact }
-            val isSelected = selectedVersionId == rel.version
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableBorder(isSelected)
-                    .clip(GlassShapes.Card)
-                    .clickable(enabled = !isInstalling) {
-                        state.selectTargetVersion(rel.version)
-                    },
-                contentPadding = Spacing.Small,
-            ) {
-                Row(
+        LazyColumn(
+            state = releasesListState,
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+        ) {
+            items(
+                items = state.curatedReleases,
+                key = { it.version },
+                contentType = { "CuratedRelease" },
+            ) { rel ->
+                val isInstalled = currentGroup.installed.any { it.id == rel.version && it.intact }
+                val isSelected = selectedVersionId == rel.version
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .selectableBorder(isSelected)
+                        .clip(GlassShapes.Card)
+                        .clickable(enabled = !isInstalling) {
+                            state.selectTargetVersion(rel.version)
+                        },
+                    contentPadding = Spacing.Small,
                 ) {
-                    Column {
-                        Text(
-                            text = rel.version,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                            fontFamily = codeFontFamily(),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = if (isInstalled) "Checksum verified" else "Checksum verified on install",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column {
+                            Text(
+                                text = rel.version,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                fontFamily = codeFontFamily(),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = if (isInstalled) "Checksum verified" else "Checksum verified on install",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        InspectorSecondaryButton(
+                            text = if (isInstalled) "Use" else "Install & use",
+                            onClick = {
+                                if (isInstalled) {
+                                    state.use(rel.version)
+                                } else {
+                                    state.installAndUse(
+                                        ResolvedSource.Release(
+                                            version = rel.version,
+                                            url = rel.url,
+                                            sha256 = rel.sha256,
+                                            member = rel.archiveMember,
+                                        ),
+                                    )
+                                }
+                            },
+                            enabled = !isInstalling,
                         )
                     }
-                    InspectorSecondaryButton(
-                        text = if (isInstalled) "Use" else "Install & use",
-                        onClick = {
-                            if (isInstalled) {
-                                state.use(rel.version)
-                            } else {
-                                state.installAndUse(
-                                    ResolvedSource.Release(
-                                        version = rel.version,
-                                        url = rel.url,
-                                        sha256 = rel.sha256,
-                                        member = rel.archiveMember,
-                                    ),
-                                )
-                            }
-                        },
-                        enabled = !isInstalling,
-                    )
                 }
             }
         }

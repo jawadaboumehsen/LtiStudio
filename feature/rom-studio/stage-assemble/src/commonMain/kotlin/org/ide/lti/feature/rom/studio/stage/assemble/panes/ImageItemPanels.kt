@@ -41,6 +41,7 @@ import org.ide.lti.core.designsystem.component.navigation.GlassDropdownMenu
 import org.ide.lti.core.designsystem.component.navigation.GlassDropdownMenuHeader
 import org.ide.lti.core.designsystem.component.navigation.GlassDropdownMenuItem
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.codeFontFamily
@@ -161,22 +162,29 @@ internal fun ItemDetails(
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
 ) {
-    Column(
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
         modifier = modifier
             .fillMaxHeight()
-            .ideShellCardSurface()
-            .verticalScroll(rememberScrollState())
-            .testTag("ImageItemDetails"),
-        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+            .ideShellCardSurface(),
     ) {
-        if (onClose != null) {
-            GlassButton(onClick = onClose, variant = GlassButtonVariant.Text) {
-                Text("Browser controls")
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(scrollState)
+                .testTag("ImageItemDetails"),
+            verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+        ) {
+            if (onClose != null) {
+                GlassButton(onClick = onClose, variant = GlassButtonVariant.Text) {
+                    Text("Browser controls")
+                }
             }
+            ItemFacts(entry, state)
+            if (state.image != null) ReadFromImage(entry) else RecordedForBuild(state)
+            ItemOperations(entry, state, actions)
         }
-        ItemFacts(entry, state)
-        if (state.image != null) ReadFromImage(entry) else RecordedForBuild(state)
-        ItemOperations(entry, state, actions)
     }
 }
 

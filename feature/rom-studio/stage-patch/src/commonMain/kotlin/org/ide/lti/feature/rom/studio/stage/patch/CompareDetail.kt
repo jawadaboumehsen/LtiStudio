@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import org.ide.lti.core.designsystem.component.display.IdeHintText
 import org.ide.lti.core.designsystem.component.display.IdeMonoText
 import org.ide.lti.core.designsystem.component.display.IdeSectionCard
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -78,8 +80,17 @@ private fun TextDiff(lines: List<String>?) {
 /** `- old` / `+ new` lines, coloured. */
 @Composable
 private fun DiffLines(lines: List<String>, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight)) {
-        items(lines, contentType = { "diff_line" }) { line -> IdeMonoText(line, color = lineColor(line)) }
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight),
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxWidth(),
+        ) {
+            items(lines, contentType = { "diff_line" }) { line -> IdeMonoText(line, color = lineColor(line)) }
+        }
     }
 }
 
@@ -117,9 +128,18 @@ internal fun CodeDiff(code: CodePackageDiff, entries: ArchiveDiff?, signatures: 
     val real = code.realChanges
     val renumbered = remember(code) { code.methodDifferences.filter { it.renumberedOnly } }
     CodeDexAndMethodSummary(code = code, entries = entries, real = real, renumberedCount = renumbered.size)
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight).testTag("CompareMethods")) {
-        items(real, contentType = { "method_diff" }) { m ->
-            MethodRow(m, open = openMethod == m) { openMethod = if (openMethod == m) null else m }
+    val methodsListState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = methodsListState,
+        modifier = Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight),
+    ) {
+        LazyColumn(
+            state = methodsListState,
+            modifier = Modifier.fillMaxWidth().testTag("CompareMethods"),
+        ) {
+            items(real, contentType = { "method_diff" }) { m ->
+                MethodRow(m, open = openMethod == m) { openMethod = if (openMethod == m) null else m }
+            }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {

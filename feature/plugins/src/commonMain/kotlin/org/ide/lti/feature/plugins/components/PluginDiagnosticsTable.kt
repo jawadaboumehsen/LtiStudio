@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -57,17 +60,24 @@ fun PluginDiagnosticsTable(diagnostics: List<AuthorDiagnostic>, modifier: Modifi
         if (diagnostics.isEmpty()) {
             DiagnosticEmptyState()
         } else {
-            LazyColumn(
+            val listState = rememberLazyListState()
+            GlassVerticalScrollBox(
+                listState = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ComponentSize.ActionCardHeight * 2),
             ) {
-                itemsIndexed(
-                    items = diagnostics,
-                    key = { idx, diag -> "$idx:${diag.severity}:${diag.message}" },
-                    contentType = { _, _ -> "diagnostic_row" },
-                ) { idx, diag ->
-                    DiagnosticTableRow(idx = idx, diag = diag)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(
+                        items = diagnostics,
+                        key = { idx, diag -> "$idx:${diag.severity}:${diag.message}" },
+                        contentType = { _, _ -> "diagnostic_row" },
+                    ) { idx, diag ->
+                        DiagnosticTableRow(idx = idx, diag = diag)
+                    }
                 }
             }
         }

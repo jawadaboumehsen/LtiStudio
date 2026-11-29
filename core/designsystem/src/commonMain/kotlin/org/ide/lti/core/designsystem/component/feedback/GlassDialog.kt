@@ -42,6 +42,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 import org.ide.lti.core.designsystem.component.moments.MomentActivityIndicator
 import org.ide.lti.core.designsystem.component.moments.MomentActivityStyle
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassShapes
@@ -134,11 +135,22 @@ fun GlassDialog(
                         Spacer(modifier = Modifier.height(Spacing.Medium))
                     }
 
-                    val bodyModifier = if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier
-                    Column(modifier = Modifier.weight(1f, fill = false).fillMaxWidth().then(bodyModifier)) {
-                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                            content()
+                    if (scrollContent) {
+                        val bodyScrollState = rememberScrollState()
+                        GlassVerticalScrollBox(
+                            scrollState = bodyScrollState,
+                            modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                        ) {
+                            DialogBodyColumn(
+                                modifier = Modifier.fillMaxWidth().verticalScroll(bodyScrollState),
+                                content = content,
+                            )
                         }
+                    } else {
+                        DialogBodyColumn(
+                            modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                            content = content,
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(Spacing.DialogPadding))
@@ -154,6 +166,15 @@ fun GlassDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DialogBodyColumn(content: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+            content()
         }
     }
 }

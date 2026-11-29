@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.layout.GlassRole
 import org.ide.lti.core.designsystem.component.layout.glassContainer
 import org.ide.lti.core.designsystem.component.layout.glassSurface
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassShapes
@@ -105,22 +107,30 @@ fun BootloopCopilotSheet(
                 )
             }
         } else {
-            LazyColumn(
+            val listState = rememberLazyListState()
+            GlassVerticalScrollBox(
+                listState = listState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = ComponentSize.DialogDefaultHeight)
-                    .glassContainer(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.SmallMedium),
+                    .heightIn(max = ComponentSize.DialogDefaultHeight),
             ) {
-                items(
-                    items = diagnoses,
-                    key = { it.id },
-                    contentType = { "diagnosis_item" },
-                ) { item ->
-                    DiagnosisItem(
-                        diagnosis = item,
-                        onCopyRule = copyToClipboard,
-                    )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassContainer(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.SmallMedium),
+                ) {
+                    items(
+                        items = diagnoses,
+                        key = { it.id },
+                        contentType = { "diagnosis_item" },
+                    ) { item ->
+                        DiagnosisItem(
+                            diagnosis = item,
+                            onCopyRule = copyToClipboard,
+                        )
+                    }
                 }
             }
         }

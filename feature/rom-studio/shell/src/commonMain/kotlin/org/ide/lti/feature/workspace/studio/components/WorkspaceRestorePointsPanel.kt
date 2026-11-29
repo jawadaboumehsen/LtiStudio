@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -57,59 +59,66 @@ fun WorkspaceRestorePointsPanel(
     modifier: Modifier = Modifier,
     restoreOperation: String? = null,
 ) {
-    Box(
-        modifier = modifier.fillMaxSize().testTag("WorkspaceRestorePointsPanel"),
-        contentAlignment = Alignment.TopCenter,
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        Box(
+            modifier = Modifier.fillMaxSize().testTag("WorkspaceRestorePointsPanel"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            item {
-                HeaderCard(
-                    totalCount = restoreIndex.items.size,
-                    availableCount = restoreIndex.items.count { it.state == RestorePointState.Available },
-                    onRefresh = onRefresh,
-                    busy = restoreOperation != null,
-                )
-                if (restoreOperation != null && restoreIndex.items.isNotEmpty()) {
-                    GlassLoadingStatus(restoreOperation)
-                    GlassProgressBar(
-                        progress = null,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
-                    )
-                }
-            }
-
-            if (restoreMessage != null) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
                 item {
-                    GlassBanner(
-                        severity = GlassBannerSeverity.SUCCESS,
-                        title = restoreMessage,
-                    )
-                }
-            }
-
-            if (restoreOperation != null && restoreIndex.items.isEmpty()) {
-                item { GlassLoadingPlaceholder(restoreOperation) }
-            } else if (restoreIndex.items.isEmpty()) {
-                item {
-                    EmptyCard()
-                }
-            } else {
-                items(
-                    items = restoreIndex.items,
-                    key = { it.id },
-                    contentType = { "restore_point" },
-                ) { point ->
-                    RestorePointCard(
-                        point = point,
-                        onRestore = { onRestoreOne(point.id) },
+                    HeaderCard(
+                        totalCount = restoreIndex.items.size,
+                        availableCount = restoreIndex.items.count { it.state == RestorePointState.Available },
+                        onRefresh = onRefresh,
                         busy = restoreOperation != null,
                     )
+                    if (restoreOperation != null && restoreIndex.items.isNotEmpty()) {
+                        GlassLoadingStatus(restoreOperation)
+                        GlassProgressBar(
+                            progress = null,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
+                        )
+                    }
+                }
+
+                if (restoreMessage != null) {
+                    item {
+                        GlassBanner(
+                            severity = GlassBannerSeverity.SUCCESS,
+                            title = restoreMessage,
+                        )
+                    }
+                }
+
+                if (restoreOperation != null && restoreIndex.items.isEmpty()) {
+                    item { GlassLoadingPlaceholder(restoreOperation) }
+                } else if (restoreIndex.items.isEmpty()) {
+                    item {
+                        EmptyCard()
+                    }
+                } else {
+                    items(
+                        items = restoreIndex.items,
+                        key = { it.id },
+                        contentType = { "restore_point" },
+                    ) { point ->
+                        RestorePointCard(
+                            point = point,
+                            onRestore = { onRestoreOne(point.id) },
+                            busy = restoreOperation != null,
+                        )
+                    }
                 }
             }
         }

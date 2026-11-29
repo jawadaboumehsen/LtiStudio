@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import org.ide.lti.core.designsystem.component.inputs.TextFieldConfig
 import org.ide.lti.core.designsystem.component.inputs.TextFieldState
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -72,50 +74,57 @@ fun MetadataEditor(
 ) {
     val errors = validationErrors.filter { it.fieldPath.startsWith("release.") || !it.fieldPath.contains('.') }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("MetadataEditor"),
-        contentAlignment = Alignment.TopCenter,
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                .fillMaxSize()
+                .testTag("MetadataEditor"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            saveError?.let { message ->
-                item {
-                    Text("Changes could not be saved. $message", color = GlassTheme.diagnosticColors.error)
-                }
-            }
-            when (selectedObjectId.lowercase()) {
-                "ota-url", "ota_url" -> item {
-                    OtaCard(settings, errors, dirtyPaths, onChange)
-                }
-
-                "changelog" -> item {
-                    ChangelogCard(settings, errors, dirtyPaths, onChange, onDraftChangelog, draftLoading)
-                }
-
-                "compatibility" -> item {
-                    CompatibilityCard(target, dirtyPaths)
-                }
-
-                "manifest-preview", "manifest_preview" -> item {
-                    if (manifestLoading) {
-                        GlassLoadingPlaceholder("Loading the release manifest…")
-                    } else {
-                        ManifestCard(manifest)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                saveError?.let { message ->
+                    item {
+                        Text("Changes could not be saved. $message", color = GlassTheme.diagnosticColors.error)
                     }
                 }
+                when (selectedObjectId.lowercase()) {
+                    "ota-url", "ota_url" -> item {
+                        OtaCard(settings, errors, dirtyPaths, onChange)
+                    }
 
-                else -> item {
-                    IdentityCard(settings, target, dirtyPaths, onChange)
+                    "changelog" -> item {
+                        ChangelogCard(settings, errors, dirtyPaths, onChange, onDraftChangelog, draftLoading)
+                    }
+
+                    "compatibility" -> item {
+                        CompatibilityCard(target, dirtyPaths)
+                    }
+
+                    "manifest-preview", "manifest_preview" -> item {
+                        if (manifestLoading) {
+                            GlassLoadingPlaceholder("Loading the release manifest…")
+                        } else {
+                            ManifestCard(manifest)
+                        }
+                    }
+
+                    else -> item {
+                        IdentityCard(settings, target, dirtyPaths, onChange)
+                    }
                 }
+                item { Diagnostics(errors) }
             }
-            item { Diagnostics(errors) }
         }
     }
 }

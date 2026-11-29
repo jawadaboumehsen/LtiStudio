@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.IconSize
@@ -82,28 +84,40 @@ fun GlassCommandPalette(isOpen: Boolean, onDismissRequest: () -> Unit, commands:
                     placeholder = "Type a command...",
                     modifier = Modifier.fillMaxWidth().padding(Spacing.Small),
                 )
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    grouped.forEach { (category, items) ->
-                        item(
-                            key = "header_${category.name}",
-                            contentType = "category_header",
-                        ) {
-                            Text(
-                                text = category.displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
-                            )
-                        }
-                        items(
-                            items = items,
-                            key = { it.id },
-                            contentType = { "command_item" },
-                        ) { command ->
-                            CommandRow(command = command, onExecute = {
-                                command.onExecute()
-                                onDismissRequest()
-                            })
+                val listState = rememberLazyListState()
+                GlassVerticalScrollBox(
+                    listState = listState,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        grouped.forEach { (category, items) ->
+                            item(
+                                key = "header_${category.name}",
+                                contentType = "category_header",
+                            ) {
+                                Text(
+                                    text = category.displayName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(
+                                        horizontal = Spacing.Medium,
+                                        vertical = Spacing.ExtraSmall,
+                                    ),
+                                )
+                            }
+                            items(
+                                items = items,
+                                key = { it.id },
+                                contentType = { "command_item" },
+                            ) { command ->
+                                CommandRow(command = command, onExecute = {
+                                    command.onExecute()
+                                    onDismissRequest()
+                                })
+                            }
                         }
                     }
                 }

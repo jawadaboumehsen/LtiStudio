@@ -38,6 +38,7 @@ import org.ide.lti.core.designsystem.component.layout.IdeNavigatorPanel
 import org.ide.lti.core.designsystem.component.layout.IdeRightRail
 import org.ide.lti.core.designsystem.component.layout.IdeStatusBar
 import org.ide.lti.core.designsystem.component.moments.UiMomentsGallery
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.AppTheme
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
@@ -176,39 +177,44 @@ fun SettingsScreenContent(
                         appearanceScrollState?.takeIf { selectedCategory == SettingsCategory.Appearance }
                             ?: rememberScrollState()
                     }
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(
-                                start = Spacing.ScreenHorizontal,
-                                top = Spacing.ScreenVertical,
-                                end = Spacing.ScreenHorizontal,
-                                bottom = Spacing.ScreenVertical + Spacing.ExtraExtraLarge * 2,
-                            ),
+                    GlassVerticalScrollBox(
+                        scrollState = scrollState,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        val stackSections = maxWidth < GlassDimens.SettingsTwoColumnMinWidth * density.fontScale
-                        when (selectedCategory) {
-                            SettingsCategory.Appearance -> {
-                                AppearanceSettingsPane(
-                                    appSettingsState = appSettingsState,
-                                    stackSections = stackSections,
-                                    onRestoreDefaults = {
-                                        appSettingsState.theme = AppSettingsState.THEME_BLUE
-                                        appSettingsState.effectsEnabled = true
-                                        appSettingsState.reducedMotion = false
-                                        appSettingsState.appearance = AppearanceSettings()
-                                    },
-                                )
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                                .padding(
+                                    start = Spacing.ScreenHorizontal,
+                                    top = Spacing.ScreenVertical,
+                                    end = Spacing.ScreenHorizontal,
+                                    bottom = Spacing.ScreenVertical + Spacing.ExtraExtraLarge * 2,
+                                ),
+                        ) {
+                            val stackSections = maxWidth < GlassDimens.SettingsTwoColumnMinWidth * density.fontScale
+                            when (selectedCategory) {
+                                SettingsCategory.Appearance -> {
+                                    AppearanceSettingsPane(
+                                        appSettingsState = appSettingsState,
+                                        stackSections = stackSections,
+                                        onRestoreDefaults = {
+                                            appSettingsState.theme = AppSettingsState.THEME_BLUE
+                                            appSettingsState.effectsEnabled = true
+                                            appSettingsState.reducedMotion = false
+                                            appSettingsState.appearance = AppearanceSettings()
+                                        },
+                                    )
+                                }
+                                SettingsCategory.About -> {
+                                    AboutSettingsPane(
+                                        environment = environment,
+                                        stackSections = stackSections,
+                                        onOpenFolder = { path -> scope.launch { environmentPort?.openFolder(path) } },
+                                    )
+                                }
+                                SettingsCategory.MotionLab -> Unit
                             }
-                            SettingsCategory.About -> {
-                                AboutSettingsPane(
-                                    environment = environment,
-                                    stackSections = stackSections,
-                                    onOpenFolder = { path -> scope.launch { environmentPort?.openFolder(path) } },
-                                )
-                            }
-                            SettingsCategory.MotionLab -> Unit
                         }
                     }
                 }

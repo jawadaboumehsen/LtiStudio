@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import org.ide.lti.core.designsystem.component.progress.GlassConsoleDrawer
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.pipeline.PipelineStageSequence
@@ -170,23 +172,30 @@ private fun RunMasterList(
     onDeleteRun: (BuildRun) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
-        items(
-            items = uiState.runs,
-            key = { it.id },
-            contentType = { "run_history_item" },
-        ) { run ->
-            val isSelected = run.id == uiState.selectedRun?.id
-            RunListItemCard(
-                run = run,
-                deviceCheck = uiState.deviceChecks[run.id],
-                isSelected = isSelected,
-                onSelect = { onSelectRun(run) },
-                onDelete = { onDeleteRun(run) },
-            )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+        ) {
+            items(
+                items = uiState.runs,
+                key = { it.id },
+                contentType = { "run_history_item" },
+            ) { run ->
+                val isSelected = run.id == uiState.selectedRun?.id
+                RunListItemCard(
+                    run = run,
+                    deviceCheck = uiState.deviceChecks[run.id],
+                    isSelected = isSelected,
+                    onSelect = { onSelectRun(run) },
+                    onDelete = { onDeleteRun(run) },
+                )
+            }
         }
     }
 }
@@ -208,110 +217,116 @@ private fun RunDetailsPane(
             .filter { it.id != selected.id && it.state == RunState.SUCCEEDED && it.startedAt < selected.startedAt }
             .maxByOrNull { it.startedAt }
     }
-    Column(
-        modifier = modifier
-            .verticalScroll(rightScrollState)
-            .padding(end = Spacing.Small, bottom = Spacing.ExtraLarge),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+    GlassVerticalScrollBox(
+        scrollState = rightScrollState,
+        modifier = modifier,
     ) {
-        Text(
-            text = "Run ${selected.id}",
-            style = typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rightScrollState)
+                .padding(end = Spacing.Small, bottom = Spacing.ExtraLarge),
             verticalArrangement = Arrangement.spacedBy(Spacing.Small),
         ) {
-            if (selected.state == RunState.SUCCEEDED) {
-                GlassButton(
-                    onClick = onVerifyProvenance,
-                    loading = uiState.isVerifyingProvenance,
-                    variant = GlassButtonVariant.Standard,
-                ) { Text(if (uiState.isVerifyingProvenance) "Verifying…" else "Verify SBOM") }
-            }
-            GlassButton(
-                onClick = onInspect,
-                enabled = !uiState.isComparing,
-                variant = GlassButtonVariant.Standard,
-            ) { Text("Inspect") }
-        }
-        CompareWithRow(
-            others = uiState.runs.filter { it.id != selected.id }.take(COMPARE_CHOICES),
-            busy = uiState.isComparing,
-            onCompare = onCompareWith,
-        )
-
-        StagePipelineView(
-            latestRun = selected,
-            isBusy = false,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        InteractiveBuildTimeline(
-            run = selected,
-            selectedStageId = uiState.selectedStageFilter,
-            onSelectStage = { stageId -> onSelectStageFilter(stageId, null) },
-            onJumpToLogs = { stageId, step -> onSelectStageFilter(stageId, step) },
-            onInspectDiff = previousSucceeded?.let { prev -> { _ -> onCompareWith(prev) } },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        GlassHorizontalDivider()
-
-        Text(
-            text = "Artifacts (${selected.artifacts.size})",
-            style = typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        if (selected.artifacts.isEmpty()) {
             Text(
-                text = "No artifacts recorded for this run.",
-                style = typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "Run ${selected.id}",
+                style = typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-        } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
             ) {
-                selected.artifacts.forEach { artifact ->
-                    HistoryArtifactItem(artifact = artifact)
+                if (selected.state == RunState.SUCCEEDED) {
+                    GlassButton(
+                        onClick = onVerifyProvenance,
+                        loading = uiState.isVerifyingProvenance,
+                        variant = GlassButtonVariant.Standard,
+                    ) { Text(if (uiState.isVerifyingProvenance) "Verifying…" else "Verify SBOM") }
+                }
+                GlassButton(
+                    onClick = onInspect,
+                    enabled = !uiState.isComparing,
+                    variant = GlassButtonVariant.Standard,
+                ) { Text("Inspect") }
+            }
+            CompareWithRow(
+                others = uiState.runs.filter { it.id != selected.id }.take(COMPARE_CHOICES),
+                busy = uiState.isComparing,
+                onCompare = onCompareWith,
+            )
+
+            StagePipelineView(
+                latestRun = selected,
+                isBusy = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            InteractiveBuildTimeline(
+                run = selected,
+                selectedStageId = uiState.selectedStageFilter,
+                onSelectStage = { stageId -> onSelectStageFilter(stageId, null) },
+                onJumpToLogs = { stageId, step -> onSelectStageFilter(stageId, step) },
+                onInspectDiff = previousSucceeded?.let { prev -> { _ -> onCompareWith(prev) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            GlassHorizontalDivider()
+
+            Text(
+                text = "Artifacts (${selected.artifacts.size})",
+                style = typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            if (selected.artifacts.isEmpty()) {
+                Text(
+                    text = "No artifacts recorded for this run.",
+                    style = typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                ) {
+                    selected.artifacts.forEach { artifact ->
+                        HistoryArtifactItem(artifact = artifact)
+                    }
                 }
             }
-        }
 
-        val rawLogs = if (uiState.selectedRunLogs.isNotEmpty()) {
-            uiState.selectedRunLogs
-        } else {
-            listOf("[Log not cached for run ${selected.id}]")
-        }
-        val filtered = remember(rawLogs, selected, uiState.selectedStageFilter, uiState.selectedStepFilter) {
-            TimelineLogFilter.filter(rawLogs, selected, uiState.selectedStageFilter, uiState.selectedStepFilter)
-        }
-        val filteredLogs = filtered.lines
-        uiState.selectedStageFilter?.let { stage ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val stepLabel = uiState.selectedStepFilter?.label?.let { " -> $it" }.orEmpty()
-                GlassChip(
-                    label = "Filtered: ${PipelineStageSequence.label(stage)}$stepLabel (${filteredLogs.size})",
-                    selected = true,
-                    onClick = { onSelectStageFilter(null, null) },
-                )
-                filtered.note?.let { IdeHintText(it) }
+            val rawLogs = if (uiState.selectedRunLogs.isNotEmpty()) {
+                uiState.selectedRunLogs
+            } else {
+                listOf("[Log not cached for run ${selected.id}]")
             }
+            val filtered = remember(rawLogs, selected, uiState.selectedStageFilter, uiState.selectedStepFilter) {
+                TimelineLogFilter.filter(rawLogs, selected, uiState.selectedStageFilter, uiState.selectedStepFilter)
+            }
+            val filteredLogs = filtered.lines
+            uiState.selectedStageFilter?.let { stage ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val stepLabel = uiState.selectedStepFilter?.label?.let { " -> $it" }.orEmpty()
+                    GlassChip(
+                        label = "Filtered: ${PipelineStageSequence.label(stage)}$stepLabel (${filteredLogs.size})",
+                        selected = true,
+                        onClick = { onSelectStageFilter(null, null) },
+                    )
+                    filtered.note?.let { IdeHintText(it) }
+                }
+            }
+
+            GlassConsoleDrawer(
+                logs = filteredLogs,
+                isRunning = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(Spacing.Large))
         }
-
-        GlassConsoleDrawer(
-            logs = filteredLogs,
-            isRunning = false,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(Spacing.Large))
     }
 }
 

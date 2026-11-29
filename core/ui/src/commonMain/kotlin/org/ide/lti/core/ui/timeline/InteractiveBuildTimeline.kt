@@ -56,6 +56,7 @@ import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.GlassHorizontalDivider
 import org.ide.lti.core.designsystem.component.navigation.GlassTab
 import org.ide.lti.core.designsystem.component.navigation.GlassTabBar
+import org.ide.lti.core.designsystem.component.scroll.GlassHorizontalScrollBox
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
@@ -245,59 +246,65 @@ private fun TaskDagCanvasView(
     val diagnostics = GlassTheme.diagnosticColors
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    val horizontalScrollState = rememberScrollState()
+    GlassHorizontalScrollBox(
+        scrollState = horizontalScrollState,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Box(
             modifier = Modifier
-                .width(canvasWidth)
-                .height(canvasHeight),
+                .fillMaxWidth()
+                .horizontalScroll(horizontalScrollState),
         ) {
             Box(
                 modifier = Modifier
                     .width(canvasWidth)
-                    .height(canvasHeight)
-                    .drawWithCache {
-                        val stroke = Stroke(width = connectorStrokePx, cap = StrokeCap.Round)
-                        val cachedEdges = analysis.edges.mapNotNull { edge ->
-                            buildCachedDagEdge(
-                                analysis = analysis,
-                                edge = edge,
-                                nodeWidthPx = nodeWidthPx,
-                                nodeHeightPx = nodeHeightPx,
-                                colPitchPx = colPitchPx,
-                                lanePitchPx = lanePitchPx,
-                                successColor = diagnostics.success,
-                                infoColor = diagnostics.info,
-                                errorColor = diagnostics.error,
-                                outlineColor = outlineColor,
-                            )
-                        }
-                        onDrawBehind {
-                            cachedEdges.forEach { edge ->
-                                drawPath(path = edge.path, color = edge.color, style = stroke)
-                            }
-                        }
-                    },
-            )
-
-            analysis.stages.forEach { node ->
-                DagStageCard(
-                    node = node,
-                    isSelected = node.stageId == selectedStageId,
-                    onClick = { onSelectStage(node.stageId) },
+                    .height(canvasHeight),
+            ) {
+                Box(
                     modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                x = (colPitch * node.column).roundToPx(),
-                                y = (lanePitch * node.lane).roundToPx(),
-                            )
-                        }
-                        .width(nodeWidth)
-                        .height(nodeHeight),
+                        .width(canvasWidth)
+                        .height(canvasHeight)
+                        .drawWithCache {
+                            val stroke = Stroke(width = connectorStrokePx, cap = StrokeCap.Round)
+                            val cachedEdges = analysis.edges.mapNotNull { edge ->
+                                buildCachedDagEdge(
+                                    analysis = analysis,
+                                    edge = edge,
+                                    nodeWidthPx = nodeWidthPx,
+                                    nodeHeightPx = nodeHeightPx,
+                                    colPitchPx = colPitchPx,
+                                    lanePitchPx = lanePitchPx,
+                                    successColor = diagnostics.success,
+                                    infoColor = diagnostics.info,
+                                    errorColor = diagnostics.error,
+                                    outlineColor = outlineColor,
+                                )
+                            }
+                            onDrawBehind {
+                                cachedEdges.forEach { edge ->
+                                    drawPath(path = edge.path, color = edge.color, style = stroke)
+                                }
+                            }
+                        },
                 )
+
+                analysis.stages.forEach { node ->
+                    DagStageCard(
+                        node = node,
+                        isSelected = node.stageId == selectedStageId,
+                        onClick = { onSelectStage(node.stageId) },
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    x = (colPitch * node.column).roundToPx(),
+                                    y = (lanePitch * node.lane).roundToPx(),
+                                )
+                            }
+                            .width(nodeWidth)
+                            .height(nodeHeight),
+                    )
+                }
             }
         }
     }

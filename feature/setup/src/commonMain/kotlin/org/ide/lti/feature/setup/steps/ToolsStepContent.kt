@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.feature.setup.SetupActivityState
 import org.ide.lti.feature.setup.SetupUiState
@@ -70,64 +71,71 @@ fun ToolsStepContent(
                 .fillMaxHeight(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
         ) {
-            Column(
-                modifier =
-                Modifier
+            GlassVerticalScrollBox(
+                scrollState = scrollState,
+                modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(scrollState)
-                    .padding(
-                        start = Spacing.ScreenHorizontal,
-                        end = if (isInspectorOpen) Spacing.None else Spacing.ScreenHorizontal,
-                        top = Spacing.Medium,
-                        bottom = Spacing.ScreenVertical + Spacing.ExtraExtraLarge * 2,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(Spacing.SectionGap),
+                    .fillMaxHeight(),
             ) {
-                // Header: Title and Description
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                    modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .verticalScroll(scrollState)
+                        .padding(
+                            start = Spacing.ScreenHorizontal,
+                            end = if (isInspectorOpen) Spacing.None else Spacing.ScreenHorizontal,
+                            top = Spacing.Medium,
+                            bottom = Spacing.ScreenVertical + Spacing.ExtraExtraLarge * 2,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.SectionGap),
                 ) {
-                    Text(
-                        text = "Toolchain & Native Binaries",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
+                    // Header: Title and Description
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                    ) {
+                        Text(
+                            text = "Toolchain & Native Binaries",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Browse, configure, and rebuild native Android ROM engineering tools",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Unified Tools Table (bounded LazyColumn)
+                    ToolsTable(
+                        rows = rows,
+                        selectedGroupId = selectedGroup,
+                        onSelectGroup = { toolsPageState.selectGroup(it) },
+                        onMoveUp = { toolsPageState.selectPreviousGroup() },
+                        onMoveDown = { toolsPageState.selectNextGroup() },
+                        onOpenInspector = { toolsPageState.openInspector() },
+                        onCloseInspector = { toolsPageState.closeInspector() },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Text(
-                        text = "Browse, configure, and rebuild native Android ROM engineering tools",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+
+                    // Bounded Activity & Execution Terminal Output
+                    SetupActivityPanel(
+                        activityState = resolvedActivityState,
+                        title = "Activity (live log)",
+                        isRunning = state.toolchainSetupState.isRunning,
+                        defaultExpanded = false,
                     )
+
+                    Spacer(modifier = Modifier.height(Spacing.Large))
                 }
-
-                // Unified Tools Table (bounded LazyColumn)
-                ToolsTable(
-                    rows = rows,
-                    selectedGroupId = selectedGroup,
-                    onSelectGroup = { toolsPageState.selectGroup(it) },
-                    onMoveUp = { toolsPageState.selectPreviousGroup() },
-                    onMoveDown = { toolsPageState.selectNextGroup() },
-                    onOpenInspector = { toolsPageState.openInspector() },
-                    onCloseInspector = { toolsPageState.closeInspector() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                // Bounded Activity & Execution Terminal Output
-                SetupActivityPanel(
-                    activityState = resolvedActivityState,
-                    title = "Activity (live log)",
-                    isRunning = state.toolchainSetupState.isRunning,
-                    defaultExpanded = false,
-                )
-
-                Spacer(modifier = Modifier.height(Spacing.Large))
             }
 
             if (isInspectorOpen) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import org.ide.lti.core.designsystem.component.feedback.GlassDialog
 import org.ide.lti.core.designsystem.component.inputs.GlassToggle
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -79,47 +81,54 @@ fun ExtractEditor(
 ) {
     val errors = validationErrors.filter { it.fieldPath.startsWith("extraction.") || !it.fieldPath.contains('.') }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("ExtractEditor"),
-        contentAlignment = Alignment.TopCenter,
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                .fillMaxSize()
+                .testTag("ExtractEditor"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            facts.refusal?.let { refusal ->
-                item {
-                    RefusalView(refusal = refusal)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                facts.refusal?.let { refusal ->
+                    item {
+                        RefusalView(refusal = refusal)
+                    }
                 }
+                when (selectedObjectId.lowercase()) {
+                    "dynamic-partitions", "dynamic_partitions" -> {
+                        item { DynamicPartitionsCard(settings, target, errors, dirtyPaths, onChange) }
+                        item { ReplacementsCard(settings, target, facts, onReplace, onUseStock, onReextract) }
+                    }
+
+                    "boot-partitions", "boot_partitions" -> item {
+                        BootPartitionsCard(settings, target, errors, dirtyPaths, onChange)
+                    }
+
+                    "slot" -> item { SlotCard(settings, target, dirtyPaths, onChange) }
+
+                    "filesystem-handling", "filesystem_handling" -> item {
+                        FilesystemCard(settings, target, dirtyPaths, onChange)
+                    }
+
+                    else -> {
+                        item { ArchiveLayoutCard(errors) }
+                        item { ArchiveContentsCard(facts) }
+                        item { ArchiveBrowserCard(facts.browse, archiveActions) }
+                    }
+                }
+                item { Diagnostics(errors) }
             }
-            when (selectedObjectId.lowercase()) {
-                "dynamic-partitions", "dynamic_partitions" -> {
-                    item { DynamicPartitionsCard(settings, target, errors, dirtyPaths, onChange) }
-                    item { ReplacementsCard(settings, target, facts, onReplace, onUseStock, onReextract) }
-                }
-
-                "boot-partitions", "boot_partitions" -> item {
-                    BootPartitionsCard(settings, target, errors, dirtyPaths, onChange)
-                }
-
-                "slot" -> item { SlotCard(settings, target, dirtyPaths, onChange) }
-
-                "filesystem-handling", "filesystem_handling" -> item {
-                    FilesystemCard(settings, target, dirtyPaths, onChange)
-                }
-
-                else -> {
-                    item { ArchiveLayoutCard(errors) }
-                    item { ArchiveContentsCard(facts) }
-                    item { ArchiveBrowserCard(facts.browse, archiveActions) }
-                }
-            }
-            item { Diagnostics(errors) }
         }
     }
 }

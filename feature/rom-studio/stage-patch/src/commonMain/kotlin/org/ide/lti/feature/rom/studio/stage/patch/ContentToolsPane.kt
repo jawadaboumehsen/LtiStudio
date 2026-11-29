@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.GlassToggle
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
@@ -71,31 +73,37 @@ fun ContentToolsPane(
 ) {
     // A message or refusal belongs to the tool that made it: another tool's tab starts clean.
     LaunchedEffect(toolId) { viewModel.dismiss() }
-    Box(modifier.fillMaxSize().testTag("ContentToolsPane"), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
-        ) {
-            Feedback(state, viewModel)
-            when (toolId) {
-                ContentTools.DEODEX -> DeodexCard(state, viewModel)
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Box(Modifier.fillMaxSize().testTag("ContentToolsPane"), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                Feedback(state, viewModel)
+                when (toolId) {
+                    ContentTools.DEODEX -> DeodexCard(state, viewModel)
 
-                ContentTools.PACKAGES -> PackageCard(state, viewModel)
+                    ContentTools.PACKAGES -> PackageCard(state, viewModel)
 
-                ContentTools.LIBRARY -> LibraryCard(state, viewModel)
+                    ContentTools.LIBRARY -> LibraryCard(state, viewModel)
 
-                ContentTools.CONFIGS -> ConfigCard(state, viewModel)
+                    ContentTools.CONFIGS -> ConfigCard(state, viewModel)
 
-                ContentTools.COMPARE -> {
-                    TreeCompareCard(state, viewModel)
-                    PathCompareCard(state, viewModel)
+                    ContentTools.COMPARE -> {
+                        TreeCompareCard(state, viewModel)
+                        PathCompareCard(state, viewModel)
+                    }
+
+                    ContentTools.CSC -> CscCard(state, viewModel)
                 }
-
-                ContentTools.CSC -> CscCard(state, viewModel)
             }
         }
     }
@@ -185,9 +193,18 @@ private fun DeodexResults(results: List<DeodexAppResult>, dryRun: Boolean) {
     val shown = remember(results) {
         results.filter { it.status != DeodexStatus.AlreadyDone || it.reason != "dex is in the package" }
     }
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight)) {
-        items(shown, contentType = { "deodex_result" }) { r ->
-            IdeMonoText("${r.status}  ${r.app}  ${r.reason.orEmpty()}")
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = Modifier.fillMaxWidth().heightIn(max = ComponentSize.MaxPanelHeight),
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(shown, contentType = { "deodex_result" }) { r ->
+                IdeMonoText("${r.status}  ${r.app}  ${r.reason.orEmpty()}")
+            }
         }
     }
 }

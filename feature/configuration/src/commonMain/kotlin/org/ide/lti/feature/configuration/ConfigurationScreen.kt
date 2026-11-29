@@ -47,6 +47,7 @@ import org.ide.lti.core.designsystem.component.layout.GlassTopBar
 import org.ide.lti.core.designsystem.component.layout.TopBarNavigation
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.AppTheme
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -180,30 +181,37 @@ fun ConfigurationScreenContent(
                 }
 
                 // Scrollable tab content
-                Box(
+                val tabScrollState = rememberScrollState()
+                GlassVerticalScrollBox(
+                    scrollState = tabScrollState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(Spacing.Medium)
-                        .verticalScroll(rememberScrollState()),
+                        .padding(Spacing.Medium),
                 ) {
-                    when (state.activeTab) {
-                        ConfigurationTab.GENERAL -> GeneralConfigTab(
-                            target = state.editingTarget,
-                            onTargetChange = onUpdateEditingTarget,
-                        )
-                        ConfigurationTab.OS_STREAMS -> OsStreamsConfigTab(
-                            target = state.editingTarget,
-                            onTargetChange = onUpdateEditingTarget,
-                        )
-                        ConfigurationTab.HARDWARE -> HardwareConfigTab(
-                            target = state.editingTarget,
-                            onTargetChange = onUpdateEditingTarget,
-                        )
-                        ConfigurationTab.PARTITIONS -> PartitionsConfigTab(
-                            target = state.editingTarget,
-                            onTargetChange = onUpdateEditingTarget,
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(tabScrollState),
+                    ) {
+                        when (state.activeTab) {
+                            ConfigurationTab.GENERAL -> GeneralConfigTab(
+                                target = state.editingTarget,
+                                onTargetChange = onUpdateEditingTarget,
+                            )
+                            ConfigurationTab.OS_STREAMS -> OsStreamsConfigTab(
+                                target = state.editingTarget,
+                                onTargetChange = onUpdateEditingTarget,
+                            )
+                            ConfigurationTab.HARDWARE -> HardwareConfigTab(
+                                target = state.editingTarget,
+                                onTargetChange = onUpdateEditingTarget,
+                            )
+                            ConfigurationTab.PARTITIONS -> PartitionsConfigTab(
+                                target = state.editingTarget,
+                                onTargetChange = onUpdateEditingTarget,
+                            )
+                        }
                     }
                 }
 

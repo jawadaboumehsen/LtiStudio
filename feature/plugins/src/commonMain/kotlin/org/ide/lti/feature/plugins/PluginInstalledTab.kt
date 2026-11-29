@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +56,7 @@ import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.component.tooltip.GlassTooltipArea
 import org.ide.lti.core.designsystem.generated.resources.Res
 import org.ide.lti.core.designsystem.generated.resources.ideNodesPlugin
@@ -251,22 +253,31 @@ private fun InstalledMasterTable(
             Column(modifier = Modifier.fillMaxSize()) {
                 InstalledTableHeader()
 
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(
-                        items = filtered,
-                        key = { _, r -> r.rowKey },
-                        contentType = { _, _ -> "installed_plugin_row" },
-                    ) { index, record ->
-                        val isSelected = record.rowKey == selectedRecord?.rowKey
-                        val refs = references[record.rowKey].orEmpty()
+                val listState = rememberLazyListState()
+                GlassVerticalScrollBox(
+                    listState = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(
+                            items = filtered,
+                            key = { _, r -> r.rowKey },
+                            contentType = { _, _ -> "installed_plugin_row" },
+                        ) { index, record ->
+                            val isSelected = record.rowKey == selectedRecord?.rowKey
+                            val refs = references[record.rowKey].orEmpty()
 
-                        InstalledTableRow(
-                            index = index,
-                            record = record,
-                            isSelected = isSelected,
-                            referencesCount = refs.size,
-                            onClick = { onSelectKey(record.rowKey) },
-                        )
+                            InstalledTableRow(
+                                index = index,
+                                record = record,
+                                isSelected = isSelected,
+                                referencesCount = refs.size,
+                                onClick = { onSelectKey(record.rowKey) },
+                            )
+                        }
                     }
                 }
             }

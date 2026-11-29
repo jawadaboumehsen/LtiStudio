@@ -48,6 +48,7 @@ import org.ide.lti.core.designsystem.component.actions.GlassPrimaryButton
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.IdeStatusSeverity
 import org.ide.lti.core.designsystem.component.layout.glassContainer
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.icon.ideStatusErrorOutline
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -92,42 +93,47 @@ fun RecoveryStepContent(
     val scrollState = rememberScrollState()
     val recovery = state.recoveryPresentation
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(scrollState)
-            .testTag("RecoveryStepContent")
-            .padding(
-                start = Spacing.ScreenHorizontal,
-                end = Spacing.ScreenHorizontal,
-                top = Spacing.Medium,
-                bottom = Spacing.ScreenVertical,
-            ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier.fillMaxWidth(),
     ) {
-        // 1. Breadcrumb and Screen Header
-        RecoveryHeader(onOpenHelp = onOpenHelp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .testTag("RecoveryStepContent")
+                .padding(
+                    start = Spacing.ScreenHorizontal,
+                    end = Spacing.ScreenHorizontal,
+                    top = Spacing.Medium,
+                    bottom = Spacing.ScreenVertical,
+                ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+        ) {
+            // 1. Breadcrumb and Screen Header
+            RecoveryHeader(onOpenHelp = onOpenHelp)
 
-        if (recovery.isEmpty) {
-            RecoveryEmptyState()
-        } else {
-            // 2. Side-by-Side Status & Action Cards
-            RecoveryCardsSection(
-                recovery = recovery,
-                onReconnect = actions.onReconnect,
-            )
+            if (recovery.isEmpty) {
+                RecoveryEmptyState()
+            } else {
+                // 2. Side-by-Side Status & Action Cards
+                RecoveryCardsSection(
+                    recovery = recovery,
+                    onReconnect = actions.onReconnect,
+                )
 
-            // 3. Blocked Banner
-            if (recovery.blockedReason != null) {
-                RecoveryBlockedBanner(reason = recovery.blockedReason)
+                // 3. Blocked Banner
+                if (recovery.blockedReason != null) {
+                    RecoveryBlockedBanner(reason = recovery.blockedReason)
+                }
+
+                // 4. Activity & Console Drawer
+                RecoveryDrawerSection(
+                    recovery = recovery,
+                    activityState = activityState,
+                    onExportLogs = actions.onExportLogs,
+                )
             }
-
-            // 4. Activity & Console Drawer
-            RecoveryDrawerSection(
-                recovery = recovery,
-                activityState = activityState,
-                onExportLogs = actions.onExportLogs,
-            )
         }
     }
 }

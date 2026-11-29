@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import org.ide.lti.core.designsystem.component.layout.GlassRole
 import org.ide.lti.core.designsystem.component.layout.glassAmbientGlint
 import org.ide.lti.core.designsystem.component.layout.glassContainer
 import org.ide.lti.core.designsystem.component.layout.glassSurface
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.AccentPresetColors
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
@@ -111,19 +113,27 @@ fun MacroPipelineStudioSheet(
         }
 
         // Virtualized Steps List
-        LazyColumn(
+        val listState = rememberLazyListState()
+        GlassVerticalScrollBox(
+            listState = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = ComponentSize.DialogDefaultHeight)
-                .glassContainer(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                .heightIn(max = ComponentSize.DialogDefaultHeight),
         ) {
-            items(
-                items = recipe.steps,
-                key = { it.id },
-                contentType = { "macro_step" },
-            ) { step ->
-                MacroStepRow(step = step, onRetry = { onRetryStep(step.id) })
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassContainer(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                items(
+                    items = recipe.steps,
+                    key = { it.id },
+                    contentType = { "macro_step" },
+                ) { step ->
+                    MacroStepRow(step = step, onRetry = { onRetryStep(step.id) })
+                }
             }
         }
 

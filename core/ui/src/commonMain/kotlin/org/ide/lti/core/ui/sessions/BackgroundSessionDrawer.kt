@@ -45,6 +45,7 @@ import org.ide.lti.core.designsystem.component.display.GlassHorizontalDivider
 import org.ide.lti.core.designsystem.component.navigation.GlassTab
 import org.ide.lti.core.designsystem.component.navigation.GlassTabBar
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
@@ -166,39 +167,47 @@ fun BackgroundSessionDrawer(
             GlassHorizontalDivider()
 
             val scrollState = rememberScrollState()
-            Column(
+            GlassVerticalScrollBox(
+                scrollState = scrollState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = ComponentSize.DialogDefaultHeight)
-                    .verticalScroll(scrollState),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    .heightIn(max = ComponentSize.DialogDefaultHeight),
             ) {
-                when (activeTab) {
-                    TAB_SESSIONS -> {
-                        if (snapshot.sessions.isEmpty()) {
-                            EmptyDrawerMessage("No background tasks recorded yet. Drop a firmware or start a build.")
-                        } else {
-                            snapshot.sessions.forEach { session ->
-                                BackgroundSessionRow(
-                                    item = session,
-                                    onJump = { session.jumpTarget?.let(onJump) },
-                                    onCancel = { onCancelSession(session.id) },
-                                    onDismiss = { onDismissSession(session.id) },
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                ) {
+                    when (activeTab) {
+                        TAB_SESSIONS -> {
+                            if (snapshot.sessions.isEmpty()) {
+                                EmptyDrawerMessage(
+                                    "No background tasks recorded yet. Drop a firmware or start a build.",
                                 )
+                            } else {
+                                snapshot.sessions.forEach { session ->
+                                    BackgroundSessionRow(
+                                        item = session,
+                                        onJump = { session.jumpTarget?.let(onJump) },
+                                        onCancel = { onCancelSession(session.id) },
+                                        onDismiss = { onDismissSession(session.id) },
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    else -> {
-                        if (snapshot.alerts.isEmpty()) {
-                            EmptyDrawerMessage("No notifications yet.")
-                        } else {
-                            snapshot.alerts.forEach { alert ->
-                                BackgroundAlertRow(
-                                    item = alert,
-                                    onJump = { alert.jumpTarget?.let(onJump) },
-                                    onDismiss = { onDismissAlert(alert.id) },
-                                )
+                        else -> {
+                            if (snapshot.alerts.isEmpty()) {
+                                EmptyDrawerMessage("No notifications yet.")
+                            } else {
+                                snapshot.alerts.forEach { alert ->
+                                    BackgroundAlertRow(
+                                        item = alert,
+                                        onJump = { alert.jumpTarget?.let(onJump) },
+                                        onDismiss = { onDismissAlert(alert.id) },
+                                    )
+                                }
                             }
                         }
                     }

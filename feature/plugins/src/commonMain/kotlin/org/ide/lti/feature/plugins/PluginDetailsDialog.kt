@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.feedback.GlassDialog
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.codeFontFamily
@@ -46,105 +49,112 @@ internal fun PluginDetailsDialog(record: InstalledRecord, references: List<Strin
         },
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            LazyColumn(
+            val listState = rememberLazyListState()
+            GlassVerticalScrollBox(
+                listState = listState,
                 modifier = Modifier.fillMaxWidth().height(ComponentSize.ActionCardHeight * 3),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
             ) {
-                item {
-                    DetailSection(title = "Identity") {
-                        DetailRow("Publisher", record.identity.publisher)
-                        DetailRow("Package ID", record.identity.id)
-                        DetailRow("Version", record.identity.version)
-                        DetailRow("Content Digest", record.identity.contentDigest)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                ) {
+                    item {
+                        DetailSection(title = "Identity") {
+                            DetailRow("Publisher", record.identity.publisher)
+                            DetailRow("Package ID", record.identity.id)
+                            DetailRow("Version", record.identity.version)
+                            DetailRow("Content Digest", record.identity.contentDigest)
+                        }
                     }
-                }
 
-                item {
-                    DetailSection(title = "Status & Trust") {
-                        DetailRow("Trust Decision", record.trust.name)
-                        DetailRow("Revoked", if (record.revoked) "Yes (Blocked from execution)" else "No")
-                        DetailRow("Archived", if (record.archived) "Yes (Hidden from active builds)" else "No")
+                    item {
+                        DetailSection(title = "Status & Trust") {
+                            DetailRow("Trust Decision", record.trust.name)
+                            DetailRow("Revoked", if (record.revoked) "Yes (Blocked from execution)" else "No")
+                            DetailRow("Archived", if (record.archived) "Yes (Hidden from active builds)" else "No")
+                        }
                     }
-                }
 
-                item {
-                    DetailSection(title = "References (${references.size})") {
-                        if (references.isEmpty()) {
-                            Text(
-                                text = "Not referenced by any active workspace or dependency.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            references.forEach { ref ->
+                    item {
+                        DetailSection(title = "References (${references.size})") {
+                            if (references.isEmpty()) {
                                 Text(
-                                    text = "• $ref",
+                                    text = "Not referenced by any active workspace or dependency.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            } else {
+                                references.forEach { ref ->
+                                    Text(
+                                        text = "• $ref",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                item {
-                    DetailSection(title = "Dependencies (${record.dependencies.size})") {
-                        if (record.dependencies.isEmpty()) {
-                            Text(
-                                text = "None declared.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            record.dependencies.forEach { dep ->
+                    item {
+                        DetailSection(title = "Dependencies (${record.dependencies.size})") {
+                            if (record.dependencies.isEmpty()) {
                                 Text(
-                                    text = "• ${dep.publisher}:${dep.id} (${dep.versionRange})",
+                                    text = "None declared.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            } else {
+                                record.dependencies.forEach { dep ->
+                                    Text(
+                                        text = "• ${dep.publisher}:${dep.id} (${dep.versionRange})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                item {
-                    DetailSection(title = "Conflicts (${record.conflicts.size})") {
-                        if (record.conflicts.isEmpty()) {
-                            Text(
-                                text = "None declared.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            record.conflicts.forEach { c ->
+                    item {
+                        DetailSection(title = "Conflicts (${record.conflicts.size})") {
+                            if (record.conflicts.isEmpty()) {
                                 Text(
-                                    text = "• ${c.publisher}:${c.id} (${c.versionRange})",
+                                    text = "None declared.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            } else {
+                                record.conflicts.forEach { c ->
+                                    Text(
+                                        text = "• ${c.publisher}:${c.id} (${c.versionRange})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                item {
-                    DetailSection(title = "Typed Permissions & Execution Policy") {
-                        Text(
-                            text = "Data-only package. Author code is compiled to smali/DEX payloads and " +
-                                "executed by ROM engine operations. No arbitrary shell script execution permitted.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    item {
+                        DetailSection(title = "Typed Permissions & Execution Policy") {
+                            Text(
+                                text = "Data-only package. Author code is compiled to smali/DEX payloads and " +
+                                    "executed by ROM engine operations. No arbitrary shell script execution permitted.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                }
 
-                item {
-                    DetailSection(title = "Safe README / License") {
-                        Text(
-                            text = "Standard LtiRom SDK Data Plugin License. All operations declarative.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    item {
+                        DetailSection(title = "Safe README / License") {
+                            Text(
+                                text = "Standard LtiRom SDK Data Plugin License. All operations declarative.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

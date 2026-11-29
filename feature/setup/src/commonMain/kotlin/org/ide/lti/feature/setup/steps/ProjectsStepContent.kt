@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -78,6 +79,7 @@ import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
 import org.ide.lti.core.designsystem.component.progress.GlassSkeletonList
 import org.ide.lti.core.designsystem.component.progress.GlassSpinner
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.component.tooltip.GlassTooltipArea
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -209,31 +211,37 @@ fun ProjectsStepContent(
             }
             val pendingRecentId = (state.pendingWorkspaceRequest as? PendingWorkspaceRequest.OpenRecent)
                 ?.project?.workspaceId
-            LazyColumn(
-                state = lazyListState,
+            GlassVerticalScrollBox(
+                listState = lazyListState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .glassContainer(scrollState = lazyListState),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    .weight(1f, fill = false),
             ) {
-                items(
-                    items = state.filteredProjects,
-                    key = { it.workspaceId },
-                    contentType = { "workspace_row" },
-                ) { project ->
-                    WorkspaceRowItem(
-                        project = project,
-                        isSelected = state.selectedWorkspaceId == project.workspaceId,
-                        isPendingOpen = pendingRecentId == project.workspaceId,
-                        onSelect = { actions.onSelectWorkspace(project.workspaceId) },
-                        onOpen = { actions.onRecentProjectClick(project) },
-                        onRemove = { actions.onRemoveRecentProject(project.workspaceId) },
-                        onCopyPath = {
-                            copyToClipboard(project.path)
-                        },
-                        onCancelPendingOpen = actions.onCancelPendingWorkspaceRequest,
-                    )
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassContainer(scrollState = lazyListState),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                ) {
+                    items(
+                        items = state.filteredProjects,
+                        key = { it.workspaceId },
+                        contentType = { "workspace_row" },
+                    ) { project ->
+                        WorkspaceRowItem(
+                            project = project,
+                            isSelected = state.selectedWorkspaceId == project.workspaceId,
+                            isPendingOpen = pendingRecentId == project.workspaceId,
+                            onSelect = { actions.onSelectWorkspace(project.workspaceId) },
+                            onOpen = { actions.onRecentProjectClick(project) },
+                            onRemove = { actions.onRemoveRecentProject(project.workspaceId) },
+                            onCopyPath = {
+                                copyToClipboard(project.path)
+                            },
+                            onCancelPendingOpen = actions.onCancelPendingWorkspaceRequest,
+                        )
+                    }
                 }
             }
         }

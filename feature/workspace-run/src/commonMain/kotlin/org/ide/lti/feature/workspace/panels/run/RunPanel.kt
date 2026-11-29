@@ -53,6 +53,7 @@ import org.ide.lti.core.designsystem.component.navigation.GlassTab
 import org.ide.lti.core.designsystem.component.navigation.GlassTabBar
 import org.ide.lti.core.designsystem.component.progress.GlassConsoleDrawer
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -170,18 +171,24 @@ private fun RunTimelineTabContent(
         }
         return
     }
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier,
     ) {
-        InteractiveBuildTimeline(
-            run = run,
-            selectedStageId = selectedStageId,
-            onSelectStage = onSelectStage,
-            onJumpToLogs = onJumpToLogs,
-            onInspectDiff = onInspectDiff,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        ) {
+            InteractiveBuildTimeline(
+                run = run,
+                selectedStageId = selectedStageId,
+                onSelectStage = onSelectStage,
+                onJumpToLogs = onJumpToLogs,
+                onInspectDiff = onInspectDiff,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -470,137 +477,143 @@ fun ActiveRunContent(
     val typography = GlassTheme.typography
     val scrollState = rememberScrollState()
 
-    Column(
-        modifier = modifier
-            .verticalScroll(scrollState)
-            .padding(bottom = Spacing.ExtraExtraLarge * 2),
-        verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier,
     ) {
-        RunTopActionBar(
-            uiState = uiState,
-            onCancel = onCancel,
-            onStart = onStart,
-        )
-
-        if (!uiState.isRunning) {
-            RunThroughSelector(selected = uiState.throughStage, onSelect = onSelectThroughStage)
-            ImpactPreview(uiState = uiState, onPreview = onPreview)
-            FailureDiagnosis(uiState = uiState, onApplyFix = onApplyFix, onOpen = onOpen)
-        }
-
-        RunStateBanners(
-            uiState = uiState,
-            onNavigateToSetup = onNavigateToSetup,
-            onReattach = onReattach,
-        )
-
-        if (uiState.blockingIssues.isNotEmpty() && !uiState.isRunning) {
-            DeviceReadinessChecklist(issues = uiState.blockingIssues)
-        }
-
-        // Error message banner
-        if (uiState.errorMessage != null) {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(Spacing.Small),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = uiState.errorMessage,
-                        style = typography.bodySmall,
-                        color = GlassTheme.diagnosticColors.error,
-                    )
-                    GlassChip(
-                        label = "Dismiss",
-                        onClick = onClearError,
-                    )
-                }
-            }
-        }
-
-        // Stepper
-        StagePipelineView(
-            latestRun = uiState.latestRun,
-            isBusy = uiState.isRunning,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        GlassHorizontalDivider()
-
-        // Artifacts section
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(bottom = Spacing.ExtraExtraLarge * 2),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
         ) {
-            Text(
-                text = "Verified Artifacts",
-                style = typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+            RunTopActionBar(
+                uiState = uiState,
+                onCancel = onCancel,
+                onStart = onStart,
             )
-            if (uiState.latestRun?.state == RunState.SUCCEEDED) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
-                    // After installing the package: does the phone run this build, and is it healthy?
-                    GlassButton(
-                        onClick = onCheckPhone,
-                        loading = uiState.isCheckingPhone,
-                        variant = GlassButtonVariant.Standard,
-                        modifier = Modifier.testTag("CheckPhoneButton"),
-                    ) { Text(if (uiState.isCheckingPhone) "Checking…" else "Check the phone") }
-                    GlassButton(
-                        onClick = onReport,
-                        loading = uiState.isReporting,
-                        variant = GlassButtonVariant.Standard,
-                        modifier = Modifier.testTag("BuildReportButton"),
-                    ) { Text(if (uiState.isReporting) "Reading…" else "Build report") }
-                    GlassButton(
-                        onClick = onVerifyProvenance,
-                        loading = uiState.isVerifyingProvenance,
-                        variant = GlassButtonVariant.Standard,
-                        modifier = Modifier.testTag("VerifyProvenanceButton"),
-                    ) { Text(if (uiState.isVerifyingProvenance) "Verifying…" else "Verify SBOM") }
+
+            if (!uiState.isRunning) {
+                RunThroughSelector(selected = uiState.throughStage, onSelect = onSelectThroughStage)
+                ImpactPreview(uiState = uiState, onPreview = onPreview)
+                FailureDiagnosis(uiState = uiState, onApplyFix = onApplyFix, onOpen = onOpen)
+            }
+
+            RunStateBanners(
+                uiState = uiState,
+                onNavigateToSetup = onNavigateToSetup,
+                onReattach = onReattach,
+            )
+
+            if (uiState.blockingIssues.isNotEmpty() && !uiState.isRunning) {
+                DeviceReadinessChecklist(issues = uiState.blockingIssues)
+            }
+
+            // Error message banner
+            if (uiState.errorMessage != null) {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(Spacing.Small),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = uiState.errorMessage,
+                            style = typography.bodySmall,
+                            color = GlassTheme.diagnosticColors.error,
+                        )
+                        GlassChip(
+                            label = "Dismiss",
+                            onClick = onClearError,
+                        )
+                    }
                 }
             }
-        }
-        BuildReportDialog(uiState.report, uiState.reportTitle, onClose = onCloseReport)
 
-        val artifacts = uiState.latestRun?.artifacts ?: emptyList()
-        if (artifacts.isEmpty()) {
-            Text(
-                text = if (uiState.isRunning) {
-                    "Artifacts will appear after build completes."
-                } else {
-                    "No build artifacts produced yet."
-                },
-                style = typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Column(
+            // Stepper
+            StagePipelineView(
+                latestRun = uiState.latestRun,
+                isBusy = uiState.isRunning,
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            )
+
+            GlassHorizontalDivider()
+
+            // Artifacts section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                artifacts.forEach { artifact ->
-                    ArtifactItem(artifact = artifact)
+                Text(
+                    text = "Verified Artifacts",
+                    style = typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (uiState.latestRun?.state == RunState.SUCCEEDED) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                        // After installing the package: does the phone run this build, and is it healthy?
+                        GlassButton(
+                            onClick = onCheckPhone,
+                            loading = uiState.isCheckingPhone,
+                            variant = GlassButtonVariant.Standard,
+                            modifier = Modifier.testTag("CheckPhoneButton"),
+                        ) { Text(if (uiState.isCheckingPhone) "Checking…" else "Check the phone") }
+                        GlassButton(
+                            onClick = onReport,
+                            loading = uiState.isReporting,
+                            variant = GlassButtonVariant.Standard,
+                            modifier = Modifier.testTag("BuildReportButton"),
+                        ) { Text(if (uiState.isReporting) "Reading…" else "Build report") }
+                        GlassButton(
+                            onClick = onVerifyProvenance,
+                            loading = uiState.isVerifyingProvenance,
+                            variant = GlassButtonVariant.Standard,
+                            modifier = Modifier.testTag("VerifyProvenanceButton"),
+                        ) { Text(if (uiState.isVerifyingProvenance) "Verifying…" else "Verify SBOM") }
+                    }
                 }
             }
+            BuildReportDialog(uiState.report, uiState.reportTitle, onClose = onCloseReport)
+
+            val artifacts = uiState.latestRun?.artifacts ?: emptyList()
+            if (artifacts.isEmpty()) {
+                Text(
+                    text = if (uiState.isRunning) {
+                        "Artifacts will appear after build completes."
+                    } else {
+                        "No build artifacts produced yet."
+                    },
+                    style = typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                ) {
+                    artifacts.forEach { artifact ->
+                        ArtifactItem(artifact = artifact)
+                    }
+                }
+            }
+
+            // Console log drawer
+            ActiveRunConsoleSection(
+                run = uiState.latestRun,
+                logs = uiState.logs,
+                isRunning = uiState.isRunning,
+                hasArtifacts = artifacts.isNotEmpty(),
+                selectedStageFilter = selectedStageFilter,
+                selectedStepFilter = selectedStepFilter,
+                onClearStageFilter = onClearStageFilter,
+            )
+
+            Spacer(modifier = Modifier.height(Spacing.Large))
         }
-
-        // Console log drawer
-        ActiveRunConsoleSection(
-            run = uiState.latestRun,
-            logs = uiState.logs,
-            isRunning = uiState.isRunning,
-            hasArtifacts = artifacts.isNotEmpty(),
-            selectedStageFilter = selectedStageFilter,
-            selectedStepFilter = selectedStepFilter,
-            onClearStageFilter = onClearStageFilter,
-        )
-
-        Spacer(modifier = Modifier.height(Spacing.Large))
     }
 }
 

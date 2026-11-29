@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.model.target.TargetDevice
@@ -74,69 +75,80 @@ fun AssembleEditor(
                 )
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+            GlassVerticalScrollBox(
+                scrollState = scrollState,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                when (selectedObjectId.lowercase()) {
-                    "system-ext-handling", "system_ext_handling", "system_ext", "system-ext" -> SystemExtHandlingPane(
-                        settings = settings,
-                        target = target,
-                        onChange = onChange,
-                        onValidate = onValidate,
-                        onSave = onSave,
-                    )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                    ) {
+                        when (selectedObjectId.lowercase()) {
+                            "system-ext-handling", "system_ext_handling", "system_ext", "system-ext" ->
+                                SystemExtHandlingPane(
+                                    settings = settings,
+                                    target = target,
+                                    onChange = onChange,
+                                    onValidate = onValidate,
+                                    onSave = onSave,
+                                )
 
-                    "aot-cleanup", "aot_cleanup", "aot" -> AotCleanupPane(
-                        settings = settings,
-                        target = target,
-                        onChange = onChange,
-                        onValidate = onValidate,
-                        onSave = onSave,
-                    )
+                            "aot-cleanup", "aot_cleanup", "aot" -> AotCleanupPane(
+                                settings = settings,
+                                target = target,
+                                onChange = onChange,
+                                onValidate = onValidate,
+                                onSave = onSave,
+                            )
 
-                    "boot-preparation", "boot_preparation", "boot" -> BootPreparationPane(
-                        settings = settings,
-                        target = target,
-                        state = bootState,
-                        actions = bootActions,
-                        onChange = onChange,
-                    )
+                            "boot-preparation", "boot_preparation", "boot" -> BootPreparationPane(
+                                settings = settings,
+                                target = target,
+                                state = bootState,
+                                actions = bootActions,
+                                onChange = onChange,
+                            )
 
-                    "image-conversion" -> ImageToolsPane(state = imageState, actions = imageActions)
+                            "image-conversion" -> ImageToolsPane(state = imageState, actions = imageActions)
 
-                    "mount-table" -> {
-                        MountTablePane(
-                            settings = settings,
-                            onChange = onChange,
-                            boot = bootState,
-                            onAddMountLines = bootActions.addMountLines,
-                            onRemoveIntegrityFlags = bootActions.removeIntegrityFlags,
-                            onReadDeviceTree = bootActions.readDeviceTree,
-                            onReadMountTables = bootActions.readMountTables,
-                            onRemoveFirstStageFlag = bootActions.removeFirstStageFlag,
-                        )
-                        BootAckDialog(bootState, bootActions)
+                            "mount-table" -> {
+                                MountTablePane(
+                                    settings = settings,
+                                    onChange = onChange,
+                                    boot = bootState,
+                                    onAddMountLines = bootActions.addMountLines,
+                                    onRemoveIntegrityFlags = bootActions.removeIntegrityFlags,
+                                    onReadDeviceTree = bootActions.readDeviceTree,
+                                    onReadMountTables = bootActions.readMountTables,
+                                    onRemoveFirstStageFlag = bootActions.removeFirstStageFlag,
+                                )
+                                BootAckDialog(bootState, bootActions)
+                            }
+
+                            "build-properties", "build_properties", "properties" -> BuildPropertiesPane(
+                                settings = settings,
+                                target = target,
+                                onChange = onChange,
+                                onValidate = onValidate,
+                                onSave = onSave,
+                            )
+
+                            else -> WorkTreesPane(
+                                settings = settings,
+                                target = target,
+                                onChange = onChange,
+                                onValidate = onValidate,
+                                onSave = onSave,
+                            )
+                        }
                     }
-
-                    "build-properties", "build_properties", "properties" -> BuildPropertiesPane(
-                        settings = settings,
-                        target = target,
-                        onChange = onChange,
-                        onValidate = onValidate,
-                        onSave = onSave,
-                    )
-
-                    else -> WorkTreesPane(
-                        settings = settings,
-                        target = target,
-                        onChange = onChange,
-                        onValidate = onValidate,
-                        onSave = onSave,
-                    )
                 }
             }
         }

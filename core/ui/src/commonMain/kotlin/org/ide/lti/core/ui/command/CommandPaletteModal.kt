@@ -48,6 +48,7 @@ import org.ide.lti.core.designsystem.component.inputs.TextFieldTrailingSlot
 import org.ide.lti.core.designsystem.component.layout.GlassRole
 import org.ide.lti.core.designsystem.component.layout.glassContainer
 import org.ide.lti.core.designsystem.component.layout.glassSurface
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
@@ -152,27 +153,33 @@ fun CommandPaletteModal(
                     )
                 }
             } else {
-                LazyColumn(
-                    state = listState,
+                GlassVerticalScrollBox(
+                    listState = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = Spacing.ExtraExtraLarge * 12)
-                        .glassContainer(scrollState = listState),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
+                        .heightIn(max = Spacing.ExtraExtraLarge * 12),
                 ) {
-                    itemsIndexed(
-                        items = filteredCommands,
-                        key = { _, item -> item.id },
-                        contentType = { _, _ -> "command_item" },
-                    ) { index, command ->
-                        CommandItem(
-                            command = command,
-                            isSelected = index == selectedIndex,
-                            onClick = {
-                                onDismiss()
-                                command.action()
-                            },
-                        )
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassContainer(scrollState = listState),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
+                    ) {
+                        itemsIndexed(
+                            items = filteredCommands,
+                            key = { _, item -> item.id },
+                            contentType = { _, _ -> "command_item" },
+                        ) { index, command ->
+                            CommandItem(
+                                command = command,
+                                isSelected = index == selectedIndex,
+                                onClick = {
+                                    onDismiss()
+                                    command.action()
+                                },
+                            )
+                        }
                     }
                 }
             }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import org.ide.lti.core.designsystem.component.inputs.TextFieldState
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -78,53 +80,60 @@ fun PublishEditor(
     val errors = validationErrors.filter { it.fieldPath.startsWith("publish.") || !it.fieldPath.contains('.') }
     LaunchedEffect(settings) { onRefresh() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("PublishEditor"),
-        contentAlignment = Alignment.TopCenter,
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
     ) {
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                .fillMaxSize()
+                .testTag("PublishEditor"),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            when (selectedObjectId.lowercase()) {
-                "release-repository-and-tag", "release_repository_and_tag" -> item {
-                    RepositoryCard(settings, dirtyPaths, onChange)
-                }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                when (selectedObjectId.lowercase()) {
+                    "release-repository-and-tag", "release_repository_and_tag" -> item {
+                        RepositoryCard(settings, dirtyPaths, onChange)
+                    }
 
-                "split-assets", "split_assets" -> item {
-                    SplitAssetsCard(settings, dirtyPaths, onChange)
-                }
+                    "split-assets", "split_assets" -> item {
+                        SplitAssetsCard(settings, dirtyPaths, onChange)
+                    }
 
-                "credentials" -> item {
-                    CredentialsCard()
-                }
+                    "credentials" -> item {
+                        CredentialsCard()
+                    }
 
-                "ota-manifest", "ota_manifest" -> item {
-                    OtaManifestCard(settings, dirtyPaths, onChange)
-                }
+                    "ota-manifest", "ota_manifest" -> item {
+                        OtaManifestCard(settings, dirtyPaths, onChange)
+                    }
 
-                "retention" -> item {
-                    RetentionCard(settings, dirtyPaths, onChange)
-                }
+                    "retention" -> item {
+                        RetentionCard(settings, dirtyPaths, onChange)
+                    }
 
-                "verification" -> item {
-                    VerificationCard(state)
-                }
+                    "verification" -> item {
+                        VerificationCard(state)
+                    }
 
-                "publish-review-and-recovery", "publish_review_and_recovery" -> item {
-                    ReviewCard(state, settings, onPublish, onCancelPublish)
-                }
+                    "publish-review-and-recovery", "publish_review_and_recovery" -> item {
+                        ReviewCard(state, settings, onPublish, onCancelPublish)
+                    }
 
-                else -> item {
-                    ProviderCard(settings, dirtyPaths, onChange)
+                    else -> item {
+                        ProviderCard(settings, dirtyPaths, onChange)
+                    }
                 }
+                item { Diagnostics(errors) }
             }
-            item { Diagnostics(errors) }
         }
     }
 }

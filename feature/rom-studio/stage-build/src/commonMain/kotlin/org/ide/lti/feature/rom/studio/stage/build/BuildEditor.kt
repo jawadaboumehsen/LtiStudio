@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.model.target.TargetDevice
@@ -47,43 +48,49 @@ fun BuildEditor(
 ) {
     // Every visit: a build since the last one changed the images, sizes and package.
     LaunchedEffect(Unit) { onRefresh() }
-    Box(modifier = modifier.fillMaxSize().testTag("BuildEditor"), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-        ) {
-            when (selectedObjectId.lowercase().replace('_', '-').replace(' ', '-')) {
-                "images" -> ImagesPane(target, settings, facts)
+    val scrollState = rememberScrollState()
+    GlassVerticalScrollBox(
+        scrollState = scrollState,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Box(modifier = Modifier.fillMaxSize().testTag("BuildEditor"), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+            ) {
+                when (selectedObjectId.lowercase().replace('_', '-').replace(' ', '-')) {
+                    "images" -> ImagesPane(target, settings, facts)
 
-                "partition-layout" -> {
-                    PartitionLayoutPane(target, settings, facts)
-                    advisor?.invoke()
-                }
+                    "partition-layout" -> {
+                        PartitionLayoutPane(target, settings, facts)
+                        advisor?.invoke()
+                    }
 
-                "flashable-members" -> FlashableMembersPane(target, facts, settings, onChange)
+                    "flashable-members" -> FlashableMembersPane(target, facts, settings, onChange)
 
-                "avb-keys" -> AvbKeysPane(settings, facts, onChange)
+                    "avb-keys" -> AvbKeysPane(settings, facts, onChange)
 
-                "package-signing" -> PackageSigningPane(settings, facts, onChange)
+                    "package-signing" -> PackageSigningPane(settings, facts, onChange)
 
-                "output-naming" -> OutputNamingPane(settings, target, facts, onChange)
+                    "output-naming" -> OutputNamingPane(settings, target, facts, onChange)
 
-                "extra-packages" -> ExtraPackagesPane(settings, target, onChange)
+                    "extra-packages" -> ExtraPackagesPane(settings, target, onChange)
 
-                "coverage" -> {
-                    CoveragePane(coverage, onCheckCoverage, onFixCoverage)
-                    CoverageRulesPane(coverage.rules, onCoverageRules)
-                    LinkCheckPane(settings, onChange)
-                    ApkSignaturePane(settings, onChange)
-                    VintfPane(settings, onChange)
-                }
+                    "coverage" -> {
+                        CoveragePane(coverage, onCheckCoverage, onFixCoverage)
+                        CoverageRulesPane(coverage.rules, onCoverageRules)
+                        LinkCheckPane(settings, onChange)
+                        ApkSignaturePane(settings, onChange)
+                        VintfPane(settings, onChange)
+                    }
 
-                else -> {
-                    CompressionPane(settings, onChange)
-                    PartitionsPane(settings, target, facts, onChange)
+                    else -> {
+                        CompressionPane(settings, onChange)
+                        PartitionsPane(settings, target, facts, onChange)
+                    }
                 }
             }
         }

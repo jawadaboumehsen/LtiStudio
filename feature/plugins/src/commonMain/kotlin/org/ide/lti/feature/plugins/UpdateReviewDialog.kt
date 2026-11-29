@@ -11,10 +11,12 @@ package org.ide.lti.feature.plugins
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.feedback.GlassDialog
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.plugin.ModUpdateReview
@@ -63,39 +66,49 @@ internal fun UpdateReviewDialog(
             GlassButton(onClick = onDismiss, variant = GlassButtonVariant.Text) { Text("Keep current versions") }
         },
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(ComponentSize.ActionCardHeight * 3).testTag("UpdateReview"),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+        val listState = rememberLazyListState()
+        GlassVerticalScrollBox(
+            listState = listState,
+            modifier = Modifier.fillMaxWidth().height(ComponentSize.ActionCardHeight * 3),
         ) {
-            items(
-                items = update.reviews,
-                key = { "review:${it.key}" },
-                contentType = { "mod_update_review" },
-            ) { review -> ReviewSections(review) }
-            error?.let { item(key = "update_error", contentType = "error") { Line(it) } }
-            item(key = "workspace_heading", contentType = "heading") { Heading("Check current and proposed versions") }
-            items(
-                items = update.moves,
-                key = { "move:${it.workspaceId}" },
-                contentType = { "pending_workspace_move" },
-            ) { move ->
-                WorkspaceCheck(move, checks[move.workspaceId], onCheck)
-                val diffLines = remember(move) {
-                    val after = move.snapshot.customization.lockfile.entries.associate {
-                        "${it.publisher}:${it.id}" to it.version
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().testTag("UpdateReview"),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                items(
+                    items = update.reviews,
+                    key = { "review:${it.key}" },
+                    contentType = { "mod_update_review" },
+                ) { review -> ReviewSections(review) }
+                error?.let { item(key = "update_error", contentType = "error") { Line(it) } }
+                item(
+                    key = "workspace_heading",
+                    contentType = "heading",
+                ) { Heading("Check current and proposed versions") }
+                items(
+                    items = update.moves,
+                    key = { "move:${it.workspaceId}" },
+                    contentType = { "pending_workspace_move" },
+                ) { move ->
+                    WorkspaceCheck(move, checks[move.workspaceId], onCheck)
+                    val diffLines = remember(move) {
+                        val after = move.snapshot.customization.lockfile.entries.associate {
+                            "${it.publisher}:${it.id}" to it.version
+                        }
+                        (move.using.keys + after.keys).filter { move.using[it] != after[it] }.map { key ->
+                            "$key · ${move.using[key] ?: "not enabled"} → ${after[key] ?: "removed"}"
+                        }
                     }
-                    (move.using.keys + after.keys).filter { move.using[it] != after[it] }.map { key ->
-                        "$key · ${move.using[key] ?: "not enabled"} → ${after[key] ?: "removed"}"
+                    diffLines.forEach { Line(it) }
+                    val oldOrder = move.before.customization.enabledPackages
+                    val newOrder = move.snapshot.customization.enabledPackages
+                    if (oldOrder != newOrder) {
+                        val orderText = remember(newOrder) { "New application order: ${newOrder.joinToString(" → ")}" }
+                        Line(orderText)
                     }
+                    checks[move.workspaceId]?.takeUnless { it == CHECKING }?.let { Line(it) }
                 }
-                diffLines.forEach { Line(it) }
-                val oldOrder = move.before.customization.enabledPackages
-                val newOrder = move.snapshot.customization.enabledPackages
-                if (oldOrder != newOrder) {
-                    val orderText = remember(newOrder) { "New application order: ${newOrder.joinToString(" → ")}" }
-                    Line(orderText)
-                }
-                checks[move.workspaceId]?.takeUnless { it == CHECKING }?.let { Line(it) }
             }
         }
     }

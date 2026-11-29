@@ -40,6 +40,7 @@ import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcon
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -85,41 +86,47 @@ fun WorkspaceConfigurationPanel(
             )
         }
     } else {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = Spacing.Medium,
-                    top = Spacing.Medium,
-                    end = Spacing.Medium,
-                    bottom = Spacing.ExtraExtraLarge * 2,
-                ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+        val scrollState = rememberScrollState()
+        GlassVerticalScrollBox(
+            scrollState = scrollState,
+            modifier = modifier.fillMaxSize(),
         ) {
-            ConfigurationHeader(uiState)
-            if (uiState.isSaving) {
-                GlassProgressBar(
-                    progress = null,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(
+                        start = Spacing.Medium,
+                        top = Spacing.Medium,
+                        end = Spacing.Medium,
+                        bottom = Spacing.ExtraExtraLarge * 2,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+            ) {
+                ConfigurationHeader(uiState)
+                if (uiState.isSaving) {
+                    GlassProgressBar(
+                        progress = null,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.ExtraSmall),
+                    )
+                }
+                ConfigurationNotices(uiState)
+                uiState.currentTarget?.let { TargetProfileCard(it) }
+                WorkspaceDeviceSection(deviceViewModel, phone = phoneViewModel)
+                GlassHorizontalDivider()
+                // One place per value: these are edited in their pipeline stage, not here.
+                Text(
+                    text = "Region, firmware, download or imported archive, and checksum are set in the " +
+                        "Acquire stage; the OTA base URL in the Release metadata stage.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                BuildTypeSection(draft.buildType, viewModel::setBuildType)
+                TextSection("ROM Version", draft.romVersion, "1.0.0", viewModel::setRomVersion)
+                GlassHorizontalDivider()
+                ConfigurationActions(uiState, viewModel)
+                Spacer(modifier = Modifier.height(Spacing.Large))
             }
-            ConfigurationNotices(uiState)
-            uiState.currentTarget?.let { TargetProfileCard(it) }
-            WorkspaceDeviceSection(deviceViewModel, phone = phoneViewModel)
-            GlassHorizontalDivider()
-            // One place per value: these are edited in their pipeline stage, not here.
-            Text(
-                text = "Region, firmware, download or imported archive, and checksum are set in the Acquire stage; " +
-                    "the OTA base URL in the Release metadata stage.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            BuildTypeSection(draft.buildType, viewModel::setBuildType)
-            TextSection("ROM Version", draft.romVersion, "1.0.0", viewModel::setRomVersion)
-            GlassHorizontalDivider()
-            ConfigurationActions(uiState, viewModel)
-            Spacer(modifier = Modifier.height(Spacing.Large))
         }
     }
 }

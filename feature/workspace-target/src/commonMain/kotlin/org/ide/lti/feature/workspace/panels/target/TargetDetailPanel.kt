@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import org.ide.lti.core.designsystem.component.display.GlassPanelContainer
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.codeFontFamily
 import org.ide.lti.core.model.target.TargetDevice
@@ -50,7 +51,9 @@ fun TargetDetailPanel(selectedTarget: TargetDevice?, modifier: Modifier = Modifi
             )
         },
     ) {
-        Box(
+        val scrollState = rememberScrollState()
+        GlassVerticalScrollBox(
+            scrollState = scrollState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(Spacing.Medium),
@@ -58,7 +61,7 @@ fun TargetDetailPanel(selectedTarget: TargetDevice?, modifier: Modifier = Modifi
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
             ) {
                 if (selectedTarget != null) {

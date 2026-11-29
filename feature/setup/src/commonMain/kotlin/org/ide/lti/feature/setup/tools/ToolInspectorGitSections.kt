@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.TextFieldState
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.GlassShapes
 import org.ide.lti.core.designsystem.theme.Spacing
@@ -93,68 +95,75 @@ internal fun GitTagSelector(
             }
         }
 
-        LazyColumn(
+        val listState = rememberLazyListState()
+        GlassVerticalScrollBox(
+            listState = listState,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = ComponentSize.ThemeCardMinWidth),
-            verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
         ) {
-            items(
-                items = filteredTags,
-                key = { it.name },
-                contentType = { "TagRef" },
-            ) { tag ->
-                val isTagInstalled = currentGroup.installed.any { it.id == tag.name && it.intact }
-                val isTagSelected = (selectedRef as? ToolRef.Tag)?.name == tag.name ||
-                    selectedVersionId == tag.name
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableBorder(isTagSelected)
-                        .clip(GlassShapes.Card)
-                        .clickable(enabled = !isInstalling) {
-                            onResolveRef(ToolRef.Tag(tag.name))
-                        },
-                    contentPadding = Spacing.Small,
-                ) {
-                    Row(
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+            ) {
+                items(
+                    items = filteredTags,
+                    key = { it.name },
+                    contentType = { "TagRef" },
+                ) { tag ->
+                    val isTagInstalled = currentGroup.installed.any { it.id == tag.name && it.intact }
+                    val isTagSelected = (selectedRef as? ToolRef.Tag)?.name == tag.name ||
+                        selectedVersionId == tag.name
+                    GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .selectableBorder(isTagSelected)
+                            .clip(GlassShapes.Card)
+                            .clickable(enabled = !isInstalling) {
+                                onResolveRef(ToolRef.Tag(tag.name))
+                            },
+                        contentPadding = Spacing.Small,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tag.name,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = codeFontFamily(),
-                            )
-                            Text(
-                                text = tag.commit.take(7),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.Medium, vertical = Spacing.ExtraSmall),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tag.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = codeFontFamily(),
+                                )
+                                Text(
+                                    text = tag.commit.take(7),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            InspectorSecondaryButton(
+                                text = when {
+                                    isTagInstalled -> "Use"
+                                    isTagSelected -> "Selected"
+                                    else -> "Select"
+                                },
+                                onClick = {
+                                    if (isTagInstalled) {
+                                        state.use(tag.name)
+                                    } else {
+                                        onResolveRef(ToolRef.Tag(tag.name))
+                                    }
+                                },
+                                enabled = !isInstalling,
+                                contentPadding = PaddingValues(
+                                    horizontal = Spacing.Small,
+                                    vertical = Spacing.ExtraSmall,
+                                ),
                             )
                         }
-                        InspectorSecondaryButton(
-                            text = when {
-                                isTagInstalled -> "Use"
-                                isTagSelected -> "Selected"
-                                else -> "Select"
-                            },
-                            onClick = {
-                                if (isTagInstalled) {
-                                    state.use(tag.name)
-                                } else {
-                                    onResolveRef(ToolRef.Tag(tag.name))
-                                }
-                            },
-                            enabled = !isInstalling,
-                            contentPadding = PaddingValues(
-                                horizontal = Spacing.Small,
-                                vertical = Spacing.ExtraSmall,
-                            ),
-                        )
                     }
                 }
             }

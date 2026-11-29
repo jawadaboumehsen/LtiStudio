@@ -65,6 +65,7 @@ import org.ide.lti.core.designsystem.component.progress.GlassSpinner
 import org.ide.lti.core.designsystem.component.progress.GlassStepInfo
 import org.ide.lti.core.designsystem.component.progress.GlassStepStatus
 import org.ide.lti.core.designsystem.component.progress.GlassStepper
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.GlassShapes
@@ -223,24 +224,30 @@ fun CreateWorkspaceContent(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+                    val scrollState = rememberScrollState()
+                    GlassVerticalScrollBox(
+                        scrollState = scrollState,
+                        modifier = Modifier.weight(1f),
                     ) {
-                        TargetPickerSection(uiState, onSelectTarget)
-                        WorkspaceNameSection(uiState, onNameChange)
-                        KeySourceSection(uiState, onKeySourceChange)
-                        AnimatedVisibility(visible = uiState.isProvisioning || uiState.logs.isNotEmpty()) {
-                            ProvisioningProgressCard(uiState)
-                        }
-                        AnimatedVisibility(visible = uiState.logs.isNotEmpty()) {
-                            GlassConsoleDrawer(
-                                logs = uiState.logs,
-                                isRunning = uiState.isProvisioning,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.Large),
+                        ) {
+                            TargetPickerSection(uiState, onSelectTarget)
+                            WorkspaceNameSection(uiState, onNameChange)
+                            KeySourceSection(uiState, onKeySourceChange)
+                            AnimatedVisibility(visible = uiState.isProvisioning || uiState.logs.isNotEmpty()) {
+                                ProvisioningProgressCard(uiState)
+                            }
+                            AnimatedVisibility(visible = uiState.logs.isNotEmpty()) {
+                                GlassConsoleDrawer(
+                                    logs = uiState.logs,
+                                    isRunning = uiState.isProvisioning,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
 

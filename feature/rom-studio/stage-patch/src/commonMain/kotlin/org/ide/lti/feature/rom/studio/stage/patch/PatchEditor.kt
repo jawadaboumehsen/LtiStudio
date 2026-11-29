@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import org.ide.lti.core.designsystem.component.display.IdeHintText
 import org.ide.lti.core.designsystem.component.display.IdeMonoText
 import org.ide.lti.core.designsystem.component.display.IdeSectionCard
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassTheme
@@ -77,34 +79,41 @@ fun PatchEditor(
         settings.enabledPackages.filterNot(facts.plans::containsKey)
     }
 
-    Box(modifier = modifier.fillMaxSize().testTag("PatchEditor"), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = GlassDimens.OverviewMaxContentWidth)
-                .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
-        ) {
-            saveError?.let { message -> item { PatchProblem("Changes could not be saved. $message") } }
-            facts.lockError?.let { message -> item { PatchProblem(message) } }
-            if (facts.loaded && !facts.plansLoading && selected in PLAN_PREVIEWS && missingPlans.isNotEmpty()) {
-                item { PatchProblem("Locked plugin plans unavailable: ${missingPlans.joinToString()}.") }
-            }
-            item {
-                if (selected in PLAN_PREVIEWS && (facts.loading || facts.plansLoading)) {
-                    GlassLoadingStatus("Reading mod plans…")
-                } else {
-                    PatchSelectedView(
-                        selected = selected,
-                        settings = settings,
-                        facts = facts,
-                        lab = lab,
-                        changes = changes,
-                        onToggle = onToggle,
-                        onCheckTogether = onCheckTogether,
-                        onOpenPlugins = onOpenPlugins,
-                        onRefresh = onRefresh,
-                    )
+    val listState = rememberLazyListState()
+    GlassVerticalScrollBox(
+        listState = listState,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Box(modifier = Modifier.fillMaxSize().testTag("PatchEditor"), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = GlassDimens.OverviewMaxContentWidth)
+                    .padding(horizontal = Spacing.ExtraLarge, vertical = Spacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
+            ) {
+                saveError?.let { message -> item { PatchProblem("Changes could not be saved. $message") } }
+                facts.lockError?.let { message -> item { PatchProblem(message) } }
+                if (facts.loaded && !facts.plansLoading && selected in PLAN_PREVIEWS && missingPlans.isNotEmpty()) {
+                    item { PatchProblem("Locked plugin plans unavailable: ${missingPlans.joinToString()}.") }
+                }
+                item {
+                    if (selected in PLAN_PREVIEWS && (facts.loading || facts.plansLoading)) {
+                        GlassLoadingStatus("Reading mod plans…")
+                    } else {
+                        PatchSelectedView(
+                            selected = selected,
+                            settings = settings,
+                            facts = facts,
+                            lab = lab,
+                            changes = changes,
+                            onToggle = onToggle,
+                            onCheckTogether = onCheckTogether,
+                            onOpenPlugins = onOpenPlugins,
+                            onRefresh = onRefresh,
+                        )
+                    }
                 }
             }
         }

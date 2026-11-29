@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +59,7 @@ import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
 import org.ide.lti.core.designsystem.component.progress.GlassSkeletonList
 import org.ide.lti.core.designsystem.component.progress.GlassSpinner
+import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.generated.resources.Res
 import org.ide.lti.core.designsystem.generated.resources.ideToolwindowsRepositories
 import org.ide.lti.core.designsystem.icon.AppIcons
@@ -426,19 +428,28 @@ private fun MarketplaceMasterTable(
                     GlassProgressBar(progress = null, modifier = Modifier.fillMaxWidth())
                 }
 
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(
-                        items = filtered,
-                        key = { _, e -> "${e.publisher}:${e.id}:${e.version}" },
-                        contentType = { _, _ -> "marketplace_plugin_row" },
-                    ) { _, entry ->
-                        val isSelected = entry.id == selectedEntry?.id
-                        MarketplaceTableRow(
-                            entry = entry,
-                            status = installStatus(entry, installed),
-                            isSelected = isSelected,
-                            onClick = { onSelectEntry(entry) },
-                        )
+                val listState = rememberLazyListState()
+                GlassVerticalScrollBox(
+                    listState = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(
+                            items = filtered,
+                            key = { _, e -> "${e.publisher}:${e.id}:${e.version}" },
+                            contentType = { _, _ -> "marketplace_plugin_row" },
+                        ) { _, entry ->
+                            val isSelected = entry.id == selectedEntry?.id
+                            MarketplaceTableRow(
+                                entry = entry,
+                                status = installStatus(entry, installed),
+                                isSelected = isSelected,
+                                onClick = { onSelectEntry(entry) },
+                            )
+                        }
                     }
                 }
             }
