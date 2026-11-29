@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.img2sdat.*
-import java.io.File
 
 class Img2sdatCliCommand(
     private val useCase: ExecuteUseCase,
@@ -21,10 +21,10 @@ class Img2sdatCliCommand(
 
     override fun help(context: Context): String = "Execute the tool with its options and positional operands"
 
-    val blockListFile: File? by option("--block-list-file", "-B", help = "BLOCK_LIST_FILE, --block-list-file BLOCK_LIST_FILE").convert { File(it) }
+    val blockListFile: ToolPath? by option("--block-list-file", "-B", help = "BLOCK_LIST_FILE, --block-list-file BLOCK_LIST_FILE").convert { ToolPath(it) }
     val cacheSize: Int? by option("--cache-size", "-c", help = "CACHE_SIZE, --cache-size CACHE_SIZE").int()
     val help: Boolean by option("--help", "-h", help = "show this help message and exit").flag()
-    val outDir: File? by option("--out-dir", "-o", help = "OUTDIR, --outdir OUTDIR").convert { File(it) }
+    val outDir: ToolPath? by option("--out-dir", "-o", help = "OUTDIR, --outdir OUTDIR").convert { ToolPath(it) }
     val positionalArgs: List<String> by argument(name = "positionalArgs", help = "Tool-specific positional operands").multiple()
 
     override fun run() {

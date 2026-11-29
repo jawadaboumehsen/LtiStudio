@@ -1268,6 +1268,16 @@ nothing is shown as done before its job finished.
   subcommand (not gh's: they are inherited flags); regenerate with `./gradlew :tool:codegen:generateToolAdapters`.
   The remote repository refuses binary-stdout commands (its transport is text) and applies the workspace jail to
   streams; downloads are URL-encoded, refuse HTTP errors and are moved into place only when complete.
+- Tool routing (every command goes through `:tool`; migration in progress): `:tool:command` is a pure KMP module
+  (published in `sdkModules`, a leaf over `core:common`/`core:model`) holding `ToolId`, `PureToolCommand`, the
+  parsers and the generated `*Command` classes; UseCase/CLI classes stay generated in `:tool:adapter:*`. Path
+  options are `ToolPath`, emitted verbatim (`java.io.File` would turn `/home/…` into `\home\…` on Windows).
+  `toStep()` refuses stdin and non-zero accepted exit codes, which a `StepCommand` cannot carry. Artifact checks
+  read the host disk, so the remote repository skips them (`SafetyCheckInterceptor(checkHostArtifacts = false)`);
+  signapk's invocation check replaces the generic input check. `checkToolBoundary` (part of `checkArchitecture`)
+  counts raw `StepCommand(`/`ToolExecutionRequest(`, transport and local `WslCliExecutor` calls (by declared type,
+  subtypes and aliases) and `"sh", "-c"` outside `tool/` against `config/architecture/tool-boundary.baseline`, per
+  file; a rise or an unlowered drop fails. Lower it only with `-PwriteToolBoundaryBaseline=true`.
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.
 - Risky features (`RiskyFeature`: kernel override, root patch, vbmeta flags, library patch, package

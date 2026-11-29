@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.aapt2.*
-import java.io.File
 
 class DumpBadgingCliCommand(
     private val useCase: DumpBadgingUseCase,
@@ -23,7 +23,7 @@ class DumpBadgingCliCommand(
 
     val help: Boolean by option("--help", help = "Displays this help menu").flag()
     val includeMetaData: Boolean by option("--include-meta-data", help = "Include meta-data information.").flag()
-    val file: File by argument(name = "file", help = "APK file to dump").convert { File(it) }
+    val file: ToolPath by argument(name = "file", help = "APK file to dump").convert { ToolPath(it) }
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

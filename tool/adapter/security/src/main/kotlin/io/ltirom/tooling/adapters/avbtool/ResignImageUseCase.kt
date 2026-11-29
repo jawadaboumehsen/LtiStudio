@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class ResignImageUseCase(private val repository: ToolRepository) {
 
@@ -16,7 +16,7 @@ class ResignImageUseCase(private val repository: ToolRepository) {
         image: String? = null,
         key: String? = null,
         signingHelper: String? = null,
-        signingHelperWithFiles: File? = null
+        signingHelperWithFiles: ToolPath? = null
     ) {
         val command = ResignImageCommand(
             algorithm = algorithm,

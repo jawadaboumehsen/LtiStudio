@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.fastboot
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class FlashRawUseCase(private val repository: ToolRepository) {
 
@@ -26,10 +26,10 @@ class FlashRawUseCase(private val repository: ToolRepository) {
         unbufferedOutput: Boolean = false,
         verboseMode: Boolean = false,
         wipeUserdata: Boolean = false,
-        kernel: File,
+        kernel: ToolPath,
         partition: String,
-        ramdisk: File? = null,
-        second: File? = null
+        ramdisk: ToolPath? = null,
+        second: ToolPath? = null
     ): String {
         val command = FlashRawCommand(
             disableFastbootInfo = disableFastbootInfo,

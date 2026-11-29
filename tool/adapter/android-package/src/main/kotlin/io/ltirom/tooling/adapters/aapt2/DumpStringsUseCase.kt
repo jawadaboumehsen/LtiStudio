@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.aapt2
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class DumpStringsUseCase(private val repository: ToolRepository) {
 

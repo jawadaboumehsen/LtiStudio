@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.avbtool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class UpdatePartitionDescriptorUseCase(private val repository: ToolRepository) {
 

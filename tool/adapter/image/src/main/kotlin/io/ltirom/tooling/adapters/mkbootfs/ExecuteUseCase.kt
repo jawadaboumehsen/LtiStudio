@@ -4,16 +4,16 @@ package io.ltirom.tooling.adapters.mkbootfs
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class ExecuteUseCase(private val repository: ToolRepository) {
 
     suspend fun execute(
         context: ExecutionContext,
-        dirname: File? = null,
-        file: File? = null,
+        dirname: ToolPath? = null,
+        file: ToolPath? = null,
         help: Boolean = false,
-        nodes: File? = null,
+        nodes: ToolPath? = null,
         positionalArgs: List<String> = emptyList()
     ): String {
         val command = ExecuteCommand(

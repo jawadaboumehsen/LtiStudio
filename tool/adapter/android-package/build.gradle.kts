@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    api(projects.tool.command)
     api(projects.tool.api)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)

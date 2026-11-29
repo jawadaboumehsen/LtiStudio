@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.avbtool.*
-import java.io.File
 
 class ResignImageCliCommand(
     private val useCase: ResignImageUseCase,
@@ -27,7 +27,7 @@ class ResignImageCliCommand(
     val image: String? by option("--image", help = "Image to resign")
     val key: String? by option("--key", help = "Path to RSA private key file")
     val signingHelper: String? by option("--signing_helper", help = "Program that signs a hash and returns a signature.")
-    val signingHelperWithFiles: File? by option("--signing_helper_with_files", help = "Same as signing_helper but uses files for").convert { File(it) }
+    val signingHelperWithFiles: ToolPath? by option("--signing_helper_with_files", help = "Same as signing_helper but uses files for").convert { ToolPath(it) }
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

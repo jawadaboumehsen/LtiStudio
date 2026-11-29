@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.mkfserofs
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class ExecuteUseCase(private val repository: ToolRepository) {
 
@@ -47,7 +47,7 @@ class ExecuteUseCase(private val repository: ToolRepository) {
         productOut: String? = null,
         quiet: Boolean = false,
         rootXattrIsize: String? = null,
-        sort: File? = null,
+        sort: ToolPath? = null,
         tar: String? = null,
         uidOffset: String? = null,
         ungzip: String? = null,

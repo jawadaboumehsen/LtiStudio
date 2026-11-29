@@ -5,4 +5,9 @@ interface ToolRepository {
         command: ToolCommand<R>,
         context: ExecutionContext
     ): R
+
+    suspend fun <R> execute(
+        command: PureToolCommand<R>,
+        context: ExecutionContext
+    ): R = execute(command.asToolCommand(), context)
 }

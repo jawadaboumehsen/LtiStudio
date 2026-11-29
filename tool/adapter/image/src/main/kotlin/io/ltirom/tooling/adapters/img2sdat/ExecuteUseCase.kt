@@ -4,16 +4,16 @@ package io.ltirom.tooling.adapters.img2sdat
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class ExecuteUseCase(private val repository: ToolRepository) {
 
     suspend fun execute(
         context: ExecutionContext,
-        blockListFile: File? = null,
+        blockListFile: ToolPath? = null,
         cacheSize: Int? = null,
         help: Boolean = false,
-        outDir: File? = null,
+        outDir: ToolPath? = null,
         positionalArgs: List<String> = emptyList()
     ): String {
         val command = ExecuteCommand(

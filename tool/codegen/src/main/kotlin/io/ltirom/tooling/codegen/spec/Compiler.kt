@@ -63,7 +63,8 @@ object Compiler {
         capturedHelpDir: File,
         adaptersOutputDir: File,
         docsOutputDir: File,
-        projectRootDir: File? = null
+        projectRootDir: File? = null,
+        commandsOutputDir: File? = null
     ) {
         val specFiles = specsDir.listFiles { _, name -> name.endsWith(".json") } ?: emptyArray()
         if (specFiles.isEmpty()) {
@@ -105,9 +106,15 @@ object Compiler {
             println("  Coverage verification passed for '${spec.tool}'.")
         }
 
+        val commandBaseDir = commandsOutputDir ?: File(root, "tool/command/src/commonMain/kotlin")
+
         println("=== Generating Outputs (Run 1) ===")
+        val cmdTemp1 = File(adapterBaseDir, "commands_gen1")
+        val cmdTemp2 = File(adapterBaseDir, "commands_gen2")
         val tempDir1 = File(adapterBaseDir, "adapters_gen1")
         val tempDir2 = File(adapterBaseDir, "adapters_gen2")
+        cmdTemp1.deleteRecursively()
+        cmdTemp2.deleteRecursively()
         tempDir1.deleteRecursively()
         tempDir2.deleteRecursively()
 
@@ -115,7 +122,7 @@ object Compiler {
         for (spec in specs) {
             val family = ToolFamily.forTool(spec.tool)
             val familyGen1 = File(tempDir1, "${family.directoryName}/src/main/kotlin")
-            KotlinModelGenerator.generate(spec, familyGen1)
+            KotlinModelGenerator.generate(spec, commandOutputDir = cmdTemp1, adapterOutputDir = familyGen1)
             CliktGenerator.generate(spec, familyGen1)
             MarkdownDocGenerator.generate(spec, docsOutputDir)
         }
@@ -125,14 +132,23 @@ object Compiler {
         for (spec in specs) {
             val family = ToolFamily.forTool(spec.tool)
             val familyGen2 = File(tempDir2, "${family.directoryName}/src/main/kotlin")
-            KotlinModelGenerator.generate(spec, familyGen2)
+            KotlinModelGenerator.generate(spec, commandOutputDir = cmdTemp2, adapterOutputDir = familyGen2)
             CliktGenerator.generate(spec, familyGen2)
         }
 
         // Compare Run 1 vs Run 2
         println("=== Checking Byte-for-byte Reproducibility ===")
+        compareDirectories(cmdTemp1, cmdTemp2)
         compareDirectories(tempDir1, tempDir2)
         println("  Reproducibility check PASSED.")
+
+        // Promote generated commands into :tool:command (preserving handwritten io/ltirom/tooling/core/**)
+        val cmdSrcDir = File(cmdTemp1, "io/ltirom/tooling/adapters")
+        val cmdDestDir = File(commandBaseDir, "io/ltirom/tooling/adapters")
+        cmdDestDir.deleteRecursively()
+        if (cmdSrcDir.exists()) {
+            cmdSrcDir.copyRecursively(cmdDestDir, overwrite = true)
+        }
 
         // Promote Run 1 to family output dirs under adapterBaseDir
         for (family in ToolFamily.entries) {
@@ -143,8 +159,11 @@ object Compiler {
                 familySrcDir.copyRecursively(familyDestDir, overwrite = true)
             }
         }
+        cmdTemp1.deleteRecursively()
+        cmdTemp2.deleteRecursively()
         tempDir1.deleteRecursively()
         tempDir2.deleteRecursively()
+        println("Generated commands promoted to ${cmdDestDir.absolutePath}")
         println("Generated adapters promoted to family directories under ${adapterBaseDir.absolutePath}")
 
         // Generate ToolMetadataRegistry in tool:metadata

@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.adb.*
-import java.io.File
 
 class KeygenCliCommand(
     private val useCase: KeygenUseCase,
@@ -31,7 +31,7 @@ class KeygenCliCommand(
     val transportId: String? by option("--transport-id", "-t", help = "use device with given transport id")
     val useTcp: Boolean by option("--use-tcp", "-e", help = "use TCP/IP device (error if multiple TCP/IP devices available)").flag()
     val useUsb: Boolean by option("--use-usb", "-d", help = "use USB device (error if multiple devices connected)").flag()
-    val file: File by argument(name = "file", help = "private key output").convert { File(it) }
+    val file: ToolPath by argument(name = "file", help = "private key output").convert { ToolPath(it) }
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

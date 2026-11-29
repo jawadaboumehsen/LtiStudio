@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.lpmake
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class ExecuteUseCase(private val repository: ToolRepository) {
 
@@ -18,10 +18,10 @@ class ExecuteUseCase(private val repository: ToolRepository) {
         deviceSize: String? = null,
         forceFullImage: Boolean = false,
         group: String? = null,
-        image: File? = null,
+        image: ToolPath? = null,
         metadataSize: String? = null,
         metadataSlots: String? = null,
-        output: File? = null,
+        output: ToolPath? = null,
         partition: List<String> = emptyList(),
         sparse: Boolean = false,
         superName: String? = null,

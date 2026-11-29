@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class BugreportUseCase(private val repository: ToolRepository) {
 
@@ -20,7 +20,7 @@ class BugreportUseCase(private val repository: ToolRepository) {
         transportId: String? = null,
         useTcp: Boolean = false,
         useUsb: Boolean = false,
-        path: File? = null
+        path: ToolPath? = null
     ): String {
         val command = BugreportCommand(
             exitOnWriteError = exitOnWriteError,

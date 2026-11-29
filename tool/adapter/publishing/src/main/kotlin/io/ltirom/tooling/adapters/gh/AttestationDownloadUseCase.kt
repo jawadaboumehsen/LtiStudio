@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.gh
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class AttestationDownloadUseCase(private val repository: ToolRepository) {
 

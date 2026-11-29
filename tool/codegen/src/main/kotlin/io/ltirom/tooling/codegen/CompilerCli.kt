@@ -48,12 +48,14 @@ fun main(args: Array<String>) {
         }
         "generate" -> {
             println("Validating and generating adapters/docs...")
+            val commandsDir = File(projectRoot, "tool/command/src/commonMain/kotlin")
             Compiler.runValidationAndGeneration(
                 specsDir = specsDir,
                 capturedHelpDir = capturedHelpDir,
                 adaptersOutputDir = adapterBaseDir,
                 docsOutputDir = docsOutputDir,
-                projectRootDir = projectRoot
+                projectRootDir = projectRoot,
+                commandsOutputDir = commandsDir
             )
         }
         "promote" -> {

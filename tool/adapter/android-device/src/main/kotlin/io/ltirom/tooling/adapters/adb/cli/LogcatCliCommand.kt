@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.adb.*
-import java.io.File
 
 class LogcatCliCommand(
     private val useCase: LogcatUseCase,
@@ -27,7 +27,7 @@ class LogcatCliCommand(
     val listenAll: Boolean by option("--listen-all", "-a", help = "listen on all network interfaces, not just localhost").flag()
     val logFormat: String? by option("--log-format", "-v", help = "format style of logs")
     val oneDevice: String? by option("--one-device", help = "only allowed with 'start-server' or 'server nodaemon', server will only connect to one USB device, specified by a serial number or USB device address.")
-    val outputFile: File? by option("--output-file", "-f", help = "write logs to specified file").convert { File(it) }
+    val outputFile: ToolPath? by option("--output-file", "-f", help = "write logs to specified file").convert { ToolPath(it) }
     val serial: String? by option("--serial", "-s", help = "use device with given serial (overrides &#36;ANDROID_SERIAL)")
     val serverHost: String? by option("--server-host", "-H", help = "name of adb server host [default=localhost]")
     val serverPort: Int? by option("--server-port", "-P", help = "port of adb server [default=5037]").int()

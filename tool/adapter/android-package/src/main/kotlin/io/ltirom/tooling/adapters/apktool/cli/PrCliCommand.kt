@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.apktool.*
-import java.io.File
 
 class PrCliCommand(
     private val useCase: PrUseCase,
@@ -21,13 +21,13 @@ class PrCliCommand(
 
     override fun help(context: Context): String = "Unrecognized option: -h"
 
-    val aapt: File? by option("--aapt", help = "Use aapt2 binary located in <file>.").convert { File(it) }
+    val aapt: ToolPath? by option("--aapt", help = "Use aapt2 binary located in <file>.").convert { ToolPath(it) }
     val all: Boolean by option("--all", help = "Include all framework files regardless of tag.").flag()
     val allSrc: Boolean by option("--all-src", "-a", help = "Decode all sources in the apk (includes unknown dex files).").flag()
     val copyOriginal: Boolean by option("--copy-original", help = "Copy original AndroidManifest.xml and META-INF. See project page for more info.").flag()
     val debuggable: Boolean by option("--debuggable", help = "Set android:debuggable to \"true\" in AndroidManifest.xml for the built apk.").flag()
     val force: Boolean by option("--force", "-f", help = "Force delete destination directory.").flag()
-    val framePath: File? by option("--frame-path", "-p", help = "Use framework files located in <dir>.").convert { File(it) }
+    val framePath: ToolPath? by option("--frame-path", "-p", help = "Use framework files located in <dir>.").convert { ToolPath(it) }
     val frameTag: String? by option("--frame-tag", "-t", help = "Use framework files tagged with <tag>.")
     val ignoreRawValues: Boolean by option("--ignore-raw-values", help = "Ignore raw attribute values in XML resource files.").flag()
     val jobs: Int? by option("--jobs", "-j", help = "Set the number of jobs to execute in parallel to <num>.").int()
@@ -42,11 +42,11 @@ class PrCliCommand(
     val noRes: Boolean by option("--no-res", "-r", help = "Do not decode resources.").flag()
     val noSrc: Boolean by option("--no-src", "-s", help = "Do not decode sources.").flag()
     val onlyManifest: Boolean by option("--only-manifest", help = "Only decode AndroidManifest.xml without resources.").flag()
-    val output: File? by option("--output", "-o", help = "Output decoded files to <dir>. (default: apk.out)").convert { File(it) }
+    val output: ToolPath? by option("--output", "-o", help = "Output decoded files to <dir>. (default: apk.out)").convert { ToolPath(it) }
     val quiet: Boolean by option("--quiet", "-q", help = "Suppress normal output.").flag()
     val resResolveMode: String? by option("--res-resolve-mode", help = "Set the resolve mode for resources to <mode>. Possible values: 'default', 'greedy' or 'lazy'.")
     val verbose: Boolean by option("--verbose", "-v", help = "Increase output verbosity.").flag()
-    val arscFile: File by argument(name = "arscFile", help = "Positional arsc-file accepted by the tool").convert { File(it) }
+    val arscFile: ToolPath by argument(name = "arscFile", help = "Positional arsc-file accepted by the tool").convert { ToolPath(it) }
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

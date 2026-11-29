@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class LogcatUseCase(private val repository: ToolRepository) {
 
@@ -16,7 +16,7 @@ class LogcatUseCase(private val repository: ToolRepository) {
         listenAll: Boolean = false,
         logFormat: String? = null,
         oneDevice: String? = null,
-        outputFile: File? = null,
+        outputFile: ToolPath? = null,
         serial: String? = null,
         serverHost: String? = null,
         serverPort: Int? = null,

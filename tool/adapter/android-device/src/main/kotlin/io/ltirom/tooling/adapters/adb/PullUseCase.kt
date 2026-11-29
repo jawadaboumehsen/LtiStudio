@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class PullUseCase(private val repository: ToolRepository) {
 
@@ -23,7 +23,7 @@ class PullUseCase(private val repository: ToolRepository) {
         transportId: String? = null,
         useTcp: Boolean = false,
         useUsb: Boolean = false,
-        local: File,
+        local: ToolPath,
         remote: String
     ): io.ltirom.tooling.core.AdbTransferProgress {
         val command = PullCommand(

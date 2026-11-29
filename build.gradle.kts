@@ -72,13 +72,12 @@ tasks.register("verifyDesignSystemGuardrails") {
     inputs.files(
         fileTree(root) {
             include("**/*.kt")
-            exclude("**/build/**", ".gradle/**")
+            exclude("**/build/**", ".gradle/**", "tool/**")
         }
     ).withPathSensitivity(PathSensitivity.RELATIVE)
 
     val markerFile = layout.buildDirectory.file("reports/guardrails/verified.txt")
     outputs.file(markerFile)
-    mustRunAfter(":tool:codegen:generateToolAdapters")
 
     doLast {
         val violations = mutableListOf<String>()
@@ -566,6 +565,7 @@ val sdkModules = listOf(
     ":core:common",
     ":core:model",
     ":core:domain",
+    ":tool:command",
     ":sdk:patch-mod-runtime",
     ":sdk:patch-mod",
     ":sdk:patch-mod-hooks",
@@ -580,6 +580,386 @@ tasks.register("publishSdkToMavenLocal") {
     group = "sdk"
     description = "Publishes the patch-mod SDK $sdkVersion and its dependencies to ~/.m2."
     dependsOn(sdkModules.map { "$it:publishToMavenLocal" })
+}
+
+/**
+ * Enforces the tool-layer boundary outside `:tool` modules on main source sets (`*Main`).
+ * Fails when raw `StepCommand(`, `stepCommand(`, `ToolExecutionRequest(`,
+ * `transport.(execute|stream|startRun)(`, shell `"sh", "-c"` invocations, or local `WslCliExecutor`
+ * calls increase beyond `config/architecture/tool-boundary.baseline` — or decrease without
+ * lowering the baseline so freed slack cannot be reused.
+ */
+abstract class CheckToolBoundaryTask : DefaultTask() {
+    @get:Internal
+    abstract val repoRoot: DirectoryProperty
+
+    @get:Input
+    abstract val writeBaseline: Property<Boolean>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceFiles: ConfigurableFileCollection
+
+    /** `:tool` main sources, read only to learn subtypes of the executor and transport types. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val typeSourceFiles: ConfigurableFileCollection
+
+    @get:Input
+    @get:Optional
+    abstract val baselineContent: Property<String>
+
+    @get:Internal
+    abstract val baselineTarget: RegularFileProperty
+
+    @get:OutputFile
+    abstract val markerFile: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val root = repoRoot.get().asFile
+        val actualCounts = scanBoundaryHits(root)
+
+        val targetFile = baselineTarget.get().asFile
+        if (writeBaseline.get()) {
+            val existingAllows =
+                if (targetFile.isFile) {
+                    parseBaseline(targetFile.readText()).first
+                } else {
+                    emptyMap()
+                }
+            val filtered = actualCounts.filterKeys { it !in existingAllows }
+            targetFile.parentFile.mkdirs()
+            targetFile.writeText(formatBaseline(existingAllows, filtered))
+            writeMarker("BASELINE_WRITTEN (${filtered.values.sum()} entries)\n")
+            return
+        }
+
+        val rawBaseline = baselineContent.orNull
+            ?: throw GradleException(
+                "Missing tool boundary baseline at ${targetFile.relativeTo(root).path.replace('\\', '/')}. " +
+                    "Run `./gradlew checkToolBoundary -PwriteToolBoundaryBaseline=true` to create it.",
+            )
+        val (allows, expectedCounts) = parseBaseline(rawBaseline)
+        val errors = mutableListOf<String>()
+
+        for ((key, reason) in allows) {
+            if (reason.isBlank()) {
+                errors += "Allow entry ${key.first} [${key.second}] is missing a reason."
+            }
+            if ((actualCounts[key] ?: 0) == 0) {
+                errors += "Stale allow entry ${key.first} [${key.second}]: no matching calls remain; remove it."
+            }
+        }
+
+        val nonAllowedActual = actualCounts.filterKeys { it !in allows }
+        val allKeys = (nonAllowedActual.keys + expectedCounts.keys).sortedWith(compareBy({ it.first }, { it.second }))
+        for (key in allKeys) {
+            val actual = nonAllowedActual[key] ?: 0
+            val expected = expectedCounts[key] ?: 0
+            when {
+                actual > expected ->
+                    errors += "${key.first} [${key.second}]: count $actual exceeds baseline $expected " +
+                        "(new tool-boundary violation)."
+                actual < expected ->
+                    errors += "${key.first} [${key.second}]: count dropped from baseline $expected to $actual; " +
+                        "lower config/architecture/tool-boundary.baseline (-PwriteToolBoundaryBaseline=true)."
+            }
+        }
+
+        if (errors.isNotEmpty()) {
+            throw GradleException(
+                "Tool boundary check failed with ${errors.size} issue(s):\n" +
+                    errors.joinToString("\n") { "  - $it" },
+            )
+        }
+        writeMarker("VERIFIED (${nonAllowedActual.values.sum()} baseline hits, ${allows.size} allowed)\n")
+    }
+
+    private fun writeMarker(text: String) {
+        val marker = markerFile.get().asFile
+        marker.parentFile.mkdirs()
+        marker.writeText(text)
+    }
+
+    private fun scanBoundaryHits(root: File): Map<Pair<String, String>, Int> {
+        val counts = linkedMapOf<Pair<String, String>, Int>()
+        val stepCmdRegex = Regex("""\b[Ss]tepCommand\s*\(""")
+        val stepCmdDeclRegex = Regex("""\bclass\s+StepCommand\s*\(""")
+        val execReqRegex = Regex("""\bToolExecutionRequest\s*\(""")
+        val shellRegex = Regex("\"sh\"\\s*,\\s*(?:listOf\\s*\\(\\s*)?\"-c\"")
+
+        val files = sourceFiles.files.sortedBy { it.relativeTo(root).path.replace('\\', '/') }
+        val raw = files.associateWith { it.readText() }
+        val code = raw.mapValues { (_, text) -> stripKotlin(text, blankStrings = true) }
+        // Subtypes are declared in :tool too (TransportCliExecutor, KtorRemoteTransportAdapter), so look there as well.
+        val typeCode = code.values + typeSourceFiles.files.map { stripKotlin(it.readText(), blankStrings = true) }
+        val executorTypes = subtypesOf("WslCliExecutor", typeCode)
+        val transportTypes = subtypesOf("RemoteTransportPort", typeCode)
+
+        for (file in files) {
+            val relPath = file.relativeTo(root).path.replace('\\', '/')
+            val text = code.getValue(file)
+            fun record(pattern: String, hits: Int) {
+                if (hits > 0) counts[relPath to pattern] = hits
+            }
+            record("step_command", stepCmdRegex.findAll(text).count() - stepCmdDeclRegex.findAll(text).count())
+            record("tool_execution_request", execReqRegex.findAll(text).count())
+            record("transport_exec", callsOn(text, transportTypes, "execute|stream|startRun"))
+            // Shell is spotted by its string literals, so this one pattern reads the text with strings kept.
+            record("shell", shellRegex.findAll(stripKotlin(raw.getValue(file), blankStrings = false)).count())
+            record("local_wsl", callsOn(text, executorTypes, "execute|run"))
+        }
+        return counts
+    }
+
+    /** [base] and every class in [sources] that extends it, directly or through another one found here. */
+    private fun subtypesOf(base: String, sources: List<String>): Set<String> {
+        val types = mutableSetOf(base)
+        val headers = sources.flatMap { classHeaders(it) }
+        do {
+            val alt = types.joinToString("|") { Regex.escape(it) }
+            val supertype = Regex("""^\s*:[^{]*\b(?:$alt)\b""")
+            val found = headers.filter { (name, rest) -> name !in types && supertype.containsMatchIn(rest) }
+            types += found.map { it.first }
+        } while (found.isNotEmpty())
+        return types
+    }
+
+    /** Each class's name with the text after its constructor, up to its body: where its supertypes are listed. */
+    private fun classHeaders(code: String): List<Pair<String, String>> =
+        Regex("""\bclass\s+(\w+)""").findAll(code).map { match ->
+            var i = match.range.last + 1
+            while (i < code.length && code[i].isWhitespace()) i++
+            if (i < code.length && code[i] == '<') i = closing(code, i, '<', '>') + 1
+            while (i < code.length && code[i].isWhitespace()) i++
+            if (i < code.length && code[i] == '(') i = closing(code, i, '(', ')') + 1
+            val end = code.indexOf('{', i).let { if (it < 0) code.length else it }
+            match.groupValues[1] to code.substring(i, minOf(end, i + HEADER_LIMIT))
+        }.toList()
+
+    private fun closing(code: String, start: Int, open: Char, close: Char): Int {
+        var depth = 0
+        for (i in start until code.length) {
+            if (code[i] == open) depth++
+            if (code[i] == close && --depth == 0) return i
+        }
+        return code.length - 1
+    }
+
+    /**
+     * Calls of [methods] on a value of one of [types]: a name declared with that type (`cli: WslCliExecutor`), one
+     * constructed from it, a simple alias of either (`val c = cli ?: …`), a `get<T>()` or a chained construction.
+     */
+    private fun callsOn(code: String, types: Set<String>, methods: String): Int {
+        val typeAlt = types.joinToString("|") { Regex.escape(it) }
+        val names = mutableSetOf<String>()
+        Regex("""\b(\w+)\s*:\s*(?:$typeAlt)\b""").findAll(code).forEach { names += it.groupValues[1] }
+        Regex("""\b(?:val|var)\s+(\w+)\s*=\s*(?:$typeAlt)\s*\(""").findAll(code).forEach { names += it.groupValues[1] }
+        do {
+            val before = names.size
+            if (names.isNotEmpty()) {
+                val alias = Regex("""\b(?:val|var)\s+(\w+)\s*=\s*(?:${names.joinToString("|") { Regex.escape(it) }})\b(?!\s*\??\.)""")
+                alias.findAll(code).forEach { names += it.groupValues[1] }
+            }
+        } while (names.size > before)
+        var hits = Regex("""\bget\s*<\s*(?:$typeAlt)\s*>\s*\(\s*\)\s*\.\s*(?:$methods)\s*\(""").findAll(code).count() +
+            Regex("""\b(?:$typeAlt)\s*\([^()]*\)\s*\.\s*(?:$methods)\s*\(""").findAll(code).count()
+        if (names.isNotEmpty()) {
+            val receiver = names.joinToString("|") { Regex.escape(it) }
+            hits += Regex("""\b(?:$receiver)\s*\??\s*\.\s*(?:$methods)\s*\(""").findAll(code).count()
+        }
+        return hits
+    }
+
+    private fun parseBaseline(raw: String): Pair<Map<Pair<String, String>, String>, Map<Pair<String, String>, Int>> {
+        val allows = linkedMapOf<Pair<String, String>, String>()
+        val counts = linkedMapOf<Pair<String, String>, Int>()
+        var section = ""
+        for ((idx, rawLine) in raw.lines().withIndex()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            when (line) {
+                "allow:" -> section = "allow"
+                "counts:" -> section = "counts"
+                else -> {
+                    val parts = line.split("|").map { it.trim() }
+                    when (section) {
+                        "allow" -> {
+                            require(parts.size >= 3) {
+                                "Malformed baseline allow entry on line ${idx + 1}: $rawLine"
+                            }
+                            allows[parts[0] to parts[1]] = parts.drop(2).joinToString(" | ")
+                        }
+                        "counts" -> {
+                            require(parts.size == 3) {
+                                "Malformed baseline count entry on line ${idx + 1}: $rawLine"
+                            }
+                            val n = parts[2].toIntOrNull()
+                                ?: error("Invalid count on line ${idx + 1}: ${parts[2]}")
+                            counts[parts[0] to parts[1]] = n
+                        }
+                        else -> error("Baseline entry outside section on line ${idx + 1}: $rawLine")
+                    }
+                }
+            }
+        }
+        return allows to counts
+    }
+
+    private fun formatBaseline(
+        allows: Map<Pair<String, String>, String>,
+        counts: Map<Pair<String, String>, Int>,
+    ): String = buildString {
+        appendLine("# Tool boundary ratchet baseline (checked by `:checkToolBoundary` / `:checkArchitecture`).")
+        appendLine("# Write intentionally via `./gradlew checkToolBoundary -PwriteToolBoundaryBaseline=true`.")
+        appendLine("allow:")
+        for ((key, reason) in allows.entries.sortedWith(compareBy({ it.key.first }, { it.key.second }))) {
+            appendLine("${key.first} | ${key.second} | $reason")
+        }
+        appendLine()
+        appendLine("counts:")
+        for ((key, count) in counts.entries.sortedWith(compareBy({ it.key.first }, { it.key.second }))) {
+            appendLine("${key.first} | ${key.second} | $count")
+        }
+    }
+
+    /**
+     * [source] without comments; with [blankStrings] also without string contents, so text that only mentions a
+     * call is not counted. Template expressions (`${…}`) are code and stay. Newlines are kept so lines line up.
+     */
+    private fun stripKotlin(source: String, blankStrings: Boolean): String {
+        val out = StringBuilder(source.length)
+        // The innermost context: 'c' code inside a template, 's' a "string", 'r' a """raw string""". Empty is code.
+        val modes = ArrayDeque<Char>()
+        val braces = ArrayDeque<Int>()
+        fun blank(c: Char) = out.append(if (c == '\n') '\n' else ' ')
+        fun content(c: Char) = if (blankStrings) blank(c) else out.append(c)
+        var i = 0
+        while (i < source.length) {
+            val c = source[i]
+            val next = source.getOrElse(i + 1) { '\u0000' }
+            val mode = modes.lastOrNull()
+            if (mode == 's' || mode == 'r') {
+                val raw = mode == 'r'
+                when {
+                    !raw && c == '\\' -> {
+                        content(c)
+                        if (i + 1 < source.length) content(source[i + 1])
+                        i += 2
+                    }
+                    raw && source.startsWith("\"\"\"", i) -> {
+                        var end = i + 3
+                        while (end < source.length && source[end] == '"') end++
+                        repeat(end - i - 3) { content('"') }
+                        out.append("\"\"\"")
+                        i = end
+                        modes.removeLast()
+                    }
+                    !raw && (c == '"' || c == '\n') -> {
+                        out.append(c)
+                        i++
+                        modes.removeLast()
+                    }
+                    c == '$' && next == '{' -> {
+                        out.append("\${")
+                        i += 2
+                        modes.addLast('c')
+                        braces.addLast(0)
+                    }
+                    else -> {
+                        content(c)
+                        i++
+                    }
+                }
+                continue
+            }
+            when {
+                c == '/' && next == '/' -> {
+                    while (i < source.length && source[i] != '\n') blank(source[i++])
+                }
+                c == '/' && next == '*' -> {
+                    var depth = 0
+                    do {
+                        when {
+                            source.startsWith("/*", i) -> { depth++; out.append("  "); i += 2 }
+                            source.startsWith("*/", i) -> { depth--; out.append("  "); i += 2 }
+                            else -> blank(source[i++])
+                        }
+                    } while (depth > 0 && i < source.length)
+                }
+                source.startsWith("\"\"\"", i) -> {
+                    out.append("\"\"\"")
+                    i += 3
+                    modes.addLast('r')
+                }
+                c == '"' -> {
+                    out.append(c)
+                    i++
+                    modes.addLast('s')
+                }
+                c == '\'' -> {
+                    // A char literal, so a quote inside it ('"') opens no string.
+                    var end = i + if (next == '\\') 3 else 2
+                    while (end < source.length && source[end] != '\'' && source[end] != '\n') end++
+                    out.append(source, i, minOf(end + 1, source.length))
+                    i = end + 1
+                }
+                mode == 'c' && c == '{' -> {
+                    braces.addLast(braces.removeLast() + 1)
+                    out.append(c)
+                    i++
+                }
+                mode == 'c' && c == '}' -> {
+                    val depth = braces.removeLast()
+                    if (depth == 0) modes.removeLast() else braces.addLast(depth - 1)
+                    out.append(c)
+                    i++
+                }
+                else -> {
+                    out.append(c)
+                    i++
+                }
+            }
+        }
+        return out.toString()
+    }
+
+    private companion object {
+        /** How far after a constructor its supertype list may run. */
+        const val HEADER_LIMIT = 400
+    }
+}
+
+val baselineFileProvider = layout.projectDirectory.file("config/architecture/tool-boundary.baseline")
+val checkToolBoundaryTask = tasks.register<CheckToolBoundaryTask>("checkToolBoundary") {
+    group = "verification"
+    description = "Enforces typed tool boundaries outside :tool modules via a ratchet baseline."
+    repoRoot.set(layout.projectDirectory)
+    writeBaseline.set(
+        providers.gradleProperty("writeToolBoundaryBaseline")
+            .map { it.isEmpty() || it.equals("true", ignoreCase = true) }
+            .orElse(false),
+    )
+    sourceFiles.from(
+        fileTree(layout.projectDirectory) {
+            include("**/src/*Main/**/*.kt")
+            exclude("tool/**", "build/**", "**/build/**", "build-logic/**", ".gradle/**")
+        },
+    )
+    typeSourceFiles.from(
+        fileTree(layout.projectDirectory.dir("tool")) {
+            include("**/src/main/**/*.kt", "**/src/*Main/**/*.kt")
+            exclude("**/build/**")
+        },
+    )
+    baselineContent.set(providers.fileContents(baselineFileProvider).asText)
+    baselineTarget.set(baselineFileProvider)
+    markerFile.set(layout.buildDirectory.file("reports/architecture/tool-boundary-verified.txt"))
+}
+
+tasks.named("checkArchitecture").configure {
+    dependsOn(checkToolBoundaryTask)
 }
 
 subprojects {

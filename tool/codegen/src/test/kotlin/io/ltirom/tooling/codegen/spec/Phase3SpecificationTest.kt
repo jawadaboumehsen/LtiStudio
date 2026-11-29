@@ -76,15 +76,15 @@ class Phase3SpecificationTest {
         val root = projectRoot()
         val generated = File(
             root,
-            "tool/adapter/android-package/src/main/kotlin/io/ltirom/tooling/adapters/aapt2/DumpBadgingCommand.kt"
+            "tool/command/src/commonMain/kotlin/io/ltirom/tooling/adapters/aapt2/DumpBadgingCommand.kt"
         ).readText()
         assertEquals(
             true,
-            Regex("\\bval file: File\\r?\\n").containsMatchIn(generated),
+            Regex("\\bval file: ToolPath\\r?\\n").containsMatchIn(generated),
             "required PATH arguments must not be emitted as nullable Kotlin values"
         )
         assertFalse(
-            Regex("\\bval file: File\\?").containsMatchIn(generated),
+            Regex("\\bval file: ToolPath\\?").containsMatchIn(generated),
             "a required PATH argument must never be serialized as the literal null"
         )
     }

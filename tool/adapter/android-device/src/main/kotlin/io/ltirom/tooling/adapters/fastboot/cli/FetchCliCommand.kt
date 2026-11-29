@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.fastboot.*
-import java.io.File
 
 class FetchCliCommand(
     private val useCase: FetchUseCase,
@@ -37,7 +37,7 @@ class FetchCliCommand(
     val unbufferedOutput: Boolean by option("--unbuffered", help = "Don't buffer input or output.").flag()
     val verboseMode: Boolean by option("--verbose", "-v", help = "Verbose output.").flag()
     val wipeUserdata: Boolean by option("--wipe-userdata", "-w", help = "Wipe userdata.").flag()
-    val outputPath: File by argument(name = "outputPath", help = "output file path").convert { File(it) }
+    val outputPath: ToolPath by argument(name = "outputPath", help = "output file path").convert { ToolPath(it) }
     val partition: String by argument(name = "partition", help = "partition name")
 
     override fun run() {

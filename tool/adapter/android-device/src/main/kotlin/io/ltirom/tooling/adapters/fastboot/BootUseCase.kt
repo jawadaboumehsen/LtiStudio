@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.fastboot
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class BootUseCase(private val repository: ToolRepository) {
 
@@ -26,7 +26,7 @@ class BootUseCase(private val repository: ToolRepository) {
         unbufferedOutput: Boolean = false,
         verboseMode: Boolean = false,
         wipeUserdata: Boolean = false,
-        imagePath: File
+        imagePath: ToolPath
     ) {
         val command = BootCommand(
             disableFastbootInfo = disableFastbootInfo,

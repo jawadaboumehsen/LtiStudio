@@ -19,6 +19,21 @@ object SignedArchiveValidator {
         requireDistinct(invocation.inputArchive, invocation.outputArchive)
     }
 
+    fun validateSignApkArguments(args: List<String>) {
+        val offset = if (args.firstOrNull() == "-w") 1 else 0
+        require(args.size >= offset + 4) {
+            "SignApk requires public key, private key, input, and output arguments"
+        }
+        validateInvocation(
+            SignApkInvocation(
+                File(args[offset]),
+                File(args[offset + 1]),
+                File(args[offset + 2]),
+                File(args[offset + 3]),
+            ),
+        )
+    }
+
     /**
      * Reads every signed entry so JarFile performs certificate verification.
      * This rejects unsigned archives and archives whose signer chain cannot be

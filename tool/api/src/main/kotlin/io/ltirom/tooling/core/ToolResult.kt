@@ -116,7 +116,7 @@ inline fun <T> ToolResult<T>.onFailure(action: (ToolResult.Failure) -> Unit): To
  * Executes a tool command catching exceptions and wrapping into a typed [ToolResult].
  */
 suspend fun <R> ToolRepository.executeResult(
-    command: ToolCommand<R>,
+    command: PureToolCommand<R>,
     context: ExecutionContext
 ): ToolResult<R> {
     val startTime = System.currentTimeMillis()

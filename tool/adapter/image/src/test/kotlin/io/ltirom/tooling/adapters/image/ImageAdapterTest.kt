@@ -3,9 +3,9 @@ package io.ltirom.tooling.adapters.image
 import io.ltirom.tooling.adapters.lpmake.ExecuteCommand as LpmakeExecuteCommand
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolId
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.testkit.FakeToolRepository
 import kotlinx.coroutines.test.runTest
-import java.io.File
 import kotlin.test.Test
 
 class ImageAdapterTest {
@@ -14,7 +14,7 @@ class ImageAdapterTest {
     fun `lpmake execute command executes via fake repository`() = runTest {
         val fakeRepo = FakeToolRepository()
         val cmd = LpmakeExecuteCommand(
-            output = File("out.img"),
+            output = ToolPath("out.img"),
             sparse = true
         )
         val ctx = ExecutionContext()

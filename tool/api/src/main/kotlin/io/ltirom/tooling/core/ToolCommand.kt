@@ -4,53 +4,17 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 
-data class CommandExecutionResult(
-    val exitCode: Int,
-    val stdout: String,
-    val stderr: String,
-    val durationMs: Long,
-    val stdoutBytes: ByteArray? = null,
-)
-
-enum class StdinMode {
-    EMPTY,
-    INHERIT,
-    PIPE_TEXT,
-}
-
-enum class StdoutMode {
-    CAPTURE_TEXT,
-    INHERIT,
-    DISCARD,
-}
-
-enum class ToolRisk {
-    READ_ONLY,
-    HOST_WRITE,
-    DEVICE_WRITE,
-    IRREVERSIBLE,
-}
-
-enum class ArtifactKind { FILE, DIRECTORY }
-
-enum class ArtifactDirection { INPUT, OUTPUT, IN_PLACE }
-
-data class ArtifactRequirement(
-    val name: String,
-    val path: File,
-    val kind: ArtifactKind,
-    val direction: ArtifactDirection,
-    val required: Boolean = true,
-)
+fun File.toToolPath(): ToolPath = ToolPath(absolutePath)
 
 object ArtifactValidator {
     fun validateInputs(toolId: ToolId, requirements: List<ArtifactRequirement>) {
         for (requirement in requirements) {
             if (!requirement.required || requirement.direction == ArtifactDirection.OUTPUT) continue
-            if (!matchesKind(requirement.path, requirement.kind) || hasSymlinkComponent(requirement.path)) {
+            val file = File(requirement.path.value)
+            if (!matchesKind(file, requirement.kind) || hasSymlinkComponent(file)) {
                 throw ToolArtifactException(
                     toolId,
-                    requirement.path,
+                    file,
                     "Required ${requirement.kind.name.lowercase()} input '${requirement.name}' does not exist: ${requirement.path}",
                 )
             }
@@ -61,10 +25,11 @@ object ArtifactValidator {
     fun validateOutputs(toolId: ToolId, requirements: List<ArtifactRequirement>) {
         for (requirement in requirements) {
             if (!requirement.required || requirement.direction == ArtifactDirection.INPUT) continue
-            if (!matchesKind(requirement.path, requirement.kind) || hasSymlinkComponent(requirement.path)) {
+            val file = File(requirement.path.value)
+            if (!matchesKind(file, requirement.kind) || hasSymlinkComponent(file)) {
                 throw ToolArtifactException(
                     toolId,
-                    requirement.path,
+                    file,
                     "Expected ${requirement.kind.name.lowercase()} output '${requirement.name}' was not created: ${requirement.path}",
                 )
             }
@@ -73,13 +38,14 @@ object ArtifactValidator {
 
     private fun validateDistinct(toolId: ToolId, requirements: List<ArtifactRequirement>) {
         val inputs = requirements.filter { it.direction != ArtifactDirection.OUTPUT }
-        val inputPaths = inputs.map { it.path.toPath().toAbsolutePath().normalize() }.toSet()
+        val inputPaths = inputs.map { File(it.path.value).toPath().toAbsolutePath().normalize() }.toSet()
         for (output in requirements.filter { it.direction != ArtifactDirection.INPUT }) {
-            val normalized = output.path.toPath().toAbsolutePath().normalize()
+            val file = File(output.path.value)
+            val normalized = file.toPath().toAbsolutePath().normalize()
             if (normalized in inputPaths && output.direction != ArtifactDirection.IN_PLACE) {
                 throw ToolArtifactException(
                     toolId,
-                    output.path,
+                    file,
                     "Input and output artifacts must be distinct unless direction is IN_PLACE: ${output.path}",
                 )
             }
@@ -101,12 +67,7 @@ object ArtifactValidator {
     }
 }
 
-interface ToolCommand<out R> {
-    val toolId: ToolId
-    val risk: ToolRisk
-
-    fun getArguments(): List<String>
-
+interface ToolCommand<out R> : PureToolCommand<R> {
     /** Stable, operation-specific token used for non-interactive confirmation. */
     fun operationToken(): String {
         val canonical = buildString {
@@ -119,23 +80,39 @@ interface ToolCommand<out R> {
         return "lti-confirm-" + digest.joinToString("") { "%02x".format(it) }
     }
 
-    val stdinMode: StdinMode get() = StdinMode.EMPTY
-    val stdoutMode: StdoutMode get() = StdoutMode.CAPTURE_TEXT
-    val stderrMode: StdoutMode get() = StdoutMode.CAPTURE_TEXT
-
-    val stdinText: String? get() = null
-    val timeoutMs: Long get() = 900000L // Default 15 mins
-
-    /** Exit statuses that represent a successful invocation for this command. */
-    val acceptedExitCodes: Set<Int> get() = setOf(0)
-
-    /** Paths declared by the reviewed tool specification and checked around execution. */
-    val artifactRequirements: List<ArtifactRequirement> get() = emptyList()
-
-    fun validateInputArtifacts() = ArtifactValidator.validateInputs(toolId, artifactRequirements)
+    /** Host-filesystem input checks; signapk's own invocation check replaces the generic one, as it always has. */
+    fun validateInputArtifacts() = if (toolId == ToolId.SIGNAPK) {
+        SignedArchiveValidator.validateSignApkArguments(getArguments())
+    } else {
+        ArtifactValidator.validateInputs(toolId, artifactRequirements)
+    }
     fun validateOutputArtifacts() = ArtifactValidator.validateOutputs(toolId, artifactRequirements)
+}
 
-    fun parseResult(result: CommandExecutionResult): R
+private class PureToolCommandAdapter<out R>(private val delegate: PureToolCommand<R>) :
+    ToolCommand<R>,
+    PureToolCommand<R> by delegate
+
+private class BinaryPureToolCommandAdapter<out R>(private val delegate: PureBinaryToolCommand<R>) :
+    BinaryToolCommand<R> {
+    override val toolId: ToolId get() = delegate.toolId
+    override val risk: ToolRisk get() = delegate.risk
+    override val stdinMode: StdinMode get() = delegate.stdinMode
+    override val stdoutMode: StdoutMode get() = delegate.stdoutMode
+    override val stderrMode: StdoutMode get() = delegate.stderrMode
+    override val stdinText: String? get() = delegate.stdinText
+    override val timeoutMs: Long get() = delegate.timeoutMs
+    override val acceptedExitCodes: Set<Int> get() = delegate.acceptedExitCodes
+    override val artifactRequirements: List<ArtifactRequirement> get() = delegate.artifactRequirements
+    override fun getArguments(): List<String> = delegate.getArguments()
+    override fun parseBinaryResult(stdout: ByteArray, stderr: String): R = delegate.parseBinaryResult(stdout, stderr)
+}
+
+@Suppress("UNCHECKED_CAST")
+fun <R> PureToolCommand<R>.asToolCommand(): ToolCommand<R> = when (this) {
+    is ToolCommand<*> -> this as ToolCommand<R>
+    is PureBinaryToolCommand<*> -> BinaryPureToolCommandAdapter(this as PureBinaryToolCommand<R>)
+    else -> PureToolCommandAdapter(this)
 }
 
 /** Binds the selected device at the last possible point before process execution. */
@@ -174,9 +151,7 @@ class SerialBoundCommand<R>(private val delegate: ToolCommand<R>, private val se
 }
 
 /** Command contract for stdout that must not be decoded as UTF-8 text. */
-interface BinaryToolCommand<out R> : ToolCommand<R> {
-    fun parseBinaryResult(stdout: ByteArray, stderr: String): R
-
+interface BinaryToolCommand<out R> : ToolCommand<R>, PureBinaryToolCommand<R> {
     override fun parseResult(result: CommandExecutionResult): R =
         parseBinaryResult(result.stdoutBytes ?: result.stdout.toByteArray(Charsets.ISO_8859_1), result.stderr)
 }
@@ -240,21 +215,22 @@ class BinarySerialBoundCommand<R>(private val delegate: BinaryToolCommand<R>, se
  * This command bound to the device [context] selects (`-s <serial>` first, as adb and fastboot read it). A command
  * naming another device itself is refused: it would write to a phone other than the one approved.
  */
-fun <R> ToolCommand<R>.boundTo(context: ExecutionContext): ToolCommand<R> {
-    val serial = when (toolId) {
+fun <R> PureToolCommand<R>.boundTo(context: ExecutionContext): ToolCommand<R> {
+    val apiCommand = asToolCommand()
+    val serial = when (apiCommand.toolId) {
         ToolId.ADB -> context.adbSerial?.value
         ToolId.FASTBOOT -> context.fastbootSerial?.value
         else -> null
-    } ?: return this
-    val args = getArguments()
+    } ?: return apiCommand
+    val args = apiCommand.getArguments()
     val own = args.indices.filter { args[it] == "-s" }.mapNotNull { args.getOrNull(it + 1) }
     if (own.any { it != serial }) {
-        throw ToolSafetyException(toolId, "SERIAL_CONFLICT", "The command names device ${own.first()}, not $serial")
+        throw ToolSafetyException(apiCommand.toolId, "SERIAL_CONFLICT", "The command names device ${own.first()}, not $serial")
     }
     @Suppress("UNCHECKED_CAST")
-    return if (this is BinaryToolCommand<*>) {
-        BinarySerialBoundCommand(this as BinaryToolCommand<R>, serial)
+    return if (apiCommand is BinaryToolCommand<*>) {
+        BinarySerialBoundCommand(apiCommand as BinaryToolCommand<R>, serial)
     } else {
-        SerialBoundCommand(this, serial)
+        SerialBoundCommand(apiCommand, serial)
     }
 }

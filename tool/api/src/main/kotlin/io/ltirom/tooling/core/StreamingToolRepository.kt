@@ -16,4 +16,9 @@ interface StreamingToolRepository : ToolRepository {
         command: ToolCommand<R>,
         context: ExecutionContext
     ): Flow<StreamEvent>
+
+    fun <R> stream(
+        command: PureToolCommand<R>,
+        context: ExecutionContext
+    ): Flow<StreamEvent> = stream(command.asToolCommand(), context)
 }

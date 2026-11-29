@@ -44,9 +44,9 @@ object CliktGenerator {
             appendLine("import com.github.ajalt.clikt.parameters.arguments.*")
             appendLine("import com.github.ajalt.clikt.parameters.types.*")
             appendLine("import io.ltirom.tooling.core.ExecutionContext")
+            appendLine("import io.ltirom.tooling.core.ToolPath")
             appendLine("import io.ltirom.tooling.core.ToolRepository")
             appendLine("import io.ltirom.tooling.adapters.$toolPackage.*")
-            appendLine("import java.io.File")
             appendLine()
             appendLine("class $className(")
             appendLine("    private val useCase: $useCaseClass,")
@@ -113,9 +113,9 @@ object CliktGenerator {
             appendLine("import com.github.ajalt.clikt.parameters.arguments.*")
             appendLine("import com.github.ajalt.clikt.parameters.types.*")
             appendLine("import io.ltirom.tooling.core.ExecutionContext")
+            appendLine("import io.ltirom.tooling.core.ToolPath")
             appendLine("import io.ltirom.tooling.core.ToolRepository")
             appendLine("import io.ltirom.tooling.adapters.$toolPackage.*")
-            appendLine("import java.io.File")
             appendLine()
 
             val cmdName = cmd.subcommandPath.last()
@@ -211,7 +211,7 @@ object CliktGenerator {
             OptionType.BOOLEAN -> ".flag()"
             OptionType.STRING -> ""
             OptionType.INT -> ".int()"
-            OptionType.PATH -> ".convert { File(it) }"
+            OptionType.PATH -> ".convert { ToolPath(it) }"
             OptionType.CHOICE -> {
                 val enumName = cmdName.capitalize() + opt.name.capitalize() + "Type"
                 ".convert { io.ltirom.tooling.adapters.$toolPackage.$enumName.valueOf(it.uppercase()) }"
@@ -258,7 +258,7 @@ object CliktGenerator {
             OptionType.BOOLEAN -> "Boolean"
             OptionType.STRING -> "String"
             OptionType.INT -> "Int"
-            OptionType.PATH -> "File"
+            OptionType.PATH -> "ToolPath"
             OptionType.CHOICE -> cmdName.capitalize() + opt.name.capitalize() + "Type"
         }
         return if (opt.repeatable) {
@@ -278,7 +278,7 @@ object CliktGenerator {
             OptionType.BOOLEAN -> ""
             OptionType.STRING -> ""
             OptionType.INT -> ".int()"
-            OptionType.PATH -> ".convert { File(it) }"
+            OptionType.PATH -> ".convert { ToolPath(it) }"
             OptionType.CHOICE -> {
                 val enumName = cmdName.capitalize() + arg.name.capitalize() + "Type"
                 ".convert { io.ltirom.tooling.adapters.$toolPackage.$enumName.valueOf(it.uppercase()) }"
@@ -294,7 +294,7 @@ object CliktGenerator {
             OptionType.BOOLEAN -> "Boolean"
             OptionType.STRING -> "String"
             OptionType.INT -> "Int"
-            OptionType.PATH -> "File"
+            OptionType.PATH -> "ToolPath"
             OptionType.CHOICE -> cmdName.capitalize() + arg.name.capitalize() + "Type"
         }
         return if (arg.repeatable) {

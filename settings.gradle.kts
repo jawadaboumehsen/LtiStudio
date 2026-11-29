@@ -87,6 +87,7 @@ include(":feature:configuration")
 include(":feature:plugins")
 
 
+include(":tool:command")
 include(":tool:api")
 include(":tool:runtime")
 include(":tool:metadata")

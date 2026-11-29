@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.lpmake.*
-import java.io.File
 
 class LpmakeCliCommand(
     private val useCase: ExecuteUseCase,
@@ -29,10 +29,10 @@ class LpmakeCliCommand(
     val deviceSize: String? by option("--device-size", "-d", help = "Size of the block device for logical partitions.")
     val forceFullImage: Boolean by option("--force-full-image", "-F", help = "Force a full image to be written even if no").flag()
     val group: String? by option("--group", "-g", help = ":SIZE         Define a named partition group with the given")
-    val image: File? by option("--image", "-i", help = "If building a sparse image for fastboot, include").convert { File(it) }
+    val image: ToolPath? by option("--image", "-i", help = "If building a sparse image for fastboot, include").convert { ToolPath(it) }
     val metadataSize: String? by option("--metadata-size", "-m", help = "Maximum size to reserve for partition metadata.")
     val metadataSlots: String? by option("--metadata-slots", "-s", help = "Number of slots to store metadata copies.")
-    val output: File? by option("--output", "-o", help = "Output file.").convert { File(it) }
+    val output: ToolPath? by option("--output", "-o", help = "Output file.").convert { ToolPath(it) }
     val partition: List<String> by option("--partition", "-p", help = "Add a partition given the data, see below.").multiple()
     val sparse: Boolean by option("--sparse", "-S", help = "Output a sparse image for fastboot.").flag()
     val superName: String? by option("--super-name", "-n", help = "Specify the name of the block device that will")

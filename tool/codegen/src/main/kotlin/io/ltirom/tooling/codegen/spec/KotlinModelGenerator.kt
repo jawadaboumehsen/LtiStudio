@@ -5,17 +5,23 @@ import java.io.File
 object KotlinModelGenerator {
 
     fun generate(spec: ToolSpecification, outputDir: File) {
+        generate(spec, commandOutputDir = outputDir, adapterOutputDir = outputDir)
+    }
+
+    fun generate(spec: ToolSpecification, commandOutputDir: File, adapterOutputDir: File) {
         val toolPackage = spec.tool.lowercase().replace("-", "").replace(".", "")
-        val packageDir = File(outputDir, "io/ltirom/tooling/adapters/$toolPackage")
-        packageDir.mkdirs()
+        val commandPackageDir = File(commandOutputDir, "io/ltirom/tooling/adapters/$toolPackage")
+        val adapterPackageDir = File(adapterOutputDir, "io/ltirom/tooling/adapters/$toolPackage")
+        commandPackageDir.mkdirs()
+        adapterPackageDir.mkdirs()
 
-        // 1. Generate Choices Enums
-        generateEnums(spec, packageDir, toolPackage)
+        // 1. Generate Choices Enums in :tool:command
+        generateEnums(spec, commandPackageDir, toolPackage)
 
-        // 2. Generate Commands & UseCases
+        // 2. Generate pure Commands in :tool:command & UseCases in :tool:adapter:*
         for (cmd in spec.commands.sortedBy { it.name }) {
-            generateCommand(spec, cmd, packageDir, toolPackage)
-            generateUseCase(spec, cmd, packageDir, toolPackage)
+            generateCommand(spec, cmd, commandPackageDir, toolPackage)
+            generateUseCase(spec, cmd, adapterPackageDir, toolPackage)
         }
     }
 
@@ -66,20 +72,19 @@ object KotlinModelGenerator {
             appendLine("// Regenerate via `./gradlew :tooling-codegen:generateToolAdapters`.")
             appendLine("package io.ltirom.tooling.adapters.$toolPackage")
             appendLine()
-            appendLine("import io.ltirom.tooling.core.ToolCommand")
             val binaryStdout = spec.tool == "adb" && cmd.name == "execOut"
-            if (binaryStdout) appendLine("import io.ltirom.tooling.core.BinaryToolCommand")
+            if (binaryStdout) {
+                appendLine("import io.ltirom.tooling.core.PureBinaryToolCommand")
+            } else {
+                appendLine("import io.ltirom.tooling.core.PureToolCommand")
+            }
             appendLine("import io.ltirom.tooling.core.ToolId")
+            appendLine("import io.ltirom.tooling.core.ToolPath")
             appendLine("import io.ltirom.tooling.core.ToolRisk")
             appendLine("import io.ltirom.tooling.core.StdinMode")
             appendLine("import io.ltirom.tooling.core.ArtifactRequirement")
             appendLine("import io.ltirom.tooling.core.ArtifactKind")
             appendLine("import io.ltirom.tooling.core.ArtifactDirection")
-            if (spec.tool == "signapk") {
-                appendLine("import io.ltirom.tooling.core.SignedArchiveValidator")
-                appendLine("import io.ltirom.tooling.core.SignApkInvocation")
-            }
-            appendLine("import java.io.File")
             appendLine()
 
             appendLine("data class $className(")
@@ -111,7 +116,7 @@ object KotlinModelGenerator {
             }
             appendLine(props.joinToString(",\n"))
             appendLine(
-                ") : ${if (binaryStdout) "BinaryToolCommand<${cmd.outputType}>" else "ToolCommand<${cmd.outputType}>"} {",
+                ") : ${if (binaryStdout) "PureBinaryToolCommand<${cmd.outputType}>" else "PureToolCommand<${cmd.outputType}>"} {",
             )
             appendLine()
 
@@ -145,17 +150,23 @@ object KotlinModelGenerator {
                             paramSpec.first == OptionType.STRING ||
                                 (paramSpec.first == OptionType.CHOICE && paramSpec.second == null)
                             )
-                        val path = if (isStringSource) {
+                        val path = if (paramSpec != null && paramSpec.first == OptionType.PATH) {
                             if (artifact.required) {
-                                "File(requireNotNull($source))"
+                                "requireNotNull($source)"
                             } else {
-                                "File($source ?: \"\")"
+                                "$source ?: ToolPath(\"\")"
+                            }
+                        } else if (isStringSource) {
+                            if (artifact.required) {
+                                "ToolPath(requireNotNull($source))"
+                            } else {
+                                "ToolPath($source ?: \"\")"
                             }
                         } else {
                             if (artifact.required) {
-                                "File(requireNotNull($source).toString())"
+                                "ToolPath(requireNotNull($source).toString())"
                             } else {
-                                "File($source?.toString() ?: \"\")"
+                                "ToolPath($source?.toString() ?: \"\")"
                             }
                         }
                         val required = if (!artifact.required && artifact.direction == ArtifactDirection.OUTPUT) {
@@ -167,17 +178,6 @@ object KotlinModelGenerator {
                     }
                 )
                 appendLine("    )")
-            }
-            if (spec.tool == "signapk" && cmd.name == "execute") {
-                appendLine("    override fun validateInputArtifacts() {")
-                appendLine("        val offset = if (positionalArgs.firstOrNull() == \"-w\") 1 else 0")
-                appendLine(
-                    "        require(positionalArgs.size >= offset + 4) { \"SignApk requires public key, private key, input, and output arguments\" }",
-                )
-                appendLine(
-                    "        SignedArchiveValidator.validateInvocation(SignApkInvocation(File(positionalArgs[offset]), File(positionalArgs[offset + 1]), File(positionalArgs[offset + 2]), File(positionalArgs[offset + 3])))",
-                )
-                appendLine("    }")
             }
             appendLine()
 
@@ -326,7 +326,7 @@ object KotlinModelGenerator {
             appendLine()
             appendLine("import io.ltirom.tooling.core.ToolRepository")
             appendLine("import io.ltirom.tooling.core.ExecutionContext")
-            appendLine("import java.io.File")
+            appendLine("import io.ltirom.tooling.core.ToolPath")
             appendLine()
             val returnTypeSuffix = if (cmd.outputType == "Unit") "" else ": ${cmd.outputType}"
             appendLine("class $useCaseName(private val repository: ToolRepository) {")
@@ -359,7 +359,7 @@ object KotlinModelGenerator {
 
             OptionType.INT -> "Int"
 
-            OptionType.PATH -> "File"
+            OptionType.PATH -> "ToolPath"
 
             OptionType.CHOICE -> {
                 if (choices != null) {

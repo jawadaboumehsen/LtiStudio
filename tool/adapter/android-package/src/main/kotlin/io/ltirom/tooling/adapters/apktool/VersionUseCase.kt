@@ -4,19 +4,19 @@ package io.ltirom.tooling.adapters.apktool
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class VersionUseCase(private val repository: ToolRepository) {
 
     suspend fun execute(
         context: ExecutionContext,
-        aapt: File? = null,
+        aapt: ToolPath? = null,
         all: Boolean = false,
         allSrc: Boolean = false,
         copyOriginal: Boolean = false,
         debuggable: Boolean = false,
         force: Boolean = false,
-        framePath: File? = null,
+        framePath: ToolPath? = null,
         frameTag: String? = null,
         ignoreRawValues: Boolean = false,
         jobs: Int? = null,
@@ -31,7 +31,7 @@ class VersionUseCase(private val repository: ToolRepository) {
         noRes: Boolean = false,
         noSrc: Boolean = false,
         onlyManifest: Boolean = false,
-        output: File? = null,
+        output: ToolPath? = null,
         quiet: Boolean = false,
         resResolveMode: String? = null,
         verbose: Boolean = false

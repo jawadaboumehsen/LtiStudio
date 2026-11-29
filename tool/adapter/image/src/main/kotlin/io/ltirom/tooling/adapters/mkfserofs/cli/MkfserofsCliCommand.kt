@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.mkfserofs.*
-import java.io.File
 
 class MkfserofsCliCommand(
     private val useCase: ExecuteUseCase,
@@ -58,7 +58,7 @@ class MkfserofsCliCommand(
     val productOut: String? by option("--product-out", help = "X=product_out directory")
     val quiet: Boolean by option("--quiet", help = "quiet execution (do not write anything to standard output.)").flag()
     val rootXattrIsize: String? by option("--root-xattr-isize", help = "ensure the inline xattr size of the root directory is # bytes at least")
-    val sort: File? by option("--sort", help = "data sorting order for tarballs as input (default: path)").convert { File(it) }
+    val sort: ToolPath? by option("--sort", help = "data sorting order for tarballs as input (default: path)").convert { ToolPath(it) }
     val tar: String? by option("--tar", help = "generate a full or index-only image from a tarball(-ish) source")
     val uidOffset: String? by option("--uid-offset", help = "add offset # to all file uids (# = id offset)")
     val ungzip: String? by option("--ungzip", help = "try to filter the tarball stream through gzip")

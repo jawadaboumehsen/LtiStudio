@@ -54,7 +54,8 @@ class RemoteWslToolRepository(
     private val pipeline: ToolExecutionPipeline = ToolExecutionPipeline(
         listOfNotNull(
             jail,
-            SafetyCheckInterceptor(safetyPolicy),
+            // The paths name files inside WSL, so the Windows disk cannot check them; the service's jail does.
+            SafetyCheckInterceptor(safetyPolicy, checkHostArtifacts = false),
             eventBus?.let { EventPublishingInterceptor(it) },
             AuditLoggingInterceptor(redactor, auditLogger),
         ) + customInterceptors,
@@ -165,7 +166,6 @@ class RemoteWslToolRepository(
         val boundCommand = command.boundTo(context)
         jail.violation(boundCommand)?.let { throw ToolSafetyException(boundCommand.toolId, "WORKSPACE_JAIL", it) }
         safetyPolicy.checkSafety(boundCommand, context)
-        boundCommand.validateInputArtifacts()
 
         val translatedArgs = boundCommand.getArguments().map { translateArgument(it) }
 

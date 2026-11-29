@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.zipalign.*
-import java.io.File
 
 class ZipalignCliCommand(
     private val useCase: AlignUseCase,
@@ -28,8 +28,8 @@ class ZipalignCliCommand(
     val verbose: Boolean by option("--verbose", "-v", help = "verbose output").flag()
     val zopfli: Boolean by option("--zopfli", "-z", help = "recompress using Zopfli").flag()
     val alignment: Int by argument(name = "alignment", help = "alignment in bytes (e.g. 4)").int()
-    val infile: File by argument(name = "infile", help = "input zip file").convert { File(it) }
-    val outfile: File? by argument(name = "outfile", help = "output zip file (optional in check-only mode)").convert { File(it) }.optional()
+    val infile: ToolPath by argument(name = "infile", help = "input zip file").convert { ToolPath(it) }
+    val outfile: ToolPath? by argument(name = "outfile", help = "output zip file (optional in check-only mode)").convert { ToolPath(it) }.optional()
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

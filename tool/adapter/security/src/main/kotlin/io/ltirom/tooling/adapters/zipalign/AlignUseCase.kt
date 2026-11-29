@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.zipalign
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class AlignUseCase(private val repository: ToolRepository) {
 
@@ -17,8 +17,8 @@ class AlignUseCase(private val repository: ToolRepository) {
         verbose: Boolean = false,
         zopfli: Boolean = false,
         alignment: Int,
-        infile: File,
-        outfile: File? = null
+        infile: ToolPath,
+        outfile: ToolPath? = null
     ) {
         val command = AlignCommand(
             checkOnly = checkOnly,

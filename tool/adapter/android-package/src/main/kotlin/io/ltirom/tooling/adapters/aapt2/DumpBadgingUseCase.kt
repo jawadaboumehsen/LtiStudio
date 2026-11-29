@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.aapt2
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class DumpBadgingUseCase(private val repository: ToolRepository) {
 
@@ -12,7 +12,7 @@ class DumpBadgingUseCase(private val repository: ToolRepository) {
         context: ExecutionContext,
         help: Boolean = false,
         includeMetaData: Boolean = false,
-        file: File
+        file: ToolPath
     ) {
         val command = DumpBadgingCommand(
             help = help,

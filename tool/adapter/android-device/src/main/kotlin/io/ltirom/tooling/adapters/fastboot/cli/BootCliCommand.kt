@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.fastboot.*
-import java.io.File
 
 class BootCliCommand(
     private val useCase: BootUseCase,
@@ -37,7 +37,7 @@ class BootCliCommand(
     val unbufferedOutput: Boolean by option("--unbuffered", help = "Don't buffer input or output.").flag()
     val verboseMode: Boolean by option("--verbose", "-v", help = "Verbose output.").flag()
     val wipeUserdata: Boolean by option("--wipe-userdata", "-w", help = "Wipe userdata.").flag()
-    val imagePath: File by argument(name = "imagePath", help = "path to kernel image").convert { File(it) }
+    val imagePath: ToolPath by argument(name = "imagePath", help = "path to kernel image").convert { ToolPath(it) }
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

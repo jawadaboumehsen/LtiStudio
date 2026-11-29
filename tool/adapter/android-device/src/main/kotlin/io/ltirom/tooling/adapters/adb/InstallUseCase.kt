@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.adb
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class InstallUseCase(private val repository: ToolRepository) {
 
@@ -24,7 +24,7 @@ class InstallUseCase(private val repository: ToolRepository) {
         transportId: String? = null,
         useTcp: Boolean = false,
         useUsb: Boolean = false,
-        packagePath: File
+        packagePath: ToolPath
     ) {
         val command = InstallCommand(
             downgrade = downgrade,

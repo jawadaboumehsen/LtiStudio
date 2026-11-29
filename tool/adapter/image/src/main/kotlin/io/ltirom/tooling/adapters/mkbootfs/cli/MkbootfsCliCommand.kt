@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.mkbootfs.*
-import java.io.File
 
 class MkbootfsCliCommand(
     private val useCase: ExecuteUseCase,
@@ -21,10 +21,10 @@ class MkbootfsCliCommand(
 
     override fun help(context: Context): String = "Execute the tool with its options and positional operands"
 
-    val dirname: File? by option("--dirname", "-d", help = ": fs-config directory").convert { File(it) }
-    val file: File? by option("--file", "-f", help = ": Canned configuration file").convert { File(it) }
+    val dirname: ToolPath? by option("--dirname", "-d", help = ": fs-config directory").convert { ToolPath(it) }
+    val file: ToolPath? by option("--file", "-f", help = ": Canned configuration file").convert { ToolPath(it) }
     val help: Boolean by option("--help", "-h", help = ": Print this help").flag()
-    val nodes: File? by option("--nodes", "-n", help = ": Dev nodes description file").convert { File(it) }
+    val nodes: ToolPath? by option("--nodes", "-n", help = ": Dev nodes description file").convert { ToolPath(it) }
     val positionalArgs: List<String> by argument(name = "positionalArgs", help = "Tool-specific positional operands").multiple()
 
     override fun run() {

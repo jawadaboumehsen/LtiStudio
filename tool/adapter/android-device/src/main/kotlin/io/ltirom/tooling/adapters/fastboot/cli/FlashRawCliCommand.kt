@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.fastboot.*
-import java.io.File
 
 class FlashRawCliCommand(
     private val useCase: FlashRawUseCase,
@@ -37,10 +37,10 @@ class FlashRawCliCommand(
     val unbufferedOutput: Boolean by option("--unbuffered", help = "Don't buffer input or output.").flag()
     val verboseMode: Boolean by option("--verbose", "-v", help = "Verbose output.").flag()
     val wipeUserdata: Boolean by option("--wipe-userdata", "-w", help = "Wipe userdata.").flag()
-    val kernel: File by argument(name = "kernel", help = "kernel image").convert { File(it) }
+    val kernel: ToolPath by argument(name = "kernel", help = "kernel image").convert { ToolPath(it) }
     val partition: String by argument(name = "partition", help = "partition name")
-    val ramdisk: File? by argument(name = "ramdisk", help = "optional ramdisk").convert { File(it) }.optional()
-    val second: File? by argument(name = "second", help = "optional second image").convert { File(it) }.optional()
+    val ramdisk: ToolPath? by argument(name = "ramdisk", help = "optional ramdisk").convert { ToolPath(it) }.optional()
+    val second: ToolPath? by argument(name = "second", help = "optional second image").convert { ToolPath(it) }.optional()
 
     override fun run() {
         kotlinx.coroutines.runBlocking {

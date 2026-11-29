@@ -4,7 +4,7 @@ package io.ltirom.tooling.adapters.mkdtboimg
 
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.core.ExecutionContext
-import java.io.File
+import io.ltirom.tooling.core.ToolPath
 
 class HelpUseCase(private val repository: ToolRepository) {
 

@@ -8,9 +8,9 @@ import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.types.*
 import io.ltirom.tooling.core.ExecutionContext
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.adb.*
-import java.io.File
 
 class PushCliCommand(
     private val useCase: PushUseCase,
@@ -34,7 +34,7 @@ class PushCliCommand(
     val transportId: String? by option("--transport-id", "-t", help = "use device with given transport id")
     val useTcp: Boolean by option("--use-tcp", "-e", help = "use TCP/IP device (error if multiple TCP/IP devices available)").flag()
     val useUsb: Boolean by option("--use-usb", "-d", help = "use USB device (error if multiple devices connected)").flag()
-    val local: File by argument(name = "local", help = "local path to push").convert { File(it) }
+    val local: ToolPath by argument(name = "local", help = "local path to push").convert { ToolPath(it) }
     val remote: String by argument(name = "remote", help = "remote path on device")
 
     override fun run() {

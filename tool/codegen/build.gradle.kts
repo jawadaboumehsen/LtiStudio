@@ -36,6 +36,7 @@ tasks.register<JavaExec>("generateToolAdapters") {
     inputs.dir(layout.projectDirectory.dir("../captured-help"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
 
+    outputs.dir(layout.projectDirectory.dir("../command/src/commonMain/kotlin/io/ltirom/tooling/adapters"))
     outputs.dir(layout.projectDirectory.dir("../adapter/android-device/src/main/kotlin"))
     outputs.dir(layout.projectDirectory.dir("../adapter/android-package/src/main/kotlin"))
     outputs.dir(layout.projectDirectory.dir("../adapter/image/src/main/kotlin"))
