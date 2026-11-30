@@ -32,7 +32,7 @@ class LpmakeCliCommand(
     val deviceSize: String? by option("--device-size", "-d", help = "Size of the block device for logical partitions.")
     val forceFullImage: Boolean by option("--force-full-image", "-F", help = "Force a full image to be written even if no").flag()
     val group: String? by option("--group", "-g", help = ":SIZE         Define a named partition group with the given")
-    val image: ToolPath? by option("--image", "-i", help = "If building a sparse image for fastboot, include").convert { ToolPath(it) }
+    val image: List<String> by option("--image", "-i", help = "If building a sparse image for fastboot, include").multiple()
     val metadataSize: String? by option("--metadata-size", "-m", help = "Maximum size to reserve for partition metadata.")
     val metadataSlots: String? by option("--metadata-slots", "-s", help = "Number of slots to store metadata copies.")
     val output: ToolPath? by option("--output", "-o", help = "Output file.").convert { ToolPath(it) }

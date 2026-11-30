@@ -9,6 +9,7 @@ import io.ltirom.tooling.core.StdinMode
 
 data class ExecuteCommand(
     val exclude: List<String> = emptyList(),
+    val junkPaths: Boolean = false,
     val level1: Boolean = false,
     val level2: Boolean = false,
     val level3: Boolean = false,
@@ -49,6 +50,7 @@ data class ExecuteCommand(
         if (level7) args.add("-7")
         if (level8) args.add("-8")
         if (level9) args.add("-9")
+        if (junkPaths) args.add("-j")
         if (noExtra) args.add("-X")
         if (recursePaths) args.add("-r")
         args.add(zipfile)

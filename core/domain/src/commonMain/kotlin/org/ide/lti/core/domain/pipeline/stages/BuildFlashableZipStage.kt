@@ -9,6 +9,15 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.adapters.avbtool.AddHashFooterCommand
+import io.ltirom.tooling.adapters.avbtool.AddHashtreeFooterCommand
+import io.ltirom.tooling.adapters.avbtool.EraseFooterCommand
+import io.ltirom.tooling.adapters.avbtool.ExtractPublicKeyCommand
+import io.ltirom.tooling.adapters.avbtool.InfoImageCommand
+import io.ltirom.tooling.adapters.avbtool.VerifyImageCommand
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Zip
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import org.ide.lti.core.domain.pipeline.CacheKeys
@@ -17,7 +26,6 @@ import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.StageDefinition
 import org.ide.lti.core.domain.pipeline.digestToken
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.BuildPropStamper
 import org.ide.lti.core.domain.pipeline.text.DynamicPartitionsOpListWriter
 import org.ide.lti.core.domain.pipeline.text.OtaMetadataWriter
@@ -32,6 +40,22 @@ import org.ide.lti.core.model.target.MetadataPolicy
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
 import org.ide.lti.core.model.workspace.PackageType
+import io.ltirom.tooling.adapters.brotli.ExecuteCommand as BrotliCommand
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.du.ExecuteCommand as DuCommand
+import io.ltirom.tooling.adapters.fsckerofs.ExecuteCommand as FsckErofsCommand
+import io.ltirom.tooling.adapters.img2sdat.ExecuteCommand as Img2sdatCommand
+import io.ltirom.tooling.adapters.lpmake.ExecuteCommand as LpmakeCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mkfserofs.ExecuteCommand as MkfsErofsCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha1sum.ExecuteCommand as Sha1SumCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
+import io.ltirom.tooling.adapters.signapk.ExecuteCommand as SignapkCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
+import io.ltirom.tooling.adapters.unzip.ExecuteCommand as UnzipCommand
+import io.ltirom.tooling.adapters.zip.ExecuteCommand as ZipCommand
 
 @Serializable
 private data class PackagingPolicy(
@@ -116,44 +140,35 @@ class BuildFlashableZipStage : StageDefinition {
         val ws = ctx.wsPath
         val stage = ctx.abs(STAGE_DIR)
         // Staging starts empty: a member an earlier build left there must not reach this package.
-        steps += PipelineStep.Tool(stepCommand("rm", listOf("-rf", stage), ws), "clean staging")
+        steps += PipelineStep.Tool(RmCommand(recursiveForce = true, paths = listOf(stage)).toStep(ws), "clean staging")
         steps += PipelineStep.Tool(
-            stepCommand(
-                "mkdir",
-                listOf(
-                    "-p",
+            MkdirCommand(
+                parents = true,
+                directories = listOf(
                     ctx.abs(AVB_PUBKEY).substringBeforeLast('/'),
                     ctx.abs("out/images"),
                     "$stage/META-INF/com/google/android",
                     "$stage/META-INF/com/android",
                 ),
-                ws,
-            ),
+            ).toStep(ws),
             "mkdir staging",
         )
         // The public half of the key the images are signed with, not a fixed file that may belong to another key.
         steps += PipelineStep.Tool(
-            stepCommand(
-                "avbtool",
-                listOf(
-                    "extract_public_key",
-                    "--key",
-                    ctx.abs(ctx.snapshot.build.signing.avbKeyRef),
-                    "--output",
-                    ctx.abs(AVB_PUBKEY),
-                ),
-                ws,
-            ),
+            ExtractPublicKeyCommand(
+                key = ctx.abs(ctx.snapshot.build.signing.avbKeyRef),
+                output = ctx.abs(AVB_PUBKEY),
+            ).toStep(ws),
             "extract avb public key",
         )
         steps += PipelineStep.Tool(
-            command = stepCommand("sha1sum", listOf(ctx.abs(AVB_PUBKEY)), ws),
+            command = Sha1SumCommand(files = listOf(ctx.abs(AVB_PUBKEY))).toStep(ws),
             label = "sha1 avb pubkey",
             resultKey = RuntimeKeys.AVB_PUBKEY_SHA1,
         )
         if (ctx.snapshot.build.signing.signPackage) {
             steps += PipelineStep.Tool(
-                command = stepCommand("sha1sum", listOf(platformKey(ctx, "x509.pem")), ws),
+                command = Sha1SumCommand(files = listOf(platformKey(ctx, "x509.pem"))).toStep(ws),
                 label = "sha1 platform cert",
                 resultKey = PLATFORM_CERT_SHA1,
             )
@@ -169,14 +184,14 @@ class BuildFlashableZipStage : StageDefinition {
         // The package metadata comes from the built tree's build.prop (stamped by Assemble). It is read here, in
         // this stage: a value this long is not kept across runs, so Extract's copy is gone when Extract is cached.
         steps += PipelineStep.Tool(
-            command = stepCommand("cat", listOf(ctx.abs(WorkTreeAssemblyStage.BUILD_PROP)), ws),
+            command = CatCommand(files = listOf(ctx.abs(WorkTreeAssemblyStage.BUILD_PROP))).toStep(ws),
             label = "read build.prop",
             resultKey = PACKAGE_BUILD_PROP,
         )
         // The A/B payload's Virtual A/B settings follow the ROM's ro.virtual_ab.* properties (vendor's build.prop).
         if (ctx.snapshot.build.packageType.abOta && "vendor" in ctx.target.dynamicPartitions) {
             steps += PipelineStep.Tool(
-                command = stepCommand("cat", listOf(ctx.abs("work/vendor/build.prop")), ws),
+                command = CatCommand(files = listOf(ctx.abs("work/vendor/build.prop"))).toStep(ws),
                 label = "read vendor build.prop",
                 resultKey = VENDOR_BUILD_PROP,
             )
@@ -194,7 +209,10 @@ class BuildFlashableZipStage : StageDefinition {
             steps += BuildChecks.extraPackageSteps(ctx)
             // The marker says whether this build's packages are signed, whichever package types were built.
             steps += if (ctx.snapshot.build.signing.signPackage) {
-                PipelineStep.Tool(stepCommand("rm", listOf("-f", ctx.abs(UNSIGNED_MARKER)), ws), "clear UNSIGNED")
+                PipelineStep.Tool(
+                    RmCommand(force = true, paths = listOf(ctx.abs(UNSIGNED_MARKER))).toStep(ws),
+                    "clear UNSIGNED",
+                )
             } else {
                 PipelineStep.WriteFile(UNSIGNED_MARKER, "UNSIGNED\n".encodeToByteArray(), "write $UNSIGNED_MARKER")
             }
@@ -210,18 +228,18 @@ class BuildFlashableZipStage : StageDefinition {
         val img = ctx.abs("out/images/$p.img")
         steps += BuildChecks.verifySteps(ctx, p)
         steps += PipelineStep.Tool(
-            stepCommand("sha256sum", listOf(img), ws),
+            Sha256SumCommand(files = listOf(img)).toStep(ws),
             "sha256 $p",
             resultKey = RuntimeKeys.imageSha256(p),
         )
         steps += PipelineStep.Tool(
-            stepCommand("stat", listOf("-c", "%s", img), ws),
+            StatCommand(format = "%s", files = listOf(img)).toStep(ws),
             "stat $p",
             resultKey = RuntimeKeys.imageSize(p),
         )
         // What the image holds, so Build & Sign can say how much the filesystem saved over the files themselves.
         steps += PipelineStep.Tool(
-            stepCommand("du", listOf("-sb", "--apparent-size", ctx.abs("work/$p")), ws),
+            DuCommand(sizeBytes = true, apparentSize = true, paths = listOf(ctx.abs("work/$p"))).toStep(ws),
             "content size $p",
             resultKey = contentSize(p),
         )
@@ -243,33 +261,26 @@ class BuildFlashableZipStage : StageDefinition {
         val ws = ctx.wsPath
         val img = ctx.abs("out/images/$p.img")
         val steps = mutableListOf<PipelineStep>()
-        val compressionArg = BuildFilesystems.erofsCompression(ctx.snapshot.build, p)
-        val compressionArgs = if (compressionArg == BuildFilesystems.NO_COMPRESSION) {
-            emptyList()
-        } else {
-            listOf("-z", compressionArg)
-        } + if (BuildFilesystems.erofsDedupe(ctx.snapshot.build, p, KernelFacts.parse(kernel)?.version)) {
-            listOf(DEDUPE)
-        } else {
-            emptyList()
-        } + BuildFilesystems.erofsCluster(ctx.snapshot.build, p)?.let { listOf("-C", it.toString()) }.orEmpty()
+        val compression = BuildFilesystems.erofsCompression(ctx.snapshot.build, p)
+            .takeUnless { it == BuildFilesystems.NO_COMPRESSION }
+        val dedupe = BuildFilesystems.erofsDedupe(ctx.snapshot.build, p, KernelFacts.parse(kernel)?.version)
         steps += PipelineStep.Tool(
-            stepCommand(
-                "mkfs.erofs",
-                listOf("--quiet") + compressionArgs + listOf(
-                    "-b", ctx.snapshot.build.blockSize.toString(),
-                    "--mount-point", if (p == "system") "/" else p,
-                    "--fs-config-file", ctx.abs("work/configs/fs_config-$p"),
-                    "--file-contexts", ctx.abs("work/configs/file_context-$p"),
-                    "-T", EROFS_TIMESTAMP,
-                    img, ctx.abs("work/$p"),
-                ),
-                ws,
-            ),
+            MkfsErofsCommand(
+                quiet = true,
+                Z = compression,
+                C = BuildFilesystems.erofsCluster(ctx.snapshot.build, p)?.toString(),
+                B = ctx.snapshot.build.blockSize.toString(),
+                mountPoint = if (p == "system") "/" else p,
+                fsConfigFile = ctx.abs("work/configs/fs_config-$p"),
+                fileContexts = ctx.abs("work/configs/file_context-$p"),
+                E = DEDUPE.takeIf { dedupe },
+                T = EROFS_TIMESTAMP,
+                positionalArgs = listOf(img, ctx.abs("work/$p")),
+            ).toStep(ws),
             "mkfs.erofs $p",
         )
         // The filesystem's own consistency check: a corrupt image is caught here, not at the next boot.
-        steps += PipelineStep.Tool(stepCommand("fsck.erofs", listOf(img), ws), "fsck.erofs $p")
+        steps += PipelineStep.Tool(FsckErofsCommand(positionalArgs = listOf(img)).toStep(ws), "fsck.erofs $p")
         return steps
     }
 
@@ -279,26 +290,26 @@ class BuildFlashableZipStage : StageDefinition {
         val steps = mutableListOf<PipelineStep>()
         val key = ctx.abs(ctx.snapshot.build.signing.avbKeyRef)
         steps += PipelineStep.Tool(
-            stepCommand(
-                "avbtool",
-                listOf(
-                    "add_hashtree_footer", "--image", img, "--partition_size", partitionSize.toString(),
-                    "--partition_name", p, "--hash_algorithm", "sha256", "--algorithm", "SHA256_RSA4096",
-                    "--key", key, "--salt", salt,
-                    // No FEC: avbtool would need the `fec` helper on PATH, and with stock vbmeta flashed with
-                    // verification off the hashtree is not checked anyway (LtiRom's bash build adds none).
-                    "--do_not_generate_fec",
-                ),
-                ws,
-            ),
+            AddHashtreeFooterCommand(
+                image = img,
+                partitionSize = partitionSize.toString(),
+                partitionName = p,
+                hashAlgorithm = "sha256",
+                algorithm = "SHA256_RSA4096",
+                key = key,
+                salt = salt,
+                // No FEC: avbtool would need the `fec` helper on PATH, and with stock vbmeta flashed with
+                // verification off the hashtree is not checked anyway (LtiRom's bash build adds none).
+                doNotGenerateFec = true,
+            ).toStep(ws),
             "add_hashtree_footer $p",
         )
         steps += PipelineStep.Tool(
-            stepCommand("avbtool", listOf("verify_image", "--image", img, "--key", key), ws),
+            VerifyImageCommand(image = img, key = key).toStep(ws),
             "verify_image $p",
         )
         steps += PipelineStep.Tool(
-            command = stepCommand("avbtool", listOf("info_image", "--image", img), ws),
+            command = InfoImageCommand(image = img).toStep(ws),
             label = "info_image $p",
             resultKey = RuntimeKeys.footerInfo(p),
             expectStdoutContains = listOf(
@@ -311,7 +322,7 @@ class BuildFlashableZipStage : StageDefinition {
             ),
         )
         steps += PipelineStep.Tool(
-            stepCommand("stat", listOf("-c", "%s", img), ws),
+            StatCommand(format = "%s", files = listOf(img)).toStep(ws),
             "stat footered $p",
             resultKey = footeredSize(p),
         )
@@ -337,32 +348,31 @@ class BuildFlashableZipStage : StageDefinition {
         val expected = bootPartitionBytes(ctx.target, b)
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                stepCommand("cp", listOf(ctx.abs("work/kernel/$b.img"), staged), ws),
+                CpCommand(paths = listOf(ctx.abs("work/kernel/$b.img"), staged)).toStep(ws),
                 "stage $b",
             ),
         )
         if (ctx.snapshot.build.signing.signImages) {
             steps += PipelineStep.Tool(
-                stepCommand("avbtool", listOf("erase_footer", "--image", staged), ws),
+                EraseFooterCommand(image = staged).toStep(ws),
                 label = "erase footer $b",
                 resultKey = "boot.$b.erase",
                 allowFailure = true,
             )
             steps += PipelineStep.Tool(
-                stepCommand(
-                    "avbtool",
-                    listOf(
-                        "add_hash_footer", "--image", staged, "--partition_size", expected.toString(),
-                        "--partition_name", b, "--hash_algorithm", "sha256", "--algorithm", "SHA256_RSA4096",
-                        "--key", ctx.abs(ctx.snapshot.build.signing.avbKeyRef),
-                    ),
-                    ws,
-                ),
+                AddHashFooterCommand(
+                    image = staged,
+                    partitionSize = expected.toString(),
+                    partitionName = b,
+                    hashAlgorithm = "sha256",
+                    algorithm = "SHA256_RSA4096",
+                    key = ctx.abs(ctx.snapshot.build.signing.avbKeyRef),
+                ).toStep(ws),
                 "sign $b",
             )
         }
         steps += PipelineStep.Tool(
-            stepCommand("stat", listOf("-c", "%s", staged), ws),
+            StatCommand(format = "%s", files = listOf(staged)).toStep(ws),
             "stat $b",
             resultKey = stagedBootSize(b),
         )
@@ -371,7 +381,7 @@ class BuildFlashableZipStage : StageDefinition {
             if (size == expected) null else "$b.img is $size bytes; the device declares $expected"
         }
         steps += PipelineStep.Tool(
-            stepCommand("avbtool", listOf("info_image", "--image", staged), ws),
+            InfoImageCommand(image = staged).toStep(ws),
             "avbtool info $b",
         )
         return steps
@@ -382,18 +392,7 @@ class BuildFlashableZipStage : StageDefinition {
         val target = ctx.target
         val group = target.superGroupName
         val infos = partitionInfos(ctx)
-        val lpmakeArgs = mutableListOf(
-            "--metadata-size", "65536", "--super-name", "super",
-            "--metadata-slots", target.superMetadataSlots.toString(),
-            "--device", "super:${target.superPartitionBytes}",
-            "--group", "$group:${target.superGroupBytes}",
-        )
-        if (target.virtualAb) lpmakeArgs += "--virtual-ab"
-        if (ctx.snapshot.build.alignment != null) {
-            lpmakeArgs += listOf("--alignment", ctx.snapshot.build.alignment.toString())
-        }
-        target.dynamicPartitions.forEach { lpmakeArgs += listOf("--partition", "$it:readonly:0:$group") }
-        lpmakeArgs += listOf("--output", ctx.abs("$STAGE_DIR/unsparse_super_empty.img"))
+        val partitions = target.dynamicPartitions.map { "$it:readonly:0:$group" }
         return listOf(
             PipelineStep.Check("images fit super group") {
                 SuperBudget.overflow(
@@ -402,7 +401,20 @@ class BuildFlashableZipStage : StageDefinition {
                     target.superGroupBytes,
                 )
             },
-            PipelineStep.Tool(stepCommand("lpmake", lpmakeArgs, ws), "lpmake"),
+            PipelineStep.Tool(
+                LpmakeCommand(
+                    metadataSize = "65536",
+                    superName = "super",
+                    metadataSlots = target.superMetadataSlots.toString(),
+                    device = "super:${target.superPartitionBytes}",
+                    group = "$group:${target.superGroupBytes}",
+                    virtualAb = target.virtualAb,
+                    alignment = ctx.snapshot.build.alignment?.toString(),
+                    partition = partitions,
+                    output = ToolPath(ctx.abs("$STAGE_DIR/unsparse_super_empty.img")),
+                ).toStep(ws),
+                "lpmake",
+            ),
             PipelineStep.WriteFile(
                 "$STAGE_DIR/dynamic_partitions_op_list",
                 DynamicPartitionsOpListWriter.generateOpList(group, target.superGroupBytes, infos).encodeToByteArray(),
@@ -419,23 +431,20 @@ class BuildFlashableZipStage : StageDefinition {
         val stage = ctx.abs(STAGE_DIR)
         return listOf(
             PipelineStep.Tool(
-                stepCommand("img2sdat", listOf("-o", stage, ctx.abs("out/images/$p.img")), ws),
+                Img2sdatCommand(outDir = ToolPath(stage), positionalArgs = listOf(ctx.abs("out/images/$p.img")))
+                    .toStep(ws),
                 "img2sdat $p",
             ),
             PipelineStep.Tool(
-                stepCommand(
-                    "brotli",
-                    listOf(
-                        "-f",
-                        "--quality=${ctx.snapshot.build.brotliLevel}",
-                        "--output=$stage/$p.new.dat.br",
-                        "$stage/$p.new.dat",
-                    ),
-                    ws,
-                ),
+                BrotliCommand(
+                    force = true,
+                    quality = ctx.snapshot.build.brotliLevel.toString(),
+                    output = "$stage/$p.new.dat.br",
+                    inputFile = "$stage/$p.new.dat",
+                ).toStep(ws),
                 "brotli $p",
             ),
-            PipelineStep.Tool(stepCommand("rm", listOf("-f", "$stage/$p.new.dat"), ws), "rm dat $p"),
+            PipelineStep.Tool(RmCommand(force = true, paths = listOf("$stage/$p.new.dat")).toStep(ws), "rm dat $p"),
         )
     }
 
@@ -560,43 +569,46 @@ class BuildFlashableZipStage : StageDefinition {
         val signed = ctx.abs(flashableRelPath(ctx))
         val steps = mutableListOf<PipelineStep>()
         steps += PipelineStep.Tool(
-            stepCommand("sh", listOf("-c", NORMALIZE_TIMESTAMPS_SCRIPT, "sh", stage, REPRODUCIBLE_EPOCH), ws),
+            Zip.normalizeTimestamps(stageDir = ToolPath(stage), epochSeconds = REPRODUCIBLE_EPOCH).toStep(ws),
             "normalize staging timestamps",
         )
         // zip adds to an existing archive: start from none, or a failed run's members would stay in it.
-        steps += PipelineStep.Tool(stepCommand("rm", listOf("-f", "$stage/rom.zip"), ws), "remove old rom.zip")
         steps += PipelineStep.Tool(
-            stepCommand(
-                "zip",
+            RmCommand(force = true, paths = listOf("$stage/rom.zip")).toStep(ws),
+            "remove old rom.zip",
+        )
+        steps += PipelineStep.Tool(
+            ZipCommand(
+                store = true,
+                noExtra = true,
+                recursePaths = true,
+                zipfile = "rom.zip",
                 // Named one by one: the service runs commands without a shell, so a glob would reach zip
                 // unexpanded and the block-dat members would be left out.
-                listOf("-0", "-X", "-r", "rom.zip", "META-INF/com/android") +
+                files = listOf("META-INF/com/android") +
                     ctx.target.dynamicPartitions.flatMap { listOf("$it.new.dat.br", "$it.patch.dat") },
-                stage,
-            ),
+            ).toStep(stage),
             "zip stored members",
         )
-        val zipLevel = ctx.snapshot.build.level?.let { "-$it" } ?: "-3"
+        val level = ctx.snapshot.build.level ?: DEFAULT_ZIP_LEVEL
         steps += PipelineStep.Tool(
-            stepCommand(
-                "zip",
-                listOf(
-                    zipLevel,
-                    "-X",
-                    "-r",
-                    "rom.zip",
-                    ".",
-                    "-x",
-                    "META-INF/com/android/*",
-                    "-x",
-                    "*.new.dat.br",
-                    "-x",
-                    "*.patch.dat",
-                    "-x",
-                    "rom.zip",
-                ),
-                stage,
-            ),
+            ZipCommand(
+                store = level == 0,
+                level1 = level == 1,
+                level2 = level == 2,
+                level3 = level == 3,
+                level4 = level == 4,
+                level5 = level == 5,
+                level6 = level == 6,
+                level7 = level == 7,
+                level8 = level == 8,
+                level9 = level == 9,
+                noExtra = true,
+                recursePaths = true,
+                zipfile = "rom.zip",
+                files = listOf("."),
+                exclude = listOf("META-INF/com/android/*", "*.new.dat.br", "*.patch.dat", "rom.zip"),
+            ).toStep(stage),
             "zip deflated members",
         )
 
@@ -612,23 +624,23 @@ class BuildFlashableZipStage : StageDefinition {
                 signed,
             )
             steps += PipelineStep.Tool(
-                stepCommand("signapk", signapkArgs, ws),
+                SignapkCommand(positionalArgs = signapkArgs).toStep(ws),
                 "signapk",
             )
         } else {
             steps += PipelineStep.Tool(
-                stepCommand("cp", listOf("$stage/rom.zip", signed), ws),
+                CpCommand(paths = listOf("$stage/rom.zip", signed)).toStep(ws),
                 "copy unsigned zip",
             )
         }
 
         steps += PipelineStep.Tool(
-            stepCommand("sha256sum", listOf(signed), ws),
+            Sha256SumCommand(files = listOf(signed)).toStep(ws),
             "sha256 zip",
             resultKey = RuntimeKeys.ZIP_SHA256,
         )
         steps += PipelineStep.Tool(
-            stepCommand("stat", listOf("-c", "%s", signed), ws),
+            StatCommand(format = "%s", files = listOf(signed)).toStep(ws),
             "stat zip",
             resultKey = RuntimeKeys.ZIP_SIZE,
         )
@@ -638,7 +650,7 @@ class BuildFlashableZipStage : StageDefinition {
             "$zipSha  ${zipName(ctx)}\n".encodeToByteArray(),
         )
         steps += PipelineStep.Tool(
-            stepCommand("unzip", listOf("-l", signed), ws),
+            UnzipCommand(list = true, archive = signed).toStep(ws),
             "list zip",
             resultKey = RuntimeKeys.ZIP_LISTING,
         )
@@ -729,7 +741,8 @@ class BuildFlashableZipStage : StageDefinition {
         const val EXTRA_DIR: String = "out/extra"
 
         /** mkfs.erofs's data deduplication and tail fragments (`BuildFilesystems.erofsDedupe`). */
-        private const val DEDUPE = "-Ededupe,fragments"
+        private const val DEDUPE = "dedupe,fragments"
+        private const val DEFAULT_ZIP_LEVEL = 3
         private const val BLOCK = 4096L
         private val REQUIRED_MEMBERS = listOf(
             "META-INF/com/android/otacert",

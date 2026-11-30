@@ -9,16 +9,29 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Ext4
+import io.ltirom.tooling.operations.F2fs
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.ext4MeasureKey
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.ext4TrialKey
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.f2fsPrepareKey
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.f2fsTrialKey
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.toolkit.BuildFilesystems
 import org.ide.lti.core.domain.pipeline.toolkit.Ext4Image
 import org.ide.lti.core.domain.pipeline.toolkit.F2fsImage
+import io.ltirom.tooling.adapters.dumpe2fs.ExecuteCommand as Dumpe2fsCommand
+import io.ltirom.tooling.adapters.e2fsck.ExecuteCommand as E2fsckCommand
+import io.ltirom.tooling.adapters.e2fsdroid.ExecuteCommand as E2fsdroidCommand
+import io.ltirom.tooling.adapters.fsckf2fs.ExecuteCommand as FsckF2fsCommand
+import io.ltirom.tooling.adapters.make_f2fs.ExecuteCommand as MakeF2fsCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mke2fs.ExecuteCommand as Mke2fsCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sload_f2fs.ExecuteCommand as SloadF2fsCommand
+import io.ltirom.tooling.adapters.truncate.ExecuteCommand as TruncateCommand
 
 /** The Build stage's ext4 and F2FS image steps; EROFS is one mkfs.erofs call in the stage itself. */
 internal object FilesystemImageSteps {
@@ -58,46 +71,37 @@ internal object FilesystemImageSteps {
         val blockSize = ctx.snapshot.build.blockSize
         val trial = "$dir/trial.img"
         steps += listOf(
-            PipelineStep.Tool(stepCommand("mkdir", listOf("-p", dir), ws), "mkdir ext4 $p"),
+            PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(dir)).toStep(ws), "mkdir ext4 $p"),
             PipelineStep.Tool(
-                stepCommand(
-                    "sh",
-                    listOf(
-                        "-c",
-                        Ext4Image.SIDECARS_SCRIPT,
-                        "sh",
-                        ctx.abs("work/configs/fs_config-$p"),
-                        ctx.abs("work/configs/file_context-$p"),
-                        dir,
-                        p,
-                    ),
-                    ws,
-                ),
+                Ext4.writeSidecars(
+                    fsConfig = ToolPath(ctx.abs("work/configs/fs_config-$p")),
+                    fileContexts = ToolPath(ctx.abs("work/configs/file_context-$p")),
+                    outDir = ToolPath(dir),
+                    partition = p,
+                ).toStep(ws),
                 "ext4 sidecars $p",
             ),
             PipelineStep.Tool(
-                stepCommand("sh", listOf("-c", Ext4Image.MEASURE_SCRIPT, "sh", tree), ws),
+                Ext4.measureTree(treeDir = ToolPath(tree)).toStep(ws),
                 "measure $p",
                 ext4MeasureKey(p),
             ),
         )
         val measure = ctx.value(ext4MeasureKey(p))?.let(Ext4Image::parseMeasure) ?: return false
         val trialBlocks = Ext4Image.trialBlocks(measure, blockSize)
-        steps += PipelineStep.Tool(stepCommand("rm", listOf("-f", trial, img), ws), "clear ext4 $p")
+        steps += PipelineStep.Tool(RmCommand(force = true, paths = listOf(trial, img)).toStep(ws), "clear ext4 $p")
         steps += PipelineStep.Tool(
-            stepCommand(
-                "mke2fs",
-                Ext4Image.mke2fsArgs(p, mountPoint, blockSize, measure.inodes, trial, trialBlocks),
-                ws,
-            ),
+            Mke2fsCommand(
+                positionalArgs = Ext4Image.mke2fsArgs(p, mountPoint, blockSize, measure.inodes, trial, trialBlocks),
+            ).toStep(ws),
             "mke2fs trial $p",
         )
         steps += PipelineStep.Tool(
-            stepCommand("e2fsdroid", Ext4Image.e2fsdroidArgs(mountPoint, dir, tree, trial), ws),
+            E2fsdroidCommand(positionalArgs = Ext4Image.e2fsdroidArgs(mountPoint, dir, tree, trial)).toStep(ws),
             "e2fsdroid trial $p",
         )
         steps += PipelineStep.Tool(
-            stepCommand("dumpe2fs", listOf("-h", trial), ws),
+            Dumpe2fsCommand(headerOnly = true, device = trial).toStep(ws),
             "dumpe2fs trial $p",
             ext4TrialKey(p),
         )
@@ -111,17 +115,19 @@ internal object FilesystemImageSteps {
             val freeMib = ctx.snapshot.build.partitionFreeMib[p] ?: 0
             val blocks = fixed ?: (content + freeMib * MIB / blockSize)
             val inodes = measure.inodes + (blocks - content) * blockSize / MIB * INODES_PER_MIB
-            steps += PipelineStep.Tool(stepCommand("rm", listOf("-f", trial), ws), "drop ext4 trial $p")
+            steps += PipelineStep.Tool(RmCommand(force = true, paths = listOf(trial)).toStep(ws), "drop ext4 trial $p")
             steps += PipelineStep.Tool(
-                stepCommand("mke2fs", Ext4Image.mke2fsArgs(p, mountPoint, blockSize, inodes, img, blocks), ws),
+                Mke2fsCommand(
+                    positionalArgs = Ext4Image.mke2fsArgs(p, mountPoint, blockSize, inodes, img, blocks),
+                ).toStep(ws),
                 "mke2fs $p",
             )
             steps += PipelineStep.Tool(
-                stepCommand("e2fsdroid", Ext4Image.e2fsdroidArgs(mountPoint, dir, tree, img), ws),
+                E2fsdroidCommand(positionalArgs = Ext4Image.e2fsdroidArgs(mountPoint, dir, tree, img)).toStep(ws),
                 "e2fsdroid $p",
             )
             // The filesystem's own consistency check, read-only (-n): a corrupt image is caught here.
-            steps += PipelineStep.Tool(stepCommand("e2fsck", listOf("-fn", img), ws), "e2fsck $p")
+            steps += PipelineStep.Tool(E2fsckCommand(forceNoModify = true, device = img).toStep(ws), "e2fsck $p")
         }
         return free != null
     }
@@ -138,42 +144,33 @@ internal object FilesystemImageSteps {
         val fsConfig = ctx.abs("work/configs/fs_config-$p")
         val mountPoint = if (p == "system") "/" else "/$p"
         val trial = "$dir/trial.img"
-        steps += PipelineStep.Tool(stepCommand("mkdir", listOf("-p", dir), ws), "mkdir f2fs $p")
+        steps += PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(dir)).toStep(ws), "mkdir f2fs $p")
         steps += PipelineStep.Tool(
-            stepCommand(
-                "sh",
-                listOf(
-                    "-c",
-                    F2fsImage.PREPARE_SCRIPT,
-                    "sh",
-                    fsConfig,
-                    ctx.abs("work/configs/file_context-$p"),
-                    dir,
-                    p,
-                    tree,
-                ),
-                ws,
-            ),
+            F2fs.writeSidecars(
+                fsConfig = ToolPath(fsConfig),
+                fileContexts = ToolPath(ctx.abs("work/configs/file_context-$p")),
+                outDir = ToolPath(dir),
+                partition = p,
+                treeDir = ToolPath(tree),
+            ).toStep(ws),
             "f2fs prepare $p",
             f2fsPrepareKey(p),
         )
         val prepared = ctx.value(f2fsPrepareKey(p))?.let(F2fsImage::parsePrepare) ?: return false
         fun build(bytes: Long, target: String, label: String, resultKey: String? = null) {
-            steps += PipelineStep.Tool(stepCommand("rm", listOf("-f", target), ws), "clear $label")
+            steps += PipelineStep.Tool(RmCommand(force = true, paths = listOf(target)).toStep(ws), "clear $label")
             steps += PipelineStep.Tool(
-                stepCommand("truncate", listOf("-s", bytes.toString(), target), ws),
+                TruncateCommand(size = bytes.toString(), files = listOf(target)).toStep(ws),
                 "size $label",
             )
             steps += PipelineStep.Tool(
-                stepCommand("make_f2fs", F2fsImage.makeArgs(prepared.rootOwner, target), ws),
+                MakeF2fsCommand(positionalArgs = F2fsImage.makeArgs(prepared.rootOwner, target)).toStep(ws),
                 "make_f2fs $label",
             )
             steps += PipelineStep.Tool(
-                stepCommand(
-                    "sload_f2fs",
-                    F2fsImage.sloadArgs(fsConfig, "$dir/file_contexts", mountPoint, tree, target),
-                    ws,
-                ),
+                SloadF2fsCommand(
+                    positionalArgs = F2fsImage.sloadArgs(fsConfig, "$dir/file_contexts", mountPoint, tree, target),
+                ).toStep(ws),
                 "sload_f2fs $label",
                 resultKey,
             )
@@ -185,10 +182,13 @@ internal object FilesystemImageSteps {
         if (content != null && fixed != null && fixed < content) {
             steps += tooSmall(p, "F2FS", fixed, content)
         } else if (content != null) {
-            steps += PipelineStep.Tool(stepCommand("rm", listOf("-f", trial), ws), "drop f2fs trial $p")
+            steps += PipelineStep.Tool(RmCommand(force = true, paths = listOf(trial)).toStep(ws), "drop f2fs trial $p")
             build(fixed ?: content, img, p)
             // The filesystem's own consistency check, without fixing anything: a corrupt image is caught here.
-            steps += PipelineStep.Tool(stepCommand("fsck.f2fs", listOf("--dry-run", "-f", img), ws), "fsck.f2fs $p")
+            steps += PipelineStep.Tool(
+                FsckF2fsCommand(dryRun = true, force = true, image = img).toStep(ws),
+                "fsck.f2fs $p",
+            )
         }
         return maxMib != null
     }

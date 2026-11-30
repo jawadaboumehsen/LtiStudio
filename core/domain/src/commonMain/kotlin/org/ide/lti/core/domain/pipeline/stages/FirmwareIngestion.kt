@@ -9,12 +9,15 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toCheckStep
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Firmware
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage.Companion.EXTRACTED
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage.Companion.RAW
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.toolkit.ArchiveExtractor
 import org.ide.lti.core.domain.pipeline.toolkit.BlockOtaExtractor
 import org.ide.lti.core.domain.pipeline.toolkit.ChunkExtractor
@@ -27,6 +30,20 @@ import org.ide.lti.core.domain.pipeline.toolkit.PayloadExtractor
 import org.ide.lti.core.domain.pipeline.toolkit.Refusal
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalCatalog
 import org.ide.lti.core.domain.pipeline.toolkit.SparseConverter
+import io.ltirom.tooling.adapters.avbtool.InfoImageCommand as AvbInfoImageCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.grep.ExecuteCommand as GrepCommand
+import io.ltirom.tooling.adapters.lpunpack.ExecuteCommand as LpunpackCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.simg2img.ExecuteCommand as Simg2imgCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
+import io.ltirom.tooling.adapters.tar.ExecuteCommand as TarCommand
+import io.ltirom.tooling.adapters.truncate.ExecuteCommand as TruncateCommand
+import io.ltirom.tooling.adapters.unzip.ExecuteCommand as UnzipCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /** The partitions a run extracts, and the slot suffix their super entries carry. */
 internal data class Partitions(val dynamic: List<String>, val boot: List<String>, val slot: String)
@@ -58,7 +75,7 @@ internal object FirmwareIngestion {
                 // One sparse image imported on its own: it is named after its file (super.img, system.img, ...).
                 val name = archive.substringAfterLast('/').removeSuffix(".img") + ".img"
                 listOf(
-                    PipelineStep.Tool(stepCommand("mkdir", listOf("-p", raw), ws), "mkdir raw"),
+                    PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(raw)).toStep(ws), "mkdir raw"),
                     PipelineStep.Tool(SparseConverter.sparseToRawCommand(archive, "$raw/$name", ws), "simg2img $name"),
                 ) + rawImageSteps(ctx, raw, listOf(name), parts)
             }
@@ -66,24 +83,24 @@ internal object FirmwareIngestion {
             PackageFormat.Zip -> listingSteps(
                 ctx,
                 PipelineStep.Tool(
-                    command = stepCommand("unzip", listOf("-Z1", archive), ws),
+                    command = UnzipCommand(zipinfoNames = true, archive = archive).toStep(ws),
                     label = "list archive",
                     resultKey = CONTAINER_LISTING,
                 ),
             ) { members -> layoutSteps(ctx, archive, members, fromZip = true, parts) }
 
             else -> listOf(
-                PipelineStep.Tool(stepCommand("mkdir", listOf("-p", raw), ws), "mkdir raw"),
+                PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(raw)).toStep(ws), "mkdir raw"),
                 PipelineStep.Tool(
                     ArchiveExtractor.extractionCommand(format, archive, raw, ws),
                     "extract archive ($format)",
                 ),
                 // A compressor holds one file: a `.tar.gz` is only a tar so far.
-                PipelineStep.Tool(stepCommand("sh", listOf("-c", UNPACK_TARS, "sh", raw), ws), "unpack inner tar"),
+                PipelineStep.Tool(Firmware.unpackTars(ToolPath(raw)).toStep(ws), "unpack inner tar"),
             ) + listingSteps(
                 ctx,
                 PipelineStep.Tool(
-                    command = stepCommand("find", listOf(raw, "-type", "f", "-printf", "%P\\n"), ws),
+                    command = FindCommand(rootPath = raw, entryType = "f", printfFormat = "%P\\n").toStep(ws),
                     label = "list archive",
                     resultKey = CONTAINER_LISTING,
                 ),
@@ -91,25 +108,21 @@ internal object FirmwareIngestion {
         }
     }
 
-    /** `sh -c UNPACK_TARS sh <dir>`: unpacks each file of the folder that holds `ustar` where a tar header does. */
-    private const val UNPACK_TARS = """
-for f in "$1"/*; do
-  if [ "${'$'}(dd if="${'$'}f" bs=1 skip=257 count=5 2>/dev/null)" = ustar ]; then
-    tar -xf "${'$'}f" -C "$1" && rm -f "${'$'}f" || exit 1
-  fi
-done"""
-
     /** `payload.bin` straight from a zip OTA (the legacy path, no package manifest). */
     fun otaSteps(ctx: StageContext, archive: String): List<PipelineStep> {
         val ws = ctx.wsPath
         val firmware = ctx.abs("firmware")
         return listOf(
             PipelineStep.Tool(
-                stepCommand("unzip", listOf("-o", archive, "payload.bin", "-d", firmware), ws),
+                UnzipCommand(overwrite = true, archive = archive, members = listOf("payload.bin"), directory = firmware)
+                    .toStep(ws),
                 "unzip payload",
             ),
             payloadTool(ctx, "$firmware/payload.bin"),
-            PipelineStep.Tool(stepCommand("rm", listOf("-f", "$firmware/payload.bin"), ws), "rm payload"),
+            PipelineStep.Tool(
+                RmCommand(force = true, paths = listOf("$firmware/payload.bin")).toStep(ws),
+                "rm payload",
+            ),
         )
     }
 
@@ -118,8 +131,11 @@ done"""
         val ws = ctx.wsPath
         val raw = ctx.abs(RAW)
         return listOf(
-            PipelineStep.Tool(stepCommand("mkdir", listOf("-p", raw), ws), "mkdir raw"),
-            PipelineStep.Tool(stepCommand("unzip", listOf("-o", archive, "-d", raw), ws), "unzip raw archive"),
+            PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(raw)).toStep(ws), "mkdir raw"),
+            PipelineStep.Tool(
+                UnzipCommand(overwrite = true, archive = archive, directory = raw).toStep(ws),
+                "unzip raw archive",
+            ),
         ) + rawImageSteps(ctx, raw, listOf("super.img") + parts.boot.map { "$it.img" }, parts)
     }
 
@@ -150,8 +166,11 @@ done"""
         val layout = FirmwareLayouts.classify(members)
         val unpack = if (fromZip && layout != FirmwareLayout.Payload) {
             listOf(
-                PipelineStep.Tool(stepCommand("mkdir", listOf("-p", raw), ws), "mkdir raw"),
-                PipelineStep.Tool(stepCommand("unzip", listOf("-o", archive, "-d", raw), ws), "unzip raw archive"),
+                PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(raw)).toStep(ws), "mkdir raw"),
+                PipelineStep.Tool(
+                    UnzipCommand(overwrite = true, archive = archive, directory = raw).toStep(ws),
+                    "unzip raw archive",
+                ),
             )
         } else {
             emptyList()
@@ -180,7 +199,7 @@ done"""
     /** An incremental OTA names its source build in META-INF/com/android/metadata and is refused (FR-002). */
     private fun zipPayloadSteps(ctx: StageContext, archive: String): List<PipelineStep> {
         val metadataStep = PipelineStep.Tool(
-            command = stepCommand("unzip", listOf("-p", archive, OTA_METADATA), ctx.wsPath),
+            command = UnzipCommand(pipe = true, archive = archive, members = listOf(OTA_METADATA)).toStep(ctx.wsPath),
             label = "read ota metadata",
             resultKey = OTA_METADATA_KEY,
             allowFailure = true,
@@ -222,7 +241,8 @@ done"""
         val member = FirmwareLayouts.member(members, "$b.img") ?: "$b.img"
         listOf(
             PipelineStep.Tool(
-                stepCommand("cp", listOf("-a", "$rawDir/$member", "${ctx.abs(EXTRACTED)}/$b.img"), ctx.wsPath),
+                CpCommand(archive = true, paths = listOf("$rawDir/$member", "${ctx.abs(EXTRACTED)}/$b.img"))
+                    .toStep(ctx.wsPath),
                 "cp $b",
             ),
         ) + avbPaddingTrim(ctx, b)
@@ -238,7 +258,7 @@ done"""
         val ws = ctx.wsPath
         val extracted = ctx.abs(EXTRACTED)
         val probe = PipelineStep.Tool(
-            command = stepCommand("xxd", listOf("-l", "4", "-p", superPath), ws),
+            command = XxdCommand(plain = true, length = "4", file = superPath).toStep(ws),
             label = "detect sparse super",
             resultKey = RuntimeKeys.SUPER_MAGIC,
         )
@@ -246,7 +266,12 @@ done"""
         val sparse = superMagic.equals(SPARSE_MAGIC_LE, ignoreCase = true)
         val superImg = if (sparse) "$rawDir/super.raw.img" else superPath
         val unsparse = if (sparse) {
-            listOf(PipelineStep.Tool(stepCommand("simg2img", listOf(superPath, superImg), ws), "simg2img super"))
+            listOf(
+                PipelineStep.Tool(
+                    Simg2imgCommand(positionalArgs = listOf(superPath, superImg)).toStep(ws),
+                    "simg2img super",
+                ),
+            )
         } else {
             emptyList()
         }
@@ -255,11 +280,12 @@ done"""
             listOf(superImg, extracted)
         val renames = parts.dynamic.map { p ->
             PipelineStep.Tool(
-                stepCommand("mv", listOf("$extracted/$p${parts.slot}.img", "$extracted/$p.img"), ws),
+                MvCommand(paths = listOf("$extracted/$p${parts.slot}.img", "$extracted/$p.img")).toStep(ws),
                 "rename $p",
             )
         }
-        return listOf(probe) + unsparse + PipelineStep.Tool(stepCommand("lpunpack", lpunpackArgs, ws), "lpunpack") +
+        return listOf(probe) + unsparse +
+            PipelineStep.Tool(LpunpackCommand(positionalArgs = lpunpackArgs).toStep(ws), "lpunpack") +
             renames
     }
 
@@ -268,7 +294,7 @@ done"""
         val ws = ctx.wsPath
         val magicKey = "firmware.$name.magic"
         val probe = PipelineStep.Tool(
-            command = stepCommand("xxd", listOf("-l", "4", "-p", source), ws),
+            command = XxdCommand(plain = true, length = "4", file = source).toStep(ws),
             label = "detect sparse $name",
             resultKey = magicKey,
         )
@@ -276,7 +302,7 @@ done"""
         val copy = if (magic.equals(SPARSE_MAGIC_LE, ignoreCase = true)) {
             PipelineStep.Tool(SparseConverter.sparseToRawCommand(source, dest, ws), "simg2img $name")
         } else {
-            PipelineStep.Tool(stepCommand("cp", listOf("-a", source, dest), ws), "cp $name")
+            PipelineStep.Tool(CpCommand(archive = true, paths = listOf(source, dest)).toStep(ws), "cp $name")
         }
         return listOf(probe, copy)
     }
@@ -332,17 +358,16 @@ done"""
         val source = "$rawDir/$dir".trimEnd('/')
         val diffKey = "firmware.blockota.$p.diffops"
         val check = PipelineStep.Tool(
-            command = stepCommand(
-                "grep",
-                listOf("-cE", "^(bsdiff|imgdiff|stash|diff)", "$source/$p.transfer.list"),
-                ws,
-            ),
+            check = GrepCommand(
+                extendedQuiet = true,
+                pattern = "^(bsdiff|imgdiff|stash|diff)",
+                files = listOf("$source/$p.transfer.list"),
+            ).toCheckStep(ws),
             label = "check transfer list $p",
             resultKey = diffKey,
-            allowFailure = true,
         )
-        val diffOps = ctx.value(diffKey)?.trim()?.toIntOrNull() ?: return listOf(check) to false
-        val next = if (diffOps > 0) {
+        val exitCode = ctx.exitOf(diffKey) ?: return listOf(check) to false
+        val next = if (exitCode == 0) {
             listOf(refusalCheck(BlockOtaExtractor.incrementalRefusal("$p.transfer.list")))
         } else {
             val isBrotli = FirmwareLayouts.member(members, "$p.new.dat.br") != null
@@ -350,7 +375,7 @@ done"""
                 PipelineStep.Tool(command, "convert $p ${i + 1}")
             }
         }
-        return listOf(check) + next to (diffOps == 0)
+        return listOf(check) + next to (exitCode != 0)
     }
 
     /** Verifies and unpacks the AP tarball, decompresses the `*.lz4` images it needs, then plain-image steps. */
@@ -368,10 +393,10 @@ done"""
         if (OdinExtractor.isTarMd5(ap)) {
             steps += PipelineStep.Tool(OdinExtractor.verifyMd5Command(apPath, ws), "verify md5 AP")
         }
-        steps += PipelineStep.Tool(stepCommand("mkdir", listOf("-p", odinDir), ws), "mkdir odin")
+        steps += PipelineStep.Tool(MkdirCommand(parents = true, directories = listOf(odinDir)).toStep(ws), "mkdir odin")
         steps += PipelineStep.Tool(OdinExtractor.extractTarCommand(apPath, odinDir, ws), "untar AP")
         steps += PipelineStep.Tool(
-            command = stepCommand("tar", listOf("-tf", apPath), ws),
+            command = TarCommand(listFile = apPath).toStep(ws),
             label = "list AP",
             resultKey = ODIN_LISTING,
         )
@@ -398,13 +423,13 @@ done"""
         val sizeKey = RuntimeKeys.bootSize(image)
         val steps = mutableListOf<PipelineStep>()
         steps += PipelineStep.Tool(
-            command = stepCommand("avbtool", listOf("info_image", "--image", path), ws),
+            command = AvbInfoImageCommand(image = path).toStep(ws),
             label = "avbtool info raw $image",
             resultKey = infoKey,
             allowFailure = true,
         )
         steps += PipelineStep.Tool(
-            command = stepCommand("stat", listOf("-c", "%s", path), ws),
+            command = StatCommand(format = "%s", files = listOf(path)).toStep(ws),
             label = "stat raw $image",
             resultKey = sizeKey,
         )
@@ -413,7 +438,7 @@ done"""
         val needsTrim = declared != null && actual != null && actual > declared
         if (ctx.exitOf(infoKey) == 0 && needsTrim) {
             steps += PipelineStep.Tool(
-                stepCommand("truncate", listOf("-s", declared.toString(), path), ws),
+                TruncateCommand(size = declared.toString(), files = listOf(path)).toStep(ws),
                 "trim $image",
             )
         }

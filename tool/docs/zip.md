@@ -18,6 +18,7 @@ Package and compress (archive) files
 | Option | Property Name | Type | Description |
 |---|---|---|---|
 | `-x` | `exclude` | `STRING` | Exclude the following names |
+| `-j` | `junkPaths` | `BOOLEAN` | Junk directory names (store just file names) |
 | `-1` | `level1` | `BOOLEAN` | Compress faster (level 1) |
 | `-2` | `level2` | `BOOLEAN` | Compression level 2 |
 | `-3` | `level3` | `BOOLEAN` | Compression level 3 |

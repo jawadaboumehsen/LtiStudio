@@ -9,8 +9,10 @@
  */
 package org.ide.lti.core.domain.pipeline.toolkit
 
-import org.ide.lti.core.domain.pipeline.stepCommand
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.model.run.StepCommand
+import io.ltirom.tooling.adapters.brotli.ExecuteCommand as BrotliCommand
+import io.ltirom.tooling.adapters.sdat2imgpy.ExecuteCommand as Sdat2ImgCommand
 
 /**
  * Adapter that produces execution commands for Android block-based OTA extraction (FR-001, FR-007).
@@ -22,11 +24,8 @@ object BlockOtaExtractor {
     /**
      * Generates a [StepCommand] to decompress a Brotli-compressed `.new.dat.br` file.
      */
-    fun decompressBrotliCommand(brPath: String, outPath: String, workingDir: String): StepCommand = stepCommand(
-        toolId = "brotli",
-        args = listOf("-d", "-f", brPath, "-o", outPath),
-        workingDir = workingDir,
-    )
+    fun decompressBrotliCommand(brPath: String, outPath: String, workingDir: String): StepCommand =
+        BrotliCommand(decompress = true, force = true, inputFile = brPath, output = outPath).toStep(workingDir)
 
     /**
      * Generates a [StepCommand] to convert transfer list and new data into a raw image using `sdat2img`.
@@ -36,11 +35,11 @@ object BlockOtaExtractor {
         newDatPath: String,
         outImagePath: String,
         workingDir: String,
-    ): StepCommand = stepCommand(
-        toolId = "sdat2img.py",
-        args = listOf(transferListPath, newDatPath, outImagePath),
-        workingDir = workingDir,
-    )
+    ): StepCommand = Sdat2ImgCommand(
+        transferList = transferListPath,
+        newDat = newDatPath,
+        outImage = outImagePath,
+    ).toStep(workingDir)
 
     /**
      * Discovers all partition names present in the archive by inspecting member names for `*.transfer.list`.

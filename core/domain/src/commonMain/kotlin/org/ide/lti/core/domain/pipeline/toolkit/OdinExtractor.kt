@@ -9,8 +9,12 @@
  */
 package org.ide.lti.core.domain.pipeline.toolkit
 
-import org.ide.lti.core.domain.pipeline.stepCommand
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Odin
 import org.ide.lti.core.model.run.StepCommand
+import io.ltirom.tooling.adapters.lz4.ExecuteCommand as Lz4Command
+import io.ltirom.tooling.adapters.tar.ExecuteCommand as TarCommand
 
 /**
  * Standard Samsung Odin firmware package slots.
@@ -57,38 +61,20 @@ object OdinExtractor {
      * Generates a command that verifies the declared MD5 trailer of a `.tar.md5` file against
      * the archive data.
      */
-    fun verifyMd5Command(tarMd5Path: String, workingDir: String): StepCommand {
-        // A .tar.md5 is the tar followed by one `md5sum` line (hash, two spaces, name, newline); the tar ends in NUL
-        // padding, so the line is matched, not taken after the last newline. The path travels as $1.
-        val script = "LINE=\$(tail -c 512 \"\$1\" | grep -aoE '[0-9a-f]{32}  [^[:cntrl:]]+\$' | tail -n 1) && " +
-            "[ -n \"\$LINE\" ] && DECLARED=\${LINE%% *} && " +
-            "SIZE=\$(( \$(stat -c %s \"\$1\") - \${#LINE} - 1 )) && " +
-            "ACTUAL=\$(head -c \"\$SIZE\" \"\$1\" | md5sum | cut -d' ' -f1) && " +
-            "[ \"\$DECLARED\" = \"\$ACTUAL\" ]"
-        return stepCommand(
-            toolId = "sh",
-            args = listOf("-c", script, "sh", tarMd5Path),
-            workingDir = workingDir,
-        )
-    }
+    fun verifyMd5Command(tarMd5Path: String, workingDir: String): StepCommand =
+        Odin.md5(ToolPath(tarMd5Path)).toStep(workingDir)
 
     /**
      * Generates a [StepCommand] to extract [tarPath] into [destDir] using `tar`.
      */
-    fun extractTarCommand(tarPath: String, destDir: String, workingDir: String): StepCommand = stepCommand(
-        toolId = "tar",
-        args = listOf("-xf", tarPath, "-C", destDir),
-        workingDir = workingDir,
-    )
+    fun extractTarCommand(tarPath: String, destDir: String, workingDir: String): StepCommand =
+        TarCommand(extractFile = tarPath, directory = destDir).toStep(workingDir)
 
     /**
      * Generates a [StepCommand] to decompress an LZ4 compressed file [lz4Path] into [outImagePath].
      */
-    fun decompressLz4Command(lz4Path: String, outImagePath: String, workingDir: String): StepCommand = stepCommand(
-        toolId = "lz4",
-        args = listOf("-d", "-f", lz4Path, outImagePath),
-        workingDir = workingDir,
-    )
+    fun decompressLz4Command(lz4Path: String, outImagePath: String, workingDir: String): StepCommand =
+        Lz4Command(decompress = true, force = true, paths = listOf(lz4Path, outImagePath)).toStep(workingDir)
 
     /**
      * Discovers raw partition names present in [members] list of a Samsung Odin archive.

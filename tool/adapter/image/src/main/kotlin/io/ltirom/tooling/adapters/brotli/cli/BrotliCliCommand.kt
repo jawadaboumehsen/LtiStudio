@@ -23,6 +23,7 @@ class BrotliCliCommand(
     val decompress: Boolean by option("--decompress", "-d", help = "Decompress").flag()
     val force: Boolean by option("--force", "-f", help = "Force output file overwrite").flag()
     val output: String? by option("--output", "-o", help = "Output file path")
+    val quality: String? by option("--quality", help = "Compression level (0-11)")
     val inputFile: String by argument(name = "inputFile", help = "Input file path")
 
     override fun run() {
@@ -32,6 +33,7 @@ class BrotliCliCommand(
                 decompress = decompress,
                 force = force,
                 output = output,
+                quality = quality,
                 inputFile = inputFile
             )
         }

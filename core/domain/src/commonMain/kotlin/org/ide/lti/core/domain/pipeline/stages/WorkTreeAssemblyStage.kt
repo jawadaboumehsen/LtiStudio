@@ -9,6 +9,11 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.adapters.avbtool.EraseFooterCommand
+import io.ltirom.tooling.adapters.avbtool.InfoImageCommand
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Fstab
 import kotlinx.serialization.encodeToString
 import org.ide.lti.core.domain.pipeline.CacheKeys
 import org.ide.lti.core.domain.pipeline.PipelineStep
@@ -16,13 +21,18 @@ import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.StageDefinition
 import org.ide.lti.core.domain.pipeline.digestToken
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.BuildPropStamper
 import org.ide.lti.core.domain.pipeline.text.FstabEditor
 import org.ide.lti.core.domain.pipeline.toolkit.KernelOverrides
 import org.ide.lti.core.domain.target.computeTargetDigest
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.rsync.ExecuteCommand as RsyncCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
 
 /**
  * Stage 3 — assemble the editable `work/` tree from the extracted partitions (contract Stage 3):
@@ -108,21 +118,21 @@ class WorkTreeAssemblyStage : StageDefinition {
         val dynamicPartitions = effectiveDynamicPartitions(ctx)
         val steps = mutableListOf<PipelineStep>()
         steps += PipelineStep.Tool(
-            stepCommand("mkdir", listOf("-p", "$work/configs", "$work/kernel"), ws),
+            MkdirCommand(parents = true, directories = listOf("$work/configs", "$work/kernel")).toStep(ws),
             "mkdir work",
         )
 
         assembledPartitions(ctx).forEach { p ->
             steps += PipelineStep.Tool(
-                stepCommand("rsync", listOf("-a", "--delete", "$extracted/$p/", "$work/$p/"), ws),
+                RsyncCommand(archive = true, delete = true, paths = listOf("$extracted/$p/", "$work/$p/")).toStep(ws),
                 "rsync $p",
             )
             steps += PipelineStep.Tool(
-                stepCommand("cp", listOf("-a", "$extracted/fs_config-$p", "$work/configs/"), ws),
+                CpCommand(archive = true, paths = listOf("$extracted/fs_config-$p", "$work/configs/")).toStep(ws),
                 "cp fs_config $p",
             )
             steps += PipelineStep.Tool(
-                stepCommand("cp", listOf("-a", "$extracted/file_context-$p", "$work/configs/"), ws),
+                CpCommand(archive = true, paths = listOf("$extracted/file_context-$p", "$work/configs/")).toStep(ws),
                 "cp file_context $p",
             )
         }
@@ -136,18 +146,20 @@ class WorkTreeAssemblyStage : StageDefinition {
 
         if (ctx.snapshot.assembly.baselineCleanup) {
             steps += PipelineStep.Tool(
-                stepCommand("find", listOf(work, "-type", "d", "-name", "oat", "-exec", "rm", "-rf", "{}", "+"), ws),
+                FindCommand(
+                    rootPath = work,
+                    expression = listOf("-type", "d", "-name", "oat", "-exec", "rm", "-rf", "{}", "+"),
+                ).toStep(ws),
                 "purge oat dirs",
             )
             steps += PipelineStep.Tool(
-                stepCommand(
-                    "find",
+                FindCommand(
+                    rootPath = work,
                     // Symlinks too: framework/<arch>/boot-*.vdex point at framework/boot-*.vdex (LtiRom aot_purge.sh).
-                    listOf(work, "(", "-type", "f", "-o", "-type", "l", ")", "(") +
+                    expression = listOf("(", "-type", "f", "-o", "-type", "l", ")", "(") +
                         AOT_NAME_ARGS +
                         listOf(")", "-delete"),
-                    ws,
-                ),
+                ).toStep(ws),
                 "purge aot files",
             )
         }
@@ -181,22 +193,24 @@ class WorkTreeAssemblyStage : StageDefinition {
         val steps = mutableListOf<PipelineStep>()
         if (overrideSha == null) {
             steps += PipelineStep.Tool(
-                stepCommand(
-                    "cp",
-                    listOf("-a", "${ctx.abs(FirmwareExtractionStage.EXTRACTED)}/$b.img", "$work/kernel/$b.img"),
-                    ws,
-                ),
+                CpCommand(
+                    archive = true,
+                    paths = listOf("${ctx.abs(FirmwareExtractionStage.EXTRACTED)}/$b.img", "$work/kernel/$b.img"),
+                ).toStep(ws),
                 "cp kernel $b",
             )
         } else {
             // An image edited in the Studio (boot workbench): used only while it is the file the settings name.
             val shaKey = "kernel.$b.override.sha256"
             steps += PipelineStep.Tool(
-                stepCommand("cp", listOf("-a", ctx.abs(KernelOverrides.path(b)), "$work/kernel/$b.img"), ws),
+                CpCommand(
+                    archive = true,
+                    paths = listOf(ctx.abs(KernelOverrides.path(b)), "$work/kernel/$b.img"),
+                ).toStep(ws),
                 "cp kernel override $b",
             )
             steps += PipelineStep.Tool(
-                command = stepCommand("sha256sum", listOf("$work/kernel/$b.img"), ws),
+                command = Sha256SumCommand(files = listOf("$work/kernel/$b.img")).toStep(ws),
                 label = "hash kernel override $b",
                 resultKey = shaKey,
             )
@@ -209,7 +223,7 @@ class WorkTreeAssemblyStage : StageDefinition {
             }
         }
         steps += PipelineStep.Tool(
-            command = stepCommand("avbtool", listOf("info_image", "--image", "$work/kernel/$b.img"), ws),
+            command = InfoImageCommand(image = "$work/kernel/$b.img").toStep(ws),
             label = "avbtool info kernel $b",
             resultKey = infoKey,
             allowFailure = true,
@@ -217,7 +231,7 @@ class WorkTreeAssemblyStage : StageDefinition {
         val eraseFooter = ctx.snapshot.assembly.bootFooterPolicy.equals("erase", ignoreCase = true)
         if (eraseFooter && ctx.exitOf(infoKey) == 0) {
             steps += PipelineStep.Tool(
-                stepCommand("avbtool", listOf("erase_footer", "--image", "$work/kernel/$b.img"), ws),
+                EraseFooterCommand(image = "$work/kernel/$b.img").toStep(ws),
                 "erase footer $b",
             )
         }
@@ -227,7 +241,7 @@ class WorkTreeAssemblyStage : StageDefinition {
     /** Every fstab in work/ that mounts `/data` loses that line's encryption flags ([FstabEditor]). */
     private fun dataEncryptionSteps(ctx: StageContext): List<PipelineStep> {
         val find = PipelineStep.Tool(
-            command = stepCommand("sh", listOf("-c", FIND_DATA_FSTABS, "sh", ctx.abs("work")), ctx.wsPath),
+            command = Fstab.findData(ToolPath(ctx.abs("work"))).toStep(ctx.wsPath),
             label = "find /data fstabs",
             resultKey = DATA_FSTABS_KEY,
         )
@@ -251,7 +265,7 @@ class WorkTreeAssemblyStage : StageDefinition {
     /** Every fstab in work/ asking for AVB or dm-verity loses those flags ([FstabEditor.withoutIntegrity]). */
     private fun integritySteps(ctx: StageContext): List<PipelineStep> {
         val find = PipelineStep.Tool(
-            command = stepCommand("sh", listOf("-c", FIND_VERIFIED_FSTABS, "sh", ctx.abs("work")), ctx.wsPath),
+            command = Fstab.findVerified(ToolPath(ctx.abs("work"))).toStep(ctx.wsPath),
             label = "find verified fstabs",
             resultKey = VERIFIED_FSTABS_KEY,
         )
@@ -264,7 +278,7 @@ class WorkTreeAssemblyStage : StageDefinition {
     /** Every fstab in work/ loses the single flags removed in Assemble > Mount table ([FstabEditor.withoutFlags]). */
     private fun flagRemovalSteps(ctx: StageContext): List<PipelineStep> {
         val find = PipelineStep.Tool(
-            command = stepCommand("sh", listOf("-c", FIND_FSTABS, "sh", ctx.abs("work")), ctx.wsPath),
+            command = Fstab.find(ToolPath(ctx.abs("work"))).toStep(ctx.wsPath),
             label = "find fstabs",
             resultKey = FSTABS_KEY,
         )
@@ -283,18 +297,22 @@ class WorkTreeAssemblyStage : StageDefinition {
         val extracted = ctx.abs(FirmwareExtractionStage.EXTRACTED)
         val target = ctx.abs("work/system/system/system_ext")
         return listOf(
-            PipelineStep.Tool(stepCommand("mkdir", listOf("-p", target), ws), "mkdir system_ext fold"),
             PipelineStep.Tool(
-                stepCommand("rsync", listOf("-a", "--delete", "$extracted/system_ext/", "$target/"), ws),
+                MkdirCommand(parents = true, directories = listOf(target)).toStep(ws),
+                "mkdir system_ext fold",
+            ),
+            PipelineStep.Tool(
+                RsyncCommand(archive = true, delete = true, paths = listOf("$extracted/system_ext/", "$target/"))
+                    .toStep(ws),
                 "rsync system_ext fold",
             ),
             PipelineStep.Tool(
-                command = stepCommand("cat", listOf("$extracted/fs_config-system_ext"), ws),
+                command = CatCommand(files = listOf("$extracted/fs_config-system_ext")).toStep(ws),
                 label = "read fs_config system_ext",
                 resultKey = "fold.system_ext.fs_config",
             ),
             PipelineStep.Tool(
-                command = stepCommand("cat", listOf("$extracted/file_context-system_ext"), ws),
+                command = CatCommand(files = listOf("$extracted/file_context-system_ext")).toStep(ws),
                 label = "read file_context system_ext",
                 resultKey = "fold.system_ext.file_context",
             ),
@@ -375,22 +393,8 @@ class WorkTreeAssemblyStage : StageDefinition {
         }
 
         private const val DATA_FSTABS_KEY = "assembly.data.fstabs"
-
-        /** `sh -c FIND_DATA_FSTABS sh <work>`: fstab files (relative to work/) with a line mounting `/data`. */
-        private const val FIND_DATA_FSTABS =
-            "cd \"\$1\" && grep -rlE '^[^#[:space:]]+[[:space:]]+/data[[:space:]]' --include='fstab*' . " +
-                "| sed 's#^\\./##' || true"
         private const val VERIFIED_FSTABS_KEY = "assembly.verified.fstabs"
         private const val FSTABS_KEY = "assembly.fstabs"
-
-        /** `sh -c FIND_FSTABS sh <work>`: every fstab file (relative to work/) of the partitions' `etc/` folders. */
-        private const val FIND_FSTABS =
-            "cd \"\$1\" && find . -path './*/etc/fstab*' -type f | sed 's#^\\./##' || true"
-
-        /** `sh -c FIND_VERIFIED_FSTABS sh <work>`: fstab files (relative to work/) with an avb/verify fs_mgr flag. */
-        private const val FIND_VERIFIED_FSTABS =
-            "cd \"\$1\" && grep -rlE '[[:space:],](avb|avb_keys|verify|verifyatboot)([=,[:space:]]|$)' " +
-                "--include='fstab*' . | sed 's#^\\./##' || true"
         const val BUILD_PROP: String = "work/system/system/build.prop"
         private val SUPPORTED_SYSTEM_EXT_MODES = setOf("auto", "fold", "standalone")
         private val SUPPORTED_FOOTER_POLICIES = setOf("erase", "preserve")

@@ -9,6 +9,9 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.requireExitZero
+import io.ltirom.tooling.core.toCheckStep
+import io.ltirom.tooling.core.toStep
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import org.ide.lti.core.domain.pipeline.CacheKeys
@@ -17,7 +20,6 @@ import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.StageDefinition
 import org.ide.lti.core.domain.pipeline.digestToken
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.toolkit.ChecksumResult
 import org.ide.lti.core.domain.pipeline.toolkit.FormatDetector
 import org.ide.lti.core.domain.pipeline.toolkit.PackageFormat
@@ -27,6 +29,15 @@ import org.ide.lti.core.model.target.TargetRegion
 import org.ide.lti.core.model.workspace.AcquisitionMode
 import org.ide.lti.core.model.workspace.AcquisitionSettings
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
+import io.ltirom.tooling.adapters.curl.ExecuteCommand as CurlCommand
+import io.ltirom.tooling.adapters.echo.ExecuteCommand as EchoCommand
+import io.ltirom.tooling.adapters.file.ExecuteCommand as FileCommand
+import io.ltirom.tooling.adapters.md5sum.ExecuteCommand as Md5SumCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 @Serializable
 private data class AcquisitionPolicy(val retries: Int, val resume: Boolean, val region: TargetRegion)
@@ -68,14 +79,17 @@ class FirmwareAcquisitionStage : StageDefinition {
         when (ctx.snapshot.acquisition.mode) {
             AcquisitionMode.DOWNLOAD -> {
                 steps += PipelineStep.Tool(
-                    stepCommand("mkdir", listOf("-p", "$ws/firmware/downloaded"), ws),
+                    MkdirCommand(parents = true, directories = listOf("$ws/firmware/downloaded")).toStep(ws),
                     "mkdir downloaded",
                 )
                 steps += downloadSteps(ctx, archive)
             }
 
             AcquisitionMode.IMPORT_ARCHIVE -> {
-                steps += PipelineStep.Tool(stepCommand("test", listOf("-f", archive), ws), "imported archive present")
+                steps += PipelineStep.Tool(
+                    TestCommand(regularFile = archive).toCheckStep(ws).requireExitZero(),
+                    "imported archive present",
+                )
             }
         }
 
@@ -83,9 +97,14 @@ class FirmwareAcquisitionStage : StageDefinition {
         val isMd5 = expectedSha != null && expectedSha.length == MD5_LENGTH
         val checksumTool = if (isMd5) "md5sum" else "sha256sum"
         val checksumKey = if (isMd5) RuntimeKeys.ARCHIVE_MD5 else RuntimeKeys.ARCHIVE_SHA256
+        val checksumCmd = if (isMd5) {
+            Md5SumCommand(files = listOf(archive)).toStep(ws)
+        } else {
+            Sha256SumCommand(files = listOf(archive)).toStep(ws)
+        }
 
         steps += PipelineStep.Tool(
-            command = stepCommand(checksumTool, listOf(archive), ws),
+            command = checksumCmd,
             label = "$checksumTool archive",
             resultKey = checksumKey,
         )
@@ -124,12 +143,12 @@ class FirmwareAcquisitionStage : StageDefinition {
         val resultJson = ChecksumResult.encode(ChecksumResult(ok = ok, expected = expectedSha, actual = actual))
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                command = stepCommand("echo", listOf(resultJson), ws),
+                command = EchoCommand(textArgs = listOf(resultJson)).toStep(ws),
                 label = "record checksum result",
                 resultKey = RuntimeKeys.PACKAGE_CHECKSUM_RESULT,
             ),
             PipelineStep.Tool(
-                command = stepCommand("xxd", listOf("-p", "-l", "512", archive), ws),
+                command = XxdCommand(plain = true, length = "512", file = archive).toStep(ws),
                 label = "read archive header",
                 resultKey = RuntimeKeys.PACKAGE_HEADER_HEX,
             ),
@@ -152,7 +171,7 @@ class FirmwareAcquisitionStage : StageDefinition {
             PackageManifest(format = format, declaredChecksum = expectedSha)
         }
         val record = PipelineStep.Tool(
-            command = stepCommand("echo", listOf(PackageManifest.encode(manifest)), ctx.wsPath),
+            command = EchoCommand(textArgs = listOf(PackageManifest.encode(manifest))).toStep(ctx.wsPath),
             label = "record package manifest",
             resultKey = RuntimeKeys.PACKAGE_MANIFEST,
         )
@@ -171,27 +190,49 @@ class FirmwareAcquisitionStage : StageDefinition {
         val partial = "$archive.partial"
         val steps = mutableListOf<PipelineStep>()
 
-        val retry = listOf("-fL", "--retry", ctx.snapshot.acquisition.retries.toString())
+        val retries = ctx.snapshot.acquisition.retries.toString()
         if (!ctx.snapshot.acquisition.resume) {
-            steps += PipelineStep.Tool(stepCommand("curl", retry + listOf("-o", partial, url), ws), "curl plain")
+            steps += PipelineStep.Tool(
+                CurlCommand(
+                    failAndLocation = true,
+                    retry = retries,
+                    output = partial,
+                    urls = listOf(url),
+                ).toStep(ws),
+                "curl plain",
+            )
         } else {
             // Resumable first; curl exits 33 when the server rejects the range → plain download.
             steps += PipelineStep.Tool(
-                command = stepCommand("curl", retry + listOf("-C", "-", "-o", partial, url), ws),
+                command = CurlCommand(
+                    failAndLocation = true,
+                    retry = retries,
+                    continueAt = "-",
+                    output = partial,
+                    urls = listOf(url),
+                ).toStep(ws),
                 label = "curl resume",
                 resultKey = RuntimeKeys.DOWNLOAD_RESUME,
                 allowFailure = true,
             )
             val resumeExit = ctx.exitOf(RuntimeKeys.DOWNLOAD_RESUME)
             if (resumeExit == CURL_RANGE_NOT_SUPPORTED) {
-                steps += PipelineStep.Tool(stepCommand("curl", retry + listOf("-o", partial, url), ws), "curl plain")
+                steps += PipelineStep.Tool(
+                    CurlCommand(
+                        failAndLocation = true,
+                        retry = retries,
+                        output = partial,
+                        urls = listOf(url),
+                    ).toStep(ws),
+                    "curl plain",
+                )
             } else if (resumeExit != null && resumeExit != 0) {
                 steps += PipelineStep.Check("download failed") { "curl exited with $resumeExit while downloading $url" }
             }
         }
 
         steps += PipelineStep.Tool(
-            command = stepCommand("file", listOf("-b", "--mime-type", partial), ws),
+            command = FileCommand(brief = true, mimeType = true, files = listOf(partial)).toStep(ws),
             label = "detect archive type",
             resultKey = RuntimeKeys.ARCHIVE_MIME,
         )
@@ -207,8 +248,13 @@ class FirmwareAcquisitionStage : StageDefinition {
         // A download that fails its checksum never replaces the archive already there.
         expectedChecksum(ctx)?.let { expected ->
             val isMd5 = expected.length == MD5_LENGTH
+            val partialChecksum = if (isMd5) {
+                Md5SumCommand(files = listOf(partial)).toStep(ws)
+            } else {
+                Sha256SumCommand(files = listOf(partial)).toStep(ws)
+            }
             steps += PipelineStep.Tool(
-                command = stepCommand(if (isMd5) "md5sum" else "sha256sum", listOf(partial), ws),
+                command = partialChecksum,
                 label = "checksum download",
                 resultKey = if (isMd5) RuntimeKeys.ARCHIVE_MD5 else RuntimeKeys.ARCHIVE_SHA256,
             )
@@ -216,7 +262,7 @@ class FirmwareAcquisitionStage : StageDefinition {
                 "verify download checksum",
             ) { values -> checksumVerdict(expected, values, isMd5) }
         }
-        steps += PipelineStep.Tool(stepCommand("mv", listOf(partial, archive), ws), "promote archive")
+        steps += PipelineStep.Tool(MvCommand(paths = listOf(partial, archive)).toStep(ws), "promote archive")
         return steps
     }
 

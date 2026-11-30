@@ -9,6 +9,9 @@
  */
 package org.ide.lti.core.domain.pipeline
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Partition
 import org.ide.lti.core.domain.pipeline.configuration.StageSettingsValidator
 import org.ide.lti.core.domain.pipeline.stages.ModuleApplicationStage
 import org.ide.lti.core.domain.pipeline.stages.TreeEditSidecars
@@ -97,15 +100,12 @@ class TreeEditsTest {
         )
         val rename = steps.filterIsInstance<PipelineStep.Tool>().single { it.label.startsWith("rename") }
         assertEquals(
-            listOf(
-                "-c",
-                TreeEdits.APPLY_SCRIPT,
-                "sh",
-                ctx.abs("work/system"),
-                "system/fonts/My Font.ttf",
-                "MyFont.ttf",
-            ),
-            rename.command.args,
+            Partition.editTree(
+                partitionDir = ToolPath(ctx.abs("work/system")),
+                relativePath = "system/fonts/My Font.ttf",
+                renameTo = "MyFont.ttf",
+            ).toStep(ctx.wsPath),
+            rename.command,
         )
         assertEquals(TreeEditSidecars(edits), steps.filterIsInstance<PipelineStep.Host>().first().request)
     }

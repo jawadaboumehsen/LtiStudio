@@ -79,6 +79,12 @@
                     "type": "BOOLEAN"
                 },
                 {
+                    "name": "junkPaths",
+                    "spelling": "-j",
+                    "description": "Junk directory names (store just file names)",
+                    "type": "BOOLEAN"
+                },
+                {
                     "name": "noExtra",
                     "spelling": "-X",
                     "description": "Do not save extra file attributes",

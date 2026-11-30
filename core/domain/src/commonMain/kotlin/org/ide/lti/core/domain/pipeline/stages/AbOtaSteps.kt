@@ -9,15 +9,22 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.digestToken
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.BuildPropStamper
 import org.ide.lti.core.domain.pipeline.text.OtaMetadataWriter
 import org.ide.lti.core.domain.pipeline.toolkit.AbOtaPackage
 import org.ide.lti.core.model.workspace.PackageType
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.python3.ExecuteCommand as Python3Command
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
+import io.ltirom.tooling.adapters.signapk.ExecuteCommand as SignapkCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 
 /**
  * The A/B OTA package's steps, after the images and the signed boot chain are staged: payload.bin, the metadata, the
@@ -41,10 +48,13 @@ internal object AbOtaSteps {
         val sdk = BuildPropStamper.prop(buildProp, "ro.build.version.sdk")?.toIntOrNull()
         val partitions = ctx.target.dynamicPartitions.map { "$it=${ctx.abs("out/images/$it.img")}:dynamic" } +
             ctx.target.packagePolicy.flashableBootPartitions.map { "$it=${ctx.abs("$stageDir/$it.img")}" }
-        fun python(vararg args: String) = stepCommand("python3", listOf("-I", script) + args, ws)
+        fun python(vararg args: String) = Python3Command(isolated = true, scriptArgs = listOf(script) + args).toStep(ws)
         val steps = mutableListOf<PipelineStep>(
-            PipelineStep.Tool(stepCommand("rm", listOf("-rf", dir), ws), "clean A/B package"),
-            PipelineStep.Tool(stepCommand("mkdir", listOf("-p", dir), ws), "mkdir A/B package"),
+            PipelineStep.Tool(RmCommand(recursiveForce = true, paths = listOf(dir)).toStep(ws), "clean A/B package"),
+            PipelineStep.Tool(
+                MkdirCommand(parents = true, directories = listOf(dir)).toStep(ws),
+                "mkdir A/B package",
+            ),
             PipelineStep.WriteFile(
                 "${AbOtaPackage.DIR}/${AbOtaPackage.SCRIPT_NAME}",
                 AbOtaPackage.SCRIPT.encodeToByteArray(),
@@ -90,9 +100,13 @@ internal object AbOtaSteps {
         // The only package is the build's main one: Release metadata and the run's artifacts read the main keys.
         val main = ctx.snapshot.build.packageType == PackageType.AB_OTA
         val shaKey = if (main) RuntimeKeys.ZIP_SHA256 else SHA256
-        steps += PipelineStep.Tool(stepCommand("sha256sum", listOf(out), ws), "sha256 A/B package", resultKey = shaKey)
         steps += PipelineStep.Tool(
-            stepCommand("stat", listOf("-c", "%s", out), ws),
+            Sha256SumCommand(files = listOf(out)).toStep(ws),
+            "sha256 A/B package",
+            resultKey = shaKey,
+        )
+        steps += PipelineStep.Tool(
+            StatCommand(format = "%s", files = listOf(out)).toStep(ws),
             "stat A/B package",
             resultKey = if (main) RuntimeKeys.ZIP_SIZE else SIZE,
         )
@@ -110,20 +124,21 @@ internal object AbOtaSteps {
     private fun signOrCopy(ctx: StageContext, zip: String, out: String): PipelineStep =
         if (ctx.snapshot.build.signing.signPackage) {
             PipelineStep.Tool(
-                stepCommand(
-                    "signapk",
-                    listOf(
+                SignapkCommand(
+                    positionalArgs = listOf(
                         "-w",
                         BuildFlashableZipStage.platformKey(ctx, "x509.pem"),
                         BuildFlashableZipStage.platformKey(ctx, "pk8"),
                         zip,
                         out,
                     ),
-                    ctx.wsPath,
-                ),
+                ).toStep(ctx.wsPath),
                 "signapk A/B package",
             )
         } else {
-            PipelineStep.Tool(stepCommand("cp", listOf(zip, out), ctx.wsPath), "copy unsigned A/B package")
+            PipelineStep.Tool(
+                CpCommand(paths = listOf(zip, out)).toStep(ctx.wsPath),
+                "copy unsigned A/B package",
+            )
         }
 }

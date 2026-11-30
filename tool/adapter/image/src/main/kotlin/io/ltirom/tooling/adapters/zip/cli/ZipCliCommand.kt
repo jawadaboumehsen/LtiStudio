@@ -23,6 +23,7 @@ class ZipCliCommand(
     override fun help(context: Context): String = "Package and compress (archive) files"
 
     val exclude: List<String> by option("--exclude", "-x", help = "Exclude the following names").multiple()
+    val junkPaths: Boolean by option("--junk-paths", "-j", help = "Junk directory names (store just file names)").flag()
     val level1: Boolean by option("--level1", help = "Compress faster (level 1)").flag()
     val level2: Boolean by option("--level2", help = "Compression level 2").flag()
     val level3: Boolean by option("--level3", help = "Compression level 3").flag()
@@ -43,6 +44,7 @@ class ZipCliCommand(
             useCase.execute(
                 context = context,
                 exclude = exclude,
+                junkPaths = junkPaths,
                 level1 = level1,
                 level2 = level2,
                 level3 = level3,

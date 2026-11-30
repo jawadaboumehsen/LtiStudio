@@ -9,12 +9,16 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Avb
+import io.ltirom.tooling.operations.Image
 import org.ide.lti.core.domain.pipeline.CacheKeys
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.StageContext
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.toolkit.BuildFilesystems
 import org.ide.lti.core.domain.pipeline.toolkit.KernelFacts
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 /**
  * Rebuild only what changed: an EROFS image whose tree, sidecars and recipe are what the last build made it from is
@@ -50,24 +54,33 @@ internal object ReusedImage {
     private fun decide(ctx: StageContext, p: String, recipe: String, steps: MutableList<PipelineStep>): Boolean? {
         val ws = ctx.wsPath
         val image = ctx.abs("out/images/$p.img")
-        val sidecars = listOf(ctx.abs("work/configs/fs_config-$p"), ctx.abs("work/configs/file_context-$p"))
-        val args = listOf("-c", FINGERPRINT_SCRIPT, "sh", ctx.abs("work/$p")) + sidecars +
-            listOf(image, ctx.abs(recipeFile(p)), recipe)
-        steps += PipelineStep.Tool(stepCommand("sh", args, ws), label = "fingerprint $p", resultKey = key(p))
+        steps += PipelineStep.Tool(
+            command = Image.fingerprint(
+                treeDir = ToolPath(ctx.abs("work/$p")),
+                fsConfig = ToolPath(ctx.abs("work/configs/fs_config-$p")),
+                fileContexts = ToolPath(ctx.abs("work/configs/file_context-$p")),
+                image = ToolPath(image),
+                recipeFile = ToolPath(ctx.abs(recipeFile(p))),
+                recipe = recipe,
+            ).toStep(ws),
+            label = "fingerprint $p",
+            resultKey = key(p),
+        )
         val found = ctx.value(key(p))
         return when {
             found == null -> false
 
             found.startsWith(SAME) -> {
-                val avbtool = ctx.toolPaths["avbtool"] ?: "avbtool"
-                val erase = listOf("-c", KeptPartition.ERASE_SCRIPT, "sh", avbtool, image)
-                steps += PipelineStep.Tool(stepCommand("sh", erase, ws), "reuse $p from the last build")
+                steps += PipelineStep.Tool(
+                    Avb.eraseFooterIfPresent(image = ToolPath(image)).toStep(ws, pinnedTools = ctx.toolPaths),
+                    "reuse $p from the last build",
+                )
                 true
             }
 
             else -> {
                 steps += PipelineStep.Tool(
-                    stepCommand("rm", listOf("-f", ctx.abs(recipeFile(p))), ws),
+                    RmCommand(force = true, paths = listOf(ctx.abs(recipeFile(p)))).toStep(ws),
                     "forget $p recipe",
                 )
                 null
@@ -80,18 +93,11 @@ internal object ReusedImage {
         key(p),
     )?.substringAfter(' ')?.let { fingerprint ->
         PipelineStep.Tool(
-            stepCommand(
-                "sh",
-                listOf(
-                    "-c",
-                    "printf '%s %s' \"\$2\" \"\$(stat -c '$IMAGE_STAT' \"\$3\")\" > \"\$1\"",
-                    "sh",
-                    ctx.abs(recipeFile(p)),
-                    fingerprint,
-                    ctx.abs("out/images/$p.img"),
-                ),
-                ctx.wsPath,
-            ),
+            Image.recordRecipe(
+                recipeFile = ToolPath(ctx.abs(recipeFile(p))),
+                fingerprint = fingerprint,
+                image = ToolPath(ctx.abs("out/images/$p.img")),
+            ).toStep(ctx.wsPath),
             "record $p recipe",
         )
     }
@@ -115,39 +121,4 @@ internal object ReusedImage {
     }
 
     private const val SAME = "same "
-
-    /**
-     * `$1` tree, `$2`/`$3` sidecars, `$4` image, `$5` recorded fingerprint, `$6` recipe. Prints `same <fp>` when the
-     * image is there and was built from this fingerprint, else `changed <fp>`.
-     */
-    private const val FINGERPRINT_SCRIPT = """
-t=${'$'}(mktemp -d) || exit 1; trap 'rm -rf "${'$'}t"' EXIT
-cd "$1" || exit 1
-find . -printf '%P\t%y\t%s\t%m\t%l\n' > "${'$'}t/l" || exit 1
-find . -type f -print0 > "${'$'}t/f" || exit 1
-xargs -0 -r -P8 -n64 md5sum < "${'$'}t/f" > "${'$'}t/m" || exit 1
-cat "$2" "$3" > "${'$'}t/s" || exit 1
-fp=${'$'}( { printf '%s\n' "$6"; LC_ALL=C sort "${'$'}t/l"; LC_ALL=C sort "${'$'}t/m"; cat "${'$'}t/s"; } | sha256sum | cut -d' ' -f1)
-# The image recorded with it is this very file (size, times, inode): one put there by hand is not reused.
-if [ -f "$4" ] && [ -f "$5" ] && [ "${'$'}(cat "$5")" = "${'$'}fp ${'$'}(stat -c '%s %y %z %i' "$4")" ]; then
-  echo "same ${'$'}fp"
-else
-  echo "changed ${'$'}fp"
-fi"""
-
-    /** The image's identity kept with its fingerprint; must match the `stat` format in [FINGERPRINT_SCRIPT]. */
-    internal const val IMAGE_STAT = "%s %y %z %i"
-
-    /**
-     * `$1` epoch, then files: each one's times set to the epoch (a reproducible zip), and the recipe of an image that
-     * matched it before (`<p>.img` beside `<p>.recipe`) renewed, so the next build may still reuse it. An image whose
-     * recipe did not match (one put there by hand) keeps an unmatched recipe.
-     */
-    const val TOUCH_KEEPING_RECIPES = """e=${'$'}1; shift
-for f; do
-  r="${'$'}{f%.img}.recipe"; keep=
-  [ -f "${'$'}r" ] && [ "${'$'}(cut -d' ' -f2- "${'$'}r")" = "${'$'}(stat -c '$IMAGE_STAT' "${'$'}f")" ] && keep=1
-  touch -h -d "@${'$'}e" "${'$'}f" || exit 1
-  [ -z "${'$'}keep" ] || printf '%s %s' "${'$'}(cut -d' ' -f1 "${'$'}r")" "${'$'}(stat -c '$IMAGE_STAT' "${'$'}f")" > "${'$'}r" || exit 1
-done"""
 }

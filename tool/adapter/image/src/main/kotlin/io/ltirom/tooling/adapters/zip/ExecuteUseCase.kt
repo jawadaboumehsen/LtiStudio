@@ -10,6 +10,7 @@ class ExecuteUseCase(private val repository: ToolRepository) {
     suspend fun execute(
         context: ExecutionContext,
         exclude: List<String> = emptyList(),
+        junkPaths: Boolean = false,
         level1: Boolean = false,
         level2: Boolean = false,
         level3: Boolean = false,
@@ -27,6 +28,7 @@ class ExecuteUseCase(private val repository: ToolRepository) {
     ): String {
         val command = ExecuteCommand(
             exclude = exclude,
+            junkPaths = junkPaths,
             level1 = level1,
             level2 = level2,
             level3 = level3,

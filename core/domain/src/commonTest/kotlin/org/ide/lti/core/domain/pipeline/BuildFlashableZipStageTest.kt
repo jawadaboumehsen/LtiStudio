@@ -435,7 +435,7 @@ class BuildFlashableZipStageTest {
                 runtimeValues = base.runtimeValues + (BuildChecks.KERNEL_KEY to kernel),
             ),
         ).filterIsInstance<PipelineStep.Tool>().filter { it.label.startsWith("mkfs.erofs ") }
-            .associate { it.label.removePrefix("mkfs.erofs ") to ("-Ededupe,fragments" in it.command.args) }
+            .associate { it.label.removePrefix("mkfs.erofs ") to ("dedupe,fragments" in it.command.args) }
         val gki = "version 6.6.92-android15-8\nCONFIG_EROFS_FS=y\nCONFIG_EROFS_FS_ZIP=y\n"
         assertEquals(
             listOf(false, true, true, true, false, false),

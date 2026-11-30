@@ -9,12 +9,16 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Avb
+import io.ltirom.tooling.operations.Partition
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.StageContext
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.toolkit.BuildFilesystems
 import org.ide.lti.core.domain.pipeline.toolkit.FormatDetector
 import org.ide.lti.core.domain.pipeline.toolkit.FsTypes
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /**
  * A dynamic partition packaged as shipped (`BuildSettings.keepStock`): its stock image is used instead of one built
@@ -29,35 +33,6 @@ internal object KeptPartition {
 
     private const val SHOWN = 10
 
-    /**
-     * `sh -c UNCHANGED_SCRIPT sh <work tree> <stock tree> <work fs_config> <stock fs_config> <work file_context>
-     * <stock file_context>`: the paths whose kind, size, mode, link target or contents (md5) differ (at most 20),
-     * then a line per sidecar that differs; nothing when the trees are the same. Times are not compared: a file can
-     * be rewritten with its old time. A tree that cannot be read is a difference.
-     */
-    const val UNCHANGED_SCRIPT: String = """
-        t=${'$'}(mktemp -d); trap 'rm -rf "${'$'}t"' EXIT
-        list() {
-          cd "${'$'}1" 2>/dev/null || { echo "(cannot read ${'$'}1)"; return; }
-          find . -mindepth 1 -printf '%P\t%y\t%s\t%m\t%l\n' || echo "(cannot list ${'$'}1)"
-          f=${'$'}(mktemp) && m=${'$'}(mktemp) || { echo "(no temporary file)"; return; }
-          find . -type f -print0 > "${'$'}f" || echo "(cannot list ${'$'}1)"
-          xargs -0 -r -P8 -n64 md5sum < "${'$'}f" > "${'$'}m" || echo "(cannot read every file of ${'$'}1)"
-          sed -E 's#^([0-9a-f]+)  \./(.*)${'$'}#\2\tmd5 \1#' "${'$'}m"
-          rm -f "${'$'}f" "${'$'}m"
-        }
-        (list "$1" | LC_ALL=C sort) > "${'$'}t/a"
-        (list "$2" | LC_ALL=C sort) > "${'$'}t/b"
-        diff "${'$'}t/a" "${'$'}t/b" | sed -n 's/^[<>] //p' | cut -f1 | LC_ALL=C sort -u | head -n 20
-        cmp -s "$3" "$4" || echo "(owners and modes: fs_config)"
-        cmp -s "$5" "$6" || echo "(SELinux labels: file_context)"
-        exit 0
-    """
-
-    /** `sh -c ERASE_SCRIPT sh <avbtool> <image>`: the image's AVB footer and hashtree removed, when it has one. */
-    const val ERASE_SCRIPT: String =
-        "\"\$1\" info_image --image \"\$2\" >/dev/null 2>&1 || exit 0; \"\$1\" erase_footer --image \"\$2\""
-
     /** Adds [p]'s steps to [steps]; true: an image is in out/images for the steps that follow. */
     fun steps(ctx: StageContext, p: String, steps: MutableList<PipelineStep>): Boolean {
         val ws = ctx.wsPath
@@ -65,16 +40,14 @@ internal object KeptPartition {
         val stock = ctx.abs("$extracted/$p.img")
         val img = ctx.abs("out/images/$p.img")
         steps += PipelineStep.Tool(
-            command = stepCommand(
-                "sh",
-                listOf(
-                    "-c", UNCHANGED_SCRIPT, "sh",
-                    ctx.abs("work/$p"), ctx.abs("$extracted/$p"),
-                    ctx.abs("work/configs/fs_config-$p"), ctx.abs("$extracted/fs_config-$p"),
-                    ctx.abs("work/configs/file_context-$p"), ctx.abs("$extracted/file_context-$p"),
-                ),
-                ws,
-            ),
+            command = Partition.unchanged(
+                workTree = ToolPath(ctx.abs("work/$p")),
+                stockTree = ToolPath(ctx.abs("$extracted/$p")),
+                workFsConfig = ToolPath(ctx.abs("work/configs/fs_config-$p")),
+                stockFsConfig = ToolPath(ctx.abs("$extracted/fs_config-$p")),
+                workFileContext = ToolPath(ctx.abs("work/configs/file_context-$p")),
+                stockFileContext = ToolPath(ctx.abs("$extracted/file_context-$p")),
+            ).toStep(ws),
             label = "compare $p with stock",
             resultKey = diffKey(p),
         )
@@ -87,16 +60,16 @@ internal object KeptPartition {
                 }
         }
         steps += PipelineStep.Tool(
-            command = stepCommand("xxd", listOf("-p", "-s", "1024", "-l", "64", stock), ws),
+            command = XxdCommand(plain = true, seek = "1024", length = "64", file = stock).toStep(ws),
             label = "read stock $p superblock",
             resultKey = fsKey(p),
         )
         steps += PipelineStep.Tool(
-            stepCommand("sh", listOf("-c", "rm -f \"\$2\" && cp --reflink=auto \"\$1\" \"\$2\"", "sh", stock, img), ws),
+            Partition.copyStock(stockImage = ToolPath(stock), destImage = ToolPath(img)).toStep(ws),
             "copy stock $p",
         )
         steps += PipelineStep.Tool(
-            stepCommand("sh", listOf("-c", ERASE_SCRIPT, "sh", ctx.toolPaths["avbtool"] ?: "avbtool", img), ws),
+            Avb.eraseFooterIfPresent(image = ToolPath(img)).toStep(ws, pinnedTools = ctx.toolPaths),
             "erase stock footer $p",
         )
         return true

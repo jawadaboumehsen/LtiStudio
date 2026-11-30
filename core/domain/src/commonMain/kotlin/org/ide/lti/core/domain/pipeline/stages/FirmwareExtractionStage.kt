@@ -9,12 +9,17 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.adapters.unpack_bootimg.ExecuteFormatType
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.F2fs
+import io.ltirom.tooling.operations.Firmware
+import io.ltirom.tooling.operations.Selinux
 import org.ide.lti.core.domain.pipeline.CacheKeys
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.StageDefinition
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.SidecarNormalizer
 import org.ide.lti.core.domain.pipeline.toolkit.F2fsImage
 import org.ide.lti.core.domain.pipeline.toolkit.FormatDetector
@@ -29,6 +34,18 @@ import org.ide.lti.core.domain.pipeline.toolkit.ToolkitPartitionFact
 import org.ide.lti.core.domain.pipeline.toolkit.ToolkitPartitionInfo
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.target.FirmwareSourceKind
+import io.ltirom.tooling.adapters.avbtool.InfoImageCommand as AvbInfoImageCommand
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.erofsfuse.ExecuteCommand as ErofsfuseCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.fuse2fs.ExecuteCommand as Fuse2fsCommand
+import io.ltirom.tooling.adapters.fusermount3.ExecuteCommand as Fusermount3Command
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
+import io.ltirom.tooling.adapters.unpack_bootimg.ExecuteCommand as UnpackBootimgCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /**
  * Stage 2 — turn the archive into raw partition images plus per-partition trees and sidecars
@@ -124,9 +141,15 @@ class FirmwareExtractionStage : StageDefinition {
         val bootPartitions = effectiveBootPartitions(ctx)
         val steps = mutableListOf<PipelineStep>()
         if (!ctx.snapshot.extraction.reuseVerifiedExtraction) {
-            steps += PipelineStep.Tool(stepCommand("rm", listOf("-rf", extracted), ws), "clean extracted")
+            steps += PipelineStep.Tool(
+                RmCommand(recursiveForce = true, paths = listOf(extracted)).toStep(ws),
+                "clean extracted",
+            )
         }
-        steps += PipelineStep.Tool(stepCommand("mkdir", listOf("-p", extracted), ws), "mkdir extracted")
+        steps += PipelineStep.Tool(
+            MkdirCommand(parents = true, directories = listOf(extracted)).toStep(ws),
+            "mkdir extracted",
+        )
         steps += containerSteps(ctx, manifest, Partitions(dynamicPartitions, bootPartitions, slotSuffix(ctx)))
         steps += replacementSteps(ctx, dynamicPartitions)
 
@@ -141,7 +164,7 @@ class FirmwareExtractionStage : StageDefinition {
         }
         steps += bootInfoSteps(ctx, bootPartitions)
         steps += PipelineStep.Tool(
-            command = stepCommand("cat", listOf("$extracted/system/system/build.prop"), ws),
+            command = CatCommand(files = listOf("$extracted/system/system/build.prop")).toStep(ws),
             label = "read stock build.prop",
             resultKey = RuntimeKeys.BUILD_PROP,
         )
@@ -157,7 +180,11 @@ class FirmwareExtractionStage : StageDefinition {
             val image = ctx.abs(replacementPath(p))
             val key = "firmware.$p.replacement.sha256"
             listOf(
-                PipelineStep.Tool(stepCommand("sha256sum", listOf(image), ctx.wsPath), "hash replacement $p", key),
+                PipelineStep.Tool(
+                    Sha256SumCommand(files = listOf(image)).toStep(ctx.wsPath),
+                    "hash replacement $p",
+                    key,
+                ),
                 PipelineStep.Check("check replacement $p") { values ->
                     val actual = values[key]?.trim()?.substringBefore(' ')
                     (
@@ -166,7 +193,7 @@ class FirmwareExtractionStage : StageDefinition {
                         ).takeIf { actual != sha256 }
                 },
                 PipelineStep.Tool(
-                    stepCommand("cp", listOf("-f", image, "${ctx.abs(EXTRACTED)}/$p.img"), ctx.wsPath),
+                    CpCommand(force = true, paths = listOf(image, "${ctx.abs(EXTRACTED)}/$p.img")).toStep(ctx.wsPath),
                     "replace $p",
                 ),
             )
@@ -209,12 +236,7 @@ class FirmwareExtractionStage : StageDefinition {
         val image = "${ctx.abs(EXTRACTED)}/$partition.img"
         return listOf(
             PipelineStep.Tool(
-                stepCommand(
-                    "sh",
-                    listOf("-c", "cmp -s -n \"$(stat -c %s \"$1\")\" \"$1\" /dev/zero && echo zeros || echo data") +
-                        listOf("sh", image),
-                    ctx.wsPath,
-                ),
+                Firmware.checkZeros(ToolPath(image)).toStep(ctx.wsPath),
                 "check $partition is not empty",
                 key,
             ),
@@ -231,18 +253,12 @@ class FirmwareExtractionStage : StageDefinition {
     }
 
     private fun fsTypeStep(ctx: StageContext, partition: String): PipelineStep.Tool = PipelineStep.Tool(
-        command = stepCommand(
-            "xxd",
-            listOf(
-                "-p",
-                "-s",
-                "${FsTypes.SUPERBLOCK_OFFSET}",
-                "-l",
-                "${FsTypes.SUPERBLOCK_BYTES}",
-                "${ctx.abs(EXTRACTED)}/$partition.img",
-            ),
-            ctx.wsPath,
-        ),
+        command = XxdCommand(
+            plain = true,
+            seek = "${FsTypes.SUPERBLOCK_OFFSET}",
+            length = "${FsTypes.SUPERBLOCK_BYTES}",
+            file = "${ctx.abs(EXTRACTED)}/$partition.img",
+        ).toStep(ctx.wsPath),
         label = "detect filesystem $partition",
         resultKey = fsTypeKey(partition),
     )
@@ -252,7 +268,7 @@ class FirmwareExtractionStage : StageDefinition {
         val extracted = ctx.abs(EXTRACTED)
         val avbInfo = bootPartitions.map { b ->
             PipelineStep.Tool(
-                command = stepCommand("avbtool", listOf("info_image", "--image", "$extracted/$b.img"), ws),
+                command = AvbInfoImageCommand(image = "$extracted/$b.img").toStep(ws),
                 label = "avbtool info $b",
                 resultKey = RuntimeKeys.bootInfo(b),
                 allowFailure = true,
@@ -260,11 +276,10 @@ class FirmwareExtractionStage : StageDefinition {
         }
         val headers = BOOT_IMAGES_WITH_HEADER.filter { it in bootPartitions }.map { b ->
             PipelineStep.Tool(
-                command = stepCommand(
-                    "unpack_bootimg",
-                    listOf("--boot_img", "$extracted/$b.img", "--format", "info"),
-                    ws,
-                ),
+                command = UnpackBootimgCommand(
+                    bootImg = "$extracted/$b.img",
+                    format = ExecuteFormatType.INFO,
+                ).toStep(ws),
                 label = "unpack_bootimg $b",
                 resultKey = "boot.$b.header",
                 allowFailure = true,
@@ -309,7 +324,7 @@ class FirmwareExtractionStage : StageDefinition {
                 label = "write extract.images",
             ),
             PipelineStep.Tool(
-                command = stepCommand("cat", listOf("${ctx.abs(EXTRACTED)}/extract.images.json"), ctx.wsPath),
+                command = CatCommand(files = listOf("${ctx.abs(EXTRACTED)}/extract.images.json")).toStep(ctx.wsPath),
                 label = "read extract.images",
                 resultKey = RuntimeKeys.EXTRACT_IMAGES,
             ),
@@ -340,25 +355,31 @@ class FirmwareExtractionStage : StageDefinition {
         val statKey = RuntimeKeys.statLines(partition)
         val selinuxKey = RuntimeKeys.selinuxDump(partition)
         val steps = mutableListOf<PipelineStep>()
-        steps += PipelineStep.Tool(stepCommand("mkdir", listOf("-p", mnt), ws), "mkdir mount $partition")
+        steps += PipelineStep.Tool(
+            MkdirCommand(parents = true, directories = listOf(mnt)).toStep(ws),
+            "mkdir mount $partition",
+        )
         val image = "$extracted/$partition.img"
         steps += PipelineStep.Tool(
             if (fs == FsType.Ext4) {
                 // fakeroot: fuse2fs checks permissions (erofsfuse does not), so a root-only folder would stop the
                 // stat dump; read-only either way.
-                stepCommand("fuse2fs", listOf(image, mnt, "-o", "ro,fakeroot"), ws)
+                Fuse2fsCommand(image = image, mountpoint = mnt, mountOptions = listOf("ro,fakeroot")).toStep(ws)
             } else {
-                stepCommand("erofsfuse", listOf(image, mnt), ws)
+                ErofsfuseCommand(positionalArgs = listOf(image, mnt)).toStep(ws)
             },
             "mount $partition",
         )
         steps += PipelineStep.Tool(
-            command = stepCommand("find", listOf(mnt, "-exec", "stat", "-c", "%u %g %a %n", "{}", "+"), ws),
+            command = FindCommand(
+                rootPath = mnt,
+                expression = listOf("-exec", "stat", "-c", "%u %g %a %n", "{}", "+"),
+            ).toStep(ws),
             label = "stat dump $partition",
             resultKey = statKey,
         )
         steps += PipelineStep.Tool(
-            command = stepCommand("sh", listOf("-c", SidecarNormalizer.LABEL_DUMP, "sh", mnt), ws),
+            command = Selinux.labelDump(ToolPath(mnt)).toStep(ws),
             label = "selinux dump $partition",
             resultKey = selinuxKey,
         )
@@ -376,25 +397,30 @@ class FirmwareExtractionStage : StageDefinition {
             )
         }
         steps += PipelineStep.Tool(
-            stepCommand("rm", listOf("-rf", "$extracted/$partition"), ws),
+            RmCommand(recursiveForce = true, paths = listOf("$extracted/$partition")).toStep(ws),
             "clear tree $partition",
         )
         // Owner, mode and SELinux label are in the sidecars just written (mkfs.erofs applies them), so only
         // content and links are copied: `cp -a` also copies ACLs, which erofsfuse does not serve (ENODATA).
         // An ext4 image's lost+found is dropped below; it has no sidecar line in a stock tree.
         steps += PipelineStep.Tool(
-            stepCommand(
-                "cp",
-                listOf("-r", "--no-dereference", "--preserve=links,timestamps", "-T", mnt, "$extracted/$partition"),
-                ws,
-            ),
+            CpCommand(
+                recursive = true,
+                noDereference = true,
+                noTargetDirectory = true,
+                preserve = "links,timestamps",
+                paths = listOf(mnt, "$extracted/$partition"),
+            ).toStep(ws),
             "copy tree $partition",
         )
         steps += PipelineStep.Tool(
-            stepCommand("rm", listOf("-rf", "$extracted/$partition/lost+found"), ws),
+            RmCommand(recursiveForce = true, paths = listOf("$extracted/$partition/lost+found")).toStep(ws),
             "drop lost+found $partition",
         )
-        steps += PipelineStep.Tool(stepCommand("fusermount3", listOf("-u", mnt), ws), "unmount $partition")
+        steps += PipelineStep.Tool(
+            Fusermount3Command(unmount = true, mountpoint = mnt).toStep(ws),
+            "unmount $partition",
+        )
         return steps
     }
 
@@ -408,20 +434,11 @@ class FirmwareExtractionStage : StageDefinition {
         val key = RuntimeKeys.statLines(partition)
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                command = stepCommand(
-                    "fakeroot",
-                    listOf(
-                        "sh",
-                        "-c",
-                        F2fsImage.READBACK_SCRIPT,
-                        "sh",
-                        ctx.toolPaths["dump.f2fs"] ?: "dump.f2fs",
-                        "$extracted/$partition.img",
-                        tree,
-                        "keep",
-                    ),
-                    ctx.wsPath,
-                ),
+                command = F2fs.readback(
+                    image = ToolPath("$extracted/$partition.img"),
+                    destDir = ToolPath(tree),
+                    keepTree = true,
+                ).toStep(workingDir = ctx.wsPath, pinnedTools = ctx.toolPaths),
                 label = "dump $partition",
                 resultKey = key,
             ),

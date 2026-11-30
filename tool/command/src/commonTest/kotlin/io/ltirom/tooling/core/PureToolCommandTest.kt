@@ -122,4 +122,14 @@ class PureToolCommandTest {
         assertTrue("avb-info" in ids)
         assertTrue("lp-metadata" in ids)
     }
+
+    @Test
+    fun `requireExitZero narrows a check step back to exit zero only`() {
+        val check = io.ltirom.tooling.adapters.test.ExecuteCommand(regularFile = "/work/archive.zip")
+            .toCheckStep(workingDir = "/work")
+        assertEquals(setOf(0, 1), check.acceptedExitCodes)
+        val assertZero = check.requireExitZero()
+        assertEquals(setOf(0), assertZero.acceptedExitCodes)
+        assertEquals(check.command, assertZero.command)
+    }
 }

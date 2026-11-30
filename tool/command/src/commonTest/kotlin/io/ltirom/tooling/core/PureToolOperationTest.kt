@@ -13,6 +13,7 @@ import io.ltirom.tooling.operations.Avb
 import io.ltirom.tooling.operations.F2fs
 import io.ltirom.tooling.operations.Kernel
 import io.ltirom.tooling.operations.Mounts
+import io.ltirom.tooling.operations.ProjectScript
 import io.ltirom.tooling.operations.ToolStore
 import io.ltirom.tooling.operations.Vintf
 import org.ide.lti.core.model.run.StepCommand
@@ -98,5 +99,16 @@ class PureToolOperationTest {
             .toStep("/ws", pinnedTools = pinned)
         assertEquals("fakeroot", f2fsStep.toolId)
         assertEquals(pinned["dump.f2fs"], f2fsStep.args[4])
+
+        val checkScript = ProjectScript.check(ToolPath("/ws/scripts/debrand.sh"))
+        assertEquals(ToolRisk.READ_ONLY, checkScript.risk)
+        assertEquals(StepCommand("sh", listOf("-n", "/ws/scripts/debrand.sh"), "/ws"), checkScript.toStep("/ws"))
+
+        val runScript = ProjectScript.run(ToolPath("/ws/scripts/debrand.sh"), listOf("/ws/work", "/ws"))
+        assertEquals(ToolRisk.HOST_WRITE, runScript.risk)
+        assertEquals(
+            StepCommand("sh", listOf("/ws/scripts/debrand.sh", "/ws/work", "/ws"), "/ws/work"),
+            runScript.toStep("/ws/work"),
+        )
     }
 }

@@ -9,7 +9,8 @@
  */
 package org.ide.lti.core.domain.pipeline.toolkit
 
-import org.ide.lti.core.domain.pipeline.stepCommand
+import io.ltirom.tooling.adapters.simg2img.ExecuteCommand
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.model.run.StepCommand
 
 /**
@@ -20,9 +21,6 @@ object SparseConverter {
     /**
      * Generates a [StepCommand] converting an Android sparse image to a raw disk image using `simg2img`.
      */
-    fun sparseToRawCommand(sparseImage: String, rawImage: String, workingDir: String): StepCommand = stepCommand(
-        toolId = "simg2img",
-        args = listOf(sparseImage, rawImage),
-        workingDir = workingDir,
-    )
+    fun sparseToRawCommand(sparseImage: String, rawImage: String, workingDir: String): StepCommand =
+        ExecuteCommand(positionalArgs = listOf(sparseImage, rawImage)).toStep(workingDir)
 }

@@ -20,7 +20,7 @@ data class ExecuteCommand(
     val deviceSize: String? = null,
     val forceFullImage: Boolean = false,
     val group: String? = null,
-    val image: ToolPath? = null,
+    val image: List<String> = emptyList(),
     val metadataSize: String? = null,
     val metadataSlots: String? = null,
     val output: ToolPath? = null,
@@ -74,9 +74,9 @@ data class ExecuteCommand(
             args.add("--group")
             args.add(it)
         }
-        image?.let {
+        for (item in image) {
             args.add("--image")
-            args.add(it.toString())
+            args.add(item)
         }
         metadataSize?.let {
             args.add("--metadata-size")

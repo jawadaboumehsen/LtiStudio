@@ -18,7 +18,7 @@ class ExecuteUseCase(private val repository: ToolRepository) {
         deviceSize: String? = null,
         forceFullImage: Boolean = false,
         group: String? = null,
-        image: ToolPath? = null,
+        image: List<String> = emptyList(),
         metadataSize: String? = null,
         metadataSlots: String? = null,
         output: ToolPath? = null,

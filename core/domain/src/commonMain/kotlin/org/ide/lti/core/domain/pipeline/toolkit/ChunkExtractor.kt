@@ -9,7 +9,8 @@
  */
 package org.ide.lti.core.domain.pipeline.toolkit
 
-import org.ide.lti.core.domain.pipeline.stepCommand
+import io.ltirom.tooling.adapters.simg2img.ExecuteCommand
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.model.run.StepCommand
 
 /**
@@ -55,11 +56,7 @@ object ChunkExtractor {
      * Generates a [StepCommand] using `simg2img` to join [chunkPaths] into [outImagePath].
      */
     fun joinChunksCommand(chunkPaths: List<String>, outImagePath: String, workingDir: String): StepCommand =
-        stepCommand(
-            toolId = "simg2img",
-            args = chunkPaths + listOf(outImagePath),
-            workingDir = workingDir,
-        )
+        ExecuteCommand(positionalArgs = chunkPaths + outImagePath).toStep(workingDir)
 
     /**
      * Canonical refusal when encountering an NTPI (Nothing Phone packed image) archive (FR-005).

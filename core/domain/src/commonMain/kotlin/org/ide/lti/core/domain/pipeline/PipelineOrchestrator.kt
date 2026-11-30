@@ -9,6 +9,10 @@
  */
 package org.ide.lti.core.domain.pipeline
 
+import io.ltirom.tooling.adapters.avbtool.AddHashtreeFooterCommand
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.WorkTree
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -48,6 +52,7 @@ import org.ide.lti.core.model.run.StepState
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.Workspace
 import kotlin.time.Duration.Companion.milliseconds
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
 
 sealed interface PipelineEvent {
     data class StageStarted(val stageId: StageId) : PipelineEvent
@@ -1041,23 +1046,15 @@ class PipelineOrchestrator(
     private suspend fun avbSearch(driver: Driver, index: Int, step: PipelineStep.AvbSizeSearch) {
         val size =
             AvbSizeCalculator.findPartitionSize(step.imageSizeBytes) { probe ->
-                val cmd =
-                    resolvePinnedCommand(
-                        driver,
-                        StepCommand(
-                            toolId = "avbtool",
-                            args =
-                            listOf(
-                                "add_hashtree_footer",
-                                "--partition_size",
-                                probe.toString(),
-                                "--calc_max_image_size",
-                                // Same layout as the real footer: no FEC (see BuildFlashableZipStage).
-                                "--do_not_generate_fec",
-                            ),
-                            workingDir = driver.ws.linuxPath,
-                        ),
-                    )
+                val cmd = resolvePinnedCommand(
+                    driver,
+                    AddHashtreeFooterCommand(
+                        partitionSize = probe.toString(),
+                        calcMaxImageSize = true,
+                        // Same layout as the real footer: no FEC (see BuildFlashableZipStage).
+                        doNotGenerateFec = true,
+                    ).toStep(workingDir = driver.ws.linuxPath),
+                )
                 val result = executionPort.execute(driver.ws, cmd)
                 if (result.exitCode != 0) {
                     throw StageFailure(
@@ -1092,7 +1089,7 @@ class PipelineOrchestrator(
 
     /** A cache input's sha256, or "missing": a key file that appears later still changes the key. */
     private suspend fun fileDigest(driver: Driver, rel: String): String {
-        val cmd = StepCommand("sha256sum", listOf(driver.baseContext.abs(rel)), driver.ws.linuxPath)
+        val cmd = Sha256SumCommand(files = listOf(driver.baseContext.abs(rel))).toStep(driver.ws.linuxPath)
         val result = executionPort.execute(driver.ws, cmd)
         return if (result.exitCode == 0) result.stdout.digestToken() else MISSING
     }
@@ -1188,11 +1185,7 @@ class PipelineOrchestrator(
 
     /** Content fingerprint of work/ without work/package (Build's own output); null when it cannot be read. */
     private suspend fun workTreeFingerprint(driver: Driver): String? {
-        val cmd = StepCommand(
-            "sh",
-            listOf("-c", WORK_FINGERPRINT_SCRIPT, "sh", driver.baseContext.abs("work")),
-            driver.ws.linuxPath,
-        )
+        val cmd = WorkTree.fingerprint(ToolPath(driver.baseContext.abs("work"))).toStep(driver.ws.linuxPath)
         val result = executionPort.execute(driver.ws, cmd)
         return result.stdout.trim().takeIf { result.exitCode == 0 && it.isNotEmpty() }
     }
@@ -1400,14 +1393,6 @@ private val WORK_EDITORS = WORK_GROUP + StageId.BUILD_FLASHABLE_ZIP
 
 /** `<last editing stage> <fingerprint>` of work/ as the last run left it. */
 const val WORK_RECORD: String = ".cache/work.fp"
-
-/** `$1` work/: every entry's path, kind, size, mode and link, and every file's md5, without package/. */
-private const val WORK_FINGERPRINT_SCRIPT = """cd "$1" || exit 1
-t=${'$'}(mktemp -d) || exit 1; trap 'rm -rf "${'$'}t"' EXIT
-find . -path ./package -prune -o -printf '%P\t%y\t%s\t%m\t%l\n' > "${'$'}t/l" || exit 1
-find . -path ./package -prune -o -type f -print0 > "${'$'}t/f" || exit 1
-xargs -0 -r -P8 -n64 md5sum < "${'$'}t/f" > "${'$'}t/m" || exit 1
-{ LC_ALL=C sort "${'$'}t/l"; LC_ALL=C sort "${'$'}t/m"; } | sha256sum | cut -d' ' -f1"""
 
 /** One stage of [PipelineOrchestrator.preview]: reused from cache ([runsBecause] null), or why it would run. */
 data class StagePreview(val stageId: StageId, val runsBecause: String?)

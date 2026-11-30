@@ -20,6 +20,7 @@ Compress or decompress brotli archives
 | `-d` | `decompress` | `BOOLEAN` | Decompress |
 | `-f` | `force` | `BOOLEAN` | Force output file overwrite |
 | `-o` | `output` | `STRING` | Output file path |
+| `--quality=` | `quality` | `STRING` | Compression level (0-11) |
 
 #### Positional Arguments
 | Argument | Type | Required | Description |

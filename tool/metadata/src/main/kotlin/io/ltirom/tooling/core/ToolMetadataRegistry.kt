@@ -5658,6 +5658,12 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     },
                     {
+                        "name": "quality",
+                        "spelling": "--quality=",
+                        "description": "Compression level (0-11)",
+                        "type": "STRING"
+                    },
+                    {
                         "name": "output",
                         "spelling": "-o",
                         "description": "Output file path",
@@ -6284,14 +6290,14 @@ object ToolMetadataRegistry {
                     }
                 ],
                 "arguments": [
-                    {
+                """,
+        """    {
                         "name": "paths",
                         "description": "Source and destination paths",
                         "type": "STRING",
                         "required": false,
                         "repeatable": true
-""",
-        """                    }
+                    }
                 ],
                 "outputParser": "identity",
                 "outputType": "String"
@@ -8132,7 +8138,8 @@ object ToolMetadataRegistry {
             {
                 "name": "wipeUserdata",
                 "spelling": "-w",
-                "description": "Wipe userdata.",
+                "description": """",
+        """Wipe userdata.",
                 "type": "BOOLEAN"
             }
         ],
@@ -8143,8 +8150,7 @@ object ToolMetadataRegistry {
                 "isSuccess": true
             },
             {
-     """,
-        """           "code": 1,
+                "code": 1,
                 "meaning": "Error/Failure",
                 "isSuccess": false
             }
@@ -9733,14 +9739,14 @@ object ToolMetadataRegistry {
                 ],
                 "description": "Remove authentication for a GitHub account.",
                 "options": [
-                    {
+                """,
+        """    {
                         "name": "hostname",
                         "spelling": "--hostname",
                         "aliases": [
                             "-h"
                         ],
-                        "description": "string   """,
-        """The hostname of the GitHub instance to log out of",
+                        "description": "string   The hostname of the GitHub instance to log out of",
                         "type": "BOOLEAN"
                     },
                     {
@@ -11222,14 +11228,14 @@ object ToolMetadataRegistry {
             },
             {
                 "name": "completion",
-                "subcommandPath": [
+              """,
+        """  "subcommandPath": [
                     "completion"
                 ],
                 "description": "Generate shell completion scripts for GitHub CLI commands.",
                 "options": [
                     {
-                        "nam""",
-        """e": "shell",
+                        "name": "shell",
                         "spelling": "--shell",
                         "aliases": [
                             "-s"
@@ -12792,7 +12798,8 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     }
                 ],
-                "risk": "HOST_WRITE"
+           """,
+        """     "risk": "HOST_WRITE"
             },
             {
                 "name": "projectFieldDelete",
@@ -12800,8 +12807,7 @@ object ToolMetadataRegistry {
                     "project",
                     "field-delete"
                 ],
-                "descrip""",
-        """tion": "Delete a field in a project",
+                "description": "Delete a field in a project",
                 "options": [
                     {
                         "name": "format",
@@ -14290,7 +14296,8 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     }
                 ],
-                "risk": "READ_ONLY"
+                "risk": "READ_ONLY"""",
+        """
             },
             {
                 "name": "searchCode",
@@ -14298,8 +14305,7 @@ object ToolMetadataRegistry {
                     "search",
                     "code"
                 ],
-                "description": "Search within code in GitHub repos""",
-        """itories.",
+                "description": "Search within code in GitHub repositories.",
                 "options": [
                     {
                         "name": "extension",
@@ -15684,9 +15690,9 @@ object ToolMetadataRegistry {
                     {
                         "name": "agent",
                         "spelling": "--agent",
-                        "description": "string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|zencoder}",
-       """,
-        """                 "type": "BOOLEAN"
+                        "description": "string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue""",
+        """|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|zencoder}",
+                        "type": "BOOLEAN"
                     },
                     {
                         "name": "dir",
@@ -17284,14 +17290,14 @@ object ToolMetadataRegistry {
                     "_self"
                 ],
                 "description": "Output the first part of files",
-                "options": [
+           """,
+        """     "options": [
                     {
                         "name": "lines",
                         "spelling": "-n",
                         "description": "Print the first NUM lines",
                         "type": "STRING"
-              """,
-        """      },
+                    },
                     {
                         "name": "bytes",
                         "spelling": "-c",
@@ -18116,8 +18122,8 @@ object ToolMetadataRegistry {
                     "-i"
                 ],
                 "description": "If building a sparse image for fastboot, include",
-                "type": "PATH",
-                "valueType": "path"
+                "type": "STRING",
+                "repeatable": true
             },
             {
                 "name": "group",
@@ -19177,7 +19183,8 @@ object ToolMetadataRegistry {
                 "isSuccess": true
             },
             {
-                "code": 1,
+          """,
+        """      "code": 1,
                 "meaning": "Error/Failure",
                 "isSuccess": false
             }
@@ -19187,8 +19194,7 @@ object ToolMetadataRegistry {
     },
     {
         "schemaVersion": 1,
-        "tool": "mkf2fs""",
-        """userimg",
+        "tool": "mkf2fsuserimg",
         "executable": "mkf2fsuserimg",
         "platform": [
             "linux-x86_64"
@@ -20974,14 +20980,14 @@ object ToolMetadataRegistry {
                     },
                     {
                         "name": "endOfOptions",
-                        "spelling": "--",
+   """,
+        """                     "spelling": "--",
                         "description": "Mark end of options before file paths",
                         "type": "BOOLEAN"
                     }
                 ],
                 "arguments": [
-              """,
-        """      {
+                    {
                         "name": "files",
                         "description": "Input file paths",
                         "type": "STRING",
@@ -22295,6 +22301,12 @@ object ToolMetadataRegistry {
                         "name": "level9",
                         "spelling": "-9",
                         "description": "Compress better (level 9)",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "junkPaths",
+                        "spelling": "-j",
+                        "description": "Junk directory names (store just file names)",
                         "type": "BOOLEAN"
                     },
                     {

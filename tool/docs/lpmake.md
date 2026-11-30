@@ -19,7 +19,7 @@
 | `--device-size, -d` | `deviceSize` | `STRING` | Size of the block device for logical partitions. |
 | `--force-full-image, -F` | `forceFullImage` | `BOOLEAN` | Force a full image to be written even if no |
 | `--group, -g` | `group` | `STRING` | :SIZE         Define a named partition group with the given |
-| `--image, -i` | `image` | `PATH` | If building a sparse image for fastboot, include |
+| `--image, -i` | `image` | `STRING` | If building a sparse image for fastboot, include |
 | `--metadata-size, -m` | `metadataSize` | `STRING` | Maximum size to reserve for partition metadata. |
 | `--metadata-slots, -s` | `metadataSlots` | `STRING` | Number of slots to store metadata copies. |
 | `--output, -o` | `output` | `PATH` | Output file. |

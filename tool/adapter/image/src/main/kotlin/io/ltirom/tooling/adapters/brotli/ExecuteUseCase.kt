@@ -12,12 +12,14 @@ class ExecuteUseCase(private val repository: ToolRepository) {
         decompress: Boolean = false,
         force: Boolean = false,
         output: String? = null,
+        quality: String? = null,
         inputFile: String
     ): String {
         val command = ExecuteCommand(
             decompress = decompress,
             force = force,
             output = output,
+            quality = quality,
             inputFile = inputFile
         )
         return this.repository.execute(command, context)

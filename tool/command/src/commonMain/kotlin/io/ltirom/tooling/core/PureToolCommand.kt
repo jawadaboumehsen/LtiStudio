@@ -154,3 +154,9 @@ fun PureToolCommand<*>.toCheckStep(
     command = buildStepCommand(workingDir, timeout, exclusive),
     acceptedExitCodes = acceptedExitCodes,
 )
+
+/**
+ * Narrows a checking step to accept exit code `0` only, for assert-0 gates (such as `test -f archive`)
+ * where a non-zero status must fail the stage instead of completing with `"no"`.
+ */
+fun PipelineCheckStep.requireExitZero(): PipelineCheckStep = copy(acceptedExitCodes = setOf(0))

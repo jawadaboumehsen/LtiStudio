@@ -228,7 +228,10 @@ class SimulatedExecutionPort(private val wsRoot: String) : PipelineExecutionPort
                     BOOT.forEach { files["${args[1]}/$it.img"] = ByteArray(1024) }
                 }
 
-            "lpmake" -> files[args.last()] = ByteArray(65536)
+            "lpmake" -> {
+                val outIdx = args.indexOf("--output")
+                if (outIdx >= 0 && outIdx + 1 < args.size) files[args[outIdx + 1]] = ByteArray(65536)
+            }
 
             "lpunpack" -> DYNAMIC.forEach { files["${args.last()}/${it}_a.img"] = ByteArray(IMAGE_BYTES) }
 

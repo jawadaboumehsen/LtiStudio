@@ -9,6 +9,9 @@
  */
 package org.ide.lti.core.domain.pipeline
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Image
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.pipeline.stages.AbOtaSteps
 import org.ide.lti.core.domain.pipeline.stages.BuildChecks
@@ -22,27 +25,24 @@ import org.ide.lti.core.model.run.ArtifactKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.Presence
 import org.ide.lti.core.model.run.StageId
-import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.run.VerificationState
 import org.ide.lti.core.model.workspace.PackageType
+import io.ltirom.tooling.operations.RunRecord as RunRecordOp
 
 /** Collects output artifacts and persists run receipts + provenance SBOMs on completion. */
 internal class PipelineArtifactCollector(private val executionPort: PipelineExecutionPort) {
     suspend fun writeRecord(ctx: StageContext, runId: String, executedStages: Set<StageId>) {
         val signing = ctx.snapshot.build.signing.takeIf { StageId.BUILD_FLASHABLE_ZIP in executedStages }
-        val args = listOf(
-            "-c",
-            RunRecord.WRITE_SCRIPT,
-            "sh",
-            ctx.abs("."),
-            RunRecord.dir(runId),
-            if (StageId.MODULE_APPLICATION in executedStages) "1" else "0",
-            if (StageId.DEBLOAT in executedStages) "1" else "0",
-            signing?.let { ctx.abs("${it.platformKeyRef}.x509.pem") }.orEmpty(),
-            signing?.let { ctx.abs(it.avbKeyRef) }.orEmpty(),
-        )
+        val cmd = RunRecordOp.write(
+            workspaceRoot = ToolPath(ctx.abs(".")),
+            recordDir = RunRecord.dir(runId),
+            includeModulesPlan = StageId.MODULE_APPLICATION in executedStages,
+            includeDebloatResult = StageId.DEBLOAT in executedStages,
+            platformCertPath = signing?.let { ToolPath(ctx.abs("${it.platformKeyRef}.x509.pem")) },
+            avbKeyPath = signing?.let { ToolPath(ctx.abs(it.avbKeyRef)) },
+        ).toStep(workingDir = ctx.workspace.linuxPath)
         runCatchingCancellable {
-            executionPort.execute(ctx.workspace, StepCommand("sh", args, ctx.workspace.linuxPath))
+            executionPort.execute(ctx.workspace, cmd)
         }
     }
 
@@ -56,15 +56,14 @@ internal class PipelineArtifactCollector(private val executionPort: PipelineExec
         val record = runCatchingCancellable {
             val out = executionPort.execute(
                 ctx.workspace,
-                StepCommand("sh", listOf("-c", RunRecord.READ_SCRIPT, "sh", ctx.abs("."), RunRecord.dir(run.id))),
+                RunRecordOp.read(ToolPath(ctx.abs(".")), RunRecord.dir(run.id)).toStep(),
             )
             RunRecord.parse(out.stdout)
         }.getOrDefault(RunRecord.EMPTY)
         // The images as they are now: their recorded hashes were taken before the AVB footer was added.
         val measured = runCatchingCancellable {
-            val images = ctx.target.dynamicPartitions.map { ctx.abs("out/images/$it.img") }
-            val measure = StepCommand("sh", listOf("-c", MEASURE_SCRIPT, "sh") + images)
-            val out = executionPort.execute(ctx.workspace, measure)
+            val images = ctx.target.dynamicPartitions.map { ToolPath(ctx.abs("out/images/$it.img")) }
+            val out = executionPort.execute(ctx.workspace, Image.measure(images).toStep())
             BuildProvenanceGenerator.parseMeasured(out.stdout)
         }.getOrDefault(emptyMap())
         val sbom = BuildProvenanceGenerator.generate(
@@ -103,16 +102,6 @@ internal class PipelineArtifactCollector(private val executionPort: PipelineExec
                 presence = Presence.PRESENT,
             )
         }
-    }
-
-    private companion object {
-        /** Each existing file as `<name>\t<bytes>\t<sha256>` (name without folder and `.img`). */
-        const val MEASURE_SCRIPT = """for f; do
-  [ -f "${'$'}f" ] || continue
-  n=${'$'}{f##*/}
-  s=${'$'}(sha256sum "${'$'}f" | cut -d' ' -f1)
-  printf '%s\t%s\t%s\n' "${'$'}{n%.img}" "${'$'}(stat -c %s "${'$'}f")" "${'$'}s"
-done"""
     }
 
     fun collectArtifacts(ctx: StageContext, plannedStages: List<StageId>): List<Artifact> {

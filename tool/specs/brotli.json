@@ -31,6 +31,12 @@
                     "type": "BOOLEAN"
                 },
                 {
+                    "name": "quality",
+                    "spelling": "--quality=",
+                    "description": "Compression level (0-11)",
+                    "type": "STRING"
+                },
+                {
                     "name": "output",
                     "spelling": "-o",
                     "description": "Output file path",

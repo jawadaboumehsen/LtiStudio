@@ -9,10 +9,12 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.ProjectScript
 import org.ide.lti.core.domain.pipeline.HostRequest
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.StageContext
-import org.ide.lti.core.domain.pipeline.stepCommand
 
 /**
  * Adds the missing fs_config / file_context lines of [partitions] in work/: from the first of the user's [rules]
@@ -44,14 +46,14 @@ object ProjectScripts {
                     "write ${script.name}",
                 ),
                 PipelineStep.Tool(
-                    stepCommand("sh", listOf("-n", ctx.abs("$DIR/${script.name}.sh")), ctx.wsPath),
+                    ProjectScript.check(ToolPath(ctx.abs("$DIR/${script.name}.sh"))).toStep(ctx.wsPath),
                     "check ${script.name}",
                 ),
             )
         }
         val runs = checks + scripts.map { script ->
             PipelineStep.Tool(
-                stepCommand("sh", listOf(ctx.abs("$DIR/${script.name}.sh"), work, ctx.wsPath), work),
+                ProjectScript.run(ToolPath(ctx.abs("$DIR/${script.name}.sh")), listOf(work, ctx.wsPath)).toStep(work),
                 "run ${script.name}",
             )
         }

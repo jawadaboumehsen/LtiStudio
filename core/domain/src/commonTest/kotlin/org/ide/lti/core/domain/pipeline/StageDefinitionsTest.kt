@@ -317,8 +317,8 @@ class StageDefinitionsTest {
                     it.args == listOf(
                         "-r",
                         "--no-dereference",
-                        "--preserve=links,timestamps",
                         "-T",
+                        "--preserve=links,timestamps",
                         "$ws/firmware/extracted/odm_mnt",
                         "$ws/firmware/extracted/odm",
                     )
@@ -388,9 +388,11 @@ class StageDefinitionsTest {
         val mkfs = s5.first { it.toolId == "mkfs.erofs" }
         assertEquals(
             listOf(
-                "--quiet", "-z", "lz4hc,9", "-b", "4096", "--mount-point", "odm",
-                "--fs-config-file", "$ws/work/configs/fs_config-odm", "--file-contexts", "$ws/work/configs/file_context-odm",
-                "-T", "1640995200", "$ws/out/images/odm.img", "$ws/work/odm",
+                "-b", "4096", "-T", "1640995200", "-z", "lz4hc,9",
+                "--file-contexts", "$ws/work/configs/file_context-odm",
+                "--fs-config-file", "$ws/work/configs/fs_config-odm",
+                "--mount-point", "odm", "--quiet",
+                "$ws/out/images/odm.img", "$ws/work/odm",
             ),
             mkfs.args,
         )
@@ -398,7 +400,7 @@ class StageDefinitionsTest {
             "/",
             s5.first {
                 it.toolId == "mkfs.erofs" && "$ws/out/images/system.img" in it.args
-            }.args[6],
+            }.args.let { a -> a[a.indexOf("--mount-point") + 1] },
         )
         assertTrue(s5.none { it.toolId in setOf("lpmake", "zip", "signapk", "img2sdat") })
         assertTrue(s5.none { it.args.firstOrNull() == "add_hashtree_footer" })

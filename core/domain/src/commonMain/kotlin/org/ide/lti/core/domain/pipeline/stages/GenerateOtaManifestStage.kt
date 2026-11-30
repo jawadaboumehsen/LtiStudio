@@ -9,17 +9,20 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.domain.pipeline.CacheKeys
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.RuntimeKeys
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.StageDefinition
 import org.ide.lti.core.domain.pipeline.digestToken
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.BuildPropStamper
 import org.ide.lti.core.domain.pipeline.text.OtaManifestWriter
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.PackageType
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256SumCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 
 /**
  * Stage 6 — `out/manifest.json` (`{"response":[…]}`) from the signed zip's real size and sha256,
@@ -42,31 +45,35 @@ class GenerateOtaManifestStage : StageDefinition {
         val zip = ctx.abs(BuildFlashableZipStage.zipRelPath(ctx))
         val steps = mutableListOf<PipelineStep>()
         steps += PipelineStep.Tool(
-            stepCommand("sha256sum", listOf(zip), ws),
+            Sha256SumCommand(files = listOf(zip)).toStep(ws),
             "sha256 zip",
             resultKey = RuntimeKeys.ZIP_SHA256,
         )
         steps += PipelineStep.Tool(
-            stepCommand("stat", listOf("-c", "%s", zip), ws),
+            StatCommand(format = "%s", files = listOf(zip)).toStep(ws),
             "stat zip",
             resultKey = RuntimeKeys.ZIP_SIZE,
         )
         steps += PipelineStep.Tool(
-            stepCommand("cat", listOf(ctx.abs("${BuildFlashableZipStage.STAGE_DIR}/build_info.txt")), ws),
+            CatCommand(files = listOf(ctx.abs("${BuildFlashableZipStage.STAGE_DIR}/build_info.txt"))).toStep(ws),
             "read build_info",
             resultKey = BUILD_INFO,
         )
         steps += PipelineStep.Tool(
-            stepCommand("cat", listOf(ctx.abs("${BuildFlashableZipStage.STAGE_DIR}/changelog.md")), ws),
+            CatCommand(files = listOf(ctx.abs("${BuildFlashableZipStage.STAGE_DIR}/changelog.md"))).toStep(ws),
             "read changelog",
             resultKey = CHANGELOG,
         )
         val both = ctx.snapshot.build.packageType == PackageType.BOTH
         if (both) {
             val ota = ctx.abs(BuildFlashableZipStage.otaRelPath(ctx))
-            steps += PipelineStep.Tool(stepCommand("sha256sum", listOf(ota), ws), "sha256 ota", resultKey = OTA_SHA256)
             steps += PipelineStep.Tool(
-                stepCommand("stat", listOf("-c", "%s", ota), ws),
+                Sha256SumCommand(files = listOf(ota)).toStep(ws),
+                "sha256 ota",
+                resultKey = OTA_SHA256,
+            )
+            steps += PipelineStep.Tool(
+                StatCommand(format = "%s", files = listOf(ota)).toStep(ws),
                 "stat ota",
                 resultKey = OTA_SIZE,
             )

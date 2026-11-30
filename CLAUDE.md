@@ -1288,7 +1288,11 @@ nothing is shown as done before its job finished.
   (`PureToolOperation`, `io.ltirom.tooling.operations`: `RunRecord`, `Image`, `Mounts`, `Vintf`, `ToolStore`, …), their
   scripts kept byte for byte with today's callers (`OperationScriptParityTest`, `ToolStoreOperationParityTest`). A
   script's catalog tool (avbtool, unpack_bootimg, …) is filled in by `toStep(pinnedTools = ctx.toolPaths)` through the
-  operation's `pinnedToolArguments`. Callers still build the raw scripts until P4/P5 moves them.
+  operation's `pinnedToolArguments`. Every pipeline stage, toolkit extractor, `PipelineOrchestrator` and
+  `PipelineArtifactCollector` builds its steps from typed commands and operations (baseline 0 there); user project
+  scripts go through `ProjectScript.check/run`, and an assert-0 check (`test -f`) uses `toCheckStep(ws).requireExitZero()`.
+  An option a call needs goes into the spec, never into `positionalArgs`. `ports/`, `usecase/`, `workbench/`,
+  `workspace/` and `core/data` still build raw commands until P5.
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.
 - Risky features (`RiskyFeature`: kernel override, root patch, vbmeta flags, library patch, package

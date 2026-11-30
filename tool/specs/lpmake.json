@@ -99,8 +99,8 @@
                 "-i"
             ],
             "description": "If building a sparse image for fastboot, include",
-            "type": "PATH",
-            "valueType": "path"
+            "type": "STRING",
+            "repeatable": true
         },
         {
             "name": "group",

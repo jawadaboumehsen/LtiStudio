@@ -9,6 +9,18 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Apk
+import io.ltirom.tooling.operations.F2fs
+import io.ltirom.tooling.operations.Image
+import io.ltirom.tooling.operations.Kernel
+import io.ltirom.tooling.operations.Links
+import io.ltirom.tooling.operations.Mounts
+import io.ltirom.tooling.operations.Odin
+import io.ltirom.tooling.operations.Package
+import io.ltirom.tooling.operations.Selinux
+import io.ltirom.tooling.operations.Vintf
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.COVERAGE_RESULT_KEY
@@ -16,7 +28,6 @@ import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.STAGE_DIR
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.footeredSize
 import org.ide.lti.core.domain.pipeline.stages.BuildFlashableZipStage.Companion.zipName
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.FstabEditor
 import org.ide.lti.core.domain.pipeline.text.SidecarNormalizer
 import org.ide.lti.core.domain.pipeline.toolkit.AbOtaPackage
@@ -31,18 +42,25 @@ import org.ide.lti.core.domain.pipeline.toolkit.KernelFacts
 import org.ide.lti.core.domain.pipeline.toolkit.LinkCheck
 import org.ide.lti.core.domain.pipeline.toolkit.MountTable
 import org.ide.lti.core.domain.pipeline.toolkit.PackageKind
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.erofsfuse.ExecuteCommand as ErofsfuseCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.fuse2fs.ExecuteCommand as Fuse2fsCommand
+import io.ltirom.tooling.adapters.fusermount3.ExecuteCommand as Fusermount3Command
+import io.ltirom.tooling.adapters.img2simg.ExecuteCommand as Img2simgCommand
+import io.ltirom.tooling.adapters.lpmake.ExecuteCommand as LpmakeCommand
+import io.ltirom.tooling.adapters.lz4.ExecuteCommand as Lz4Command
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.tar.ExecuteCommand as TarCommand
+import io.ltirom.tooling.adapters.zip.ExecuteCommand as ZipCommand
 
 /** The Build stage's toolkit checks and extra packages (spec 010): coverage gate, image verify, fastboot/Odin. */
 internal object BuildChecks {
     /** In a coverage refusal: the check ran but its result could not be read (no fill repairs that). */
     const val UNREADABLE_COVERAGE: String = "unreadable coverage result"
 
-    // The tar stays when the plain one is asked for too: the verified form is a copy with the md5sum line appended.
-    private const val ODIN_MD5 =
-        "cd \"\$1\" && cp -f \"\$2\" \"\$2.part\" && md5sum \"\$2\" >> \"\$2.part\" && mv -f \"\$2.part\" \"\$2.md5\""
-
-    // The checksum file beside each extra package; its line also goes into the build log.
-    private const val CHECKSUM = "cd \"\$1\" && sha256sum \"\$2\" | tee \"\$2.sha256\""
     private const val COVERAGE_SHOWN = 20
     private const val LINKS_SHOWN = 20
     private const val MOUNT_TABLES_KEY = "build.mount.tables"
@@ -89,11 +107,9 @@ internal object BuildChecks {
      */
     fun mountTableSteps(ctx: StageContext): List<PipelineStep> {
         val ws = ctx.wsPath
-        val unpack = ctx.toolPaths["unpack_bootimg"] ?: "unpack_bootimg"
-        val dtbo = ctx.toolPaths["mkdtboimg"] ?: "mkdtboimg"
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                stepCommand("sh", listOf("-c", MountTable.SCRIPT, "sh", ws, unpack, dtbo), ws),
+                Mounts.table(workspaceRoot = ToolPath(ws)).toStep(ws, pinnedTools = ctx.toolPaths),
                 "read mount tables",
                 MOUNT_TABLES_KEY,
             ),
@@ -132,17 +148,8 @@ internal object BuildChecks {
     fun kernelFilesystemSteps(ctx: StageContext): List<PipelineStep> {
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                stepCommand(
-                    "sh",
-                    listOf(
-                        "-c",
-                        KernelFacts.SCRIPT,
-                        "sh",
-                        ctx.abs("work/kernel/boot.img"),
-                        ctx.toolPaths["unpack_bootimg"] ?: "unpack_bootimg",
-                    ),
-                    ctx.wsPath,
-                ),
+                Kernel.facts(bootImage = ToolPath(ctx.abs("work/kernel/boot.img")))
+                    .toStep(ctx.wsPath, pinnedTools = ctx.toolPaths),
                 "read boot kernel config",
                 KERNEL_KEY,
             ),
@@ -199,7 +206,7 @@ internal object BuildChecks {
     fun apkSignatureSteps(ctx: StageContext): List<PipelineStep> {
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                stepCommand("sh", listOf("-c", ApkSignatures.SCRIPT, "sh", ctx.abs("work")), ctx.wsPath),
+                Apk.signatures(workDir = ToolPath(ctx.abs("work"))).toStep(ctx.wsPath),
                 "find unsigned APKs",
                 UNSIGNED_KEY,
             ),
@@ -224,27 +231,15 @@ internal object BuildChecks {
      */
     fun vintfSteps(ctx: StageContext): List<PipelineStep> {
         val archive = FirmwareAcquisitionStage.archiveRelPath(ctx.snapshot)
-        val skuArgs = buildList {
-            if (archive.isNotBlank()) addAll(listOf("--firmware-archive", ctx.abs(archive)))
-            if (ctx.snapshot.extraction.replacementImages.keys.any { it == "vendor" || it == "odm" }) {
-                add("--sku-source-changed")
-            }
-        }
+        val skuSourceChanged = ctx.snapshot.extraction.replacementImages.keys.any { it == "vendor" || it == "odm" }
         val steps = mutableListOf<PipelineStep>(
             PipelineStep.Tool(
-                stepCommand(
-                    "sh",
-                    listOf(
-                        "-c",
-                        VintfCheck.SCRIPT,
-                        "sh",
-                        ctx.abs("work"),
-                        ctx.toolPaths["checkvintf"] ?: "checkvintf",
-                        ctx.toolPaths["unpack_bootimg"] ?: "unpack_bootimg",
-                        ctx.toolPaths["fsck.erofs"] ?: "fsck.erofs",
-                    ) + skuArgs + WorkTreeAssemblyStage.assembledPartitions(ctx),
-                    ctx.wsPath,
-                ),
+                Vintf.check(
+                    workDir = ToolPath(ctx.abs("work")),
+                    dynamicPartitions = WorkTreeAssemblyStage.assembledPartitions(ctx),
+                    firmwareArchive = archive.takeIf { it.isNotBlank() }?.let { ToolPath(ctx.abs(it)) },
+                    skuSourceChanged = skuSourceChanged,
+                ).toStep(ctx.wsPath, pinnedTools = ctx.toolPaths),
                 "check vendor compatibility (VINTF)",
                 VINTF_KEY,
             ),
@@ -265,11 +260,7 @@ internal object BuildChecks {
         val ws = ctx.wsPath
         val listKey = "build.links.$tree"
         steps += PipelineStep.Tool(
-            stepCommand(
-                "sh",
-                listOf("-c", LinkCheck.LISTING_SCRIPT, "sh", ctx.abs(tree)) + ctx.target.dynamicPartitions,
-                ws,
-            ),
+            Links.list(rootDir = ToolPath(ctx.abs(tree)), partitions = ctx.target.dynamicPartitions).toStep(ws),
             "list links in $tree",
             listKey,
         )
@@ -278,7 +269,7 @@ internal object BuildChecks {
         val paths = endings.values.filterIsInstance<LinkCheck.Ending.InTree>().map { it.treePath }.distinct()
         val missingKey = "build.links.$tree.missing"
         steps += PipelineStep.Tool(
-            stepCommand("sh", listOf("-c", LinkCheck.EXISTS_SCRIPT, "sh", ctx.abs(tree)) + paths, ws),
+            Links.exists(rootDir = ToolPath(ctx.abs(tree)), paths = paths).toStep(ws),
             "check link targets in $tree",
             missingKey,
         )
@@ -326,60 +317,62 @@ internal object BuildChecks {
         if (fs == BuildFilesystems.F2FS) {
             // No F2FS FUSE driver: dump.f2fs copies the image out, fakeroot keeps what it sets (one session).
             steps += PipelineStep.Tool(
-                command = stepCommand(
-                    "fakeroot",
-                    listOf(
-                        "sh",
-                        "-c",
-                        F2fsImage.READBACK_SCRIPT,
-                        "sh",
-                        ctx.toolPaths["dump.f2fs"] ?: "dump.f2fs",
-                        img,
-                        mnt,
-                    ),
-                    ws,
-                ),
+                command = F2fs.readback(image = ToolPath(img), destDir = ToolPath(mnt), keepTree = false)
+                    .toStep(ws, pinnedTools = ctx.toolPaths),
                 label = "read back built $p",
                 resultKey = statKey,
             )
         } else {
-            steps += PipelineStep.Tool(stepCommand("mkdir", listOf("-p", mnt), ws), "mkdir verify $p")
+            steps += PipelineStep.Tool(
+                MkdirCommand(parents = true, directories = listOf(mnt)).toStep(ws),
+                "mkdir verify $p",
+            )
             steps += PipelineStep.Tool(
                 if (fs == BuildFilesystems.EXT4) {
-                    stepCommand("fuse2fs", listOf(img, mnt, "-o", "ro,fakeroot"), ws)
+                    Fuse2fsCommand(image = img, mountpoint = mnt, mountOptions = listOf("ro,fakeroot")).toStep(ws)
                 } else {
-                    stepCommand("erofsfuse", listOf(img, mnt), ws)
+                    ErofsfuseCommand(positionalArgs = listOf(img, mnt)).toStep(ws)
                 },
                 "mount built $p",
             )
             steps += PipelineStep.Tool(
-                command = stepCommand("find", listOf(mnt, "-exec", "stat", "-c", "%u %g %a %n", "{}", "+"), ws),
+                command = FindCommand(
+                    rootPath = mnt,
+                    expression = listOf("-exec", "stat", "-c", "%u %g %a %n", "{}", "+"),
+                ).toStep(ws),
                 label = "stat built $p",
                 resultKey = statKey,
             )
             steps += PipelineStep.Tool(
-                command = stepCommand("sh", listOf("-c", SidecarNormalizer.LABEL_DUMP, "sh", mnt), ws),
+                command = Selinux.labelDump(dir = ToolPath(mnt)).toStep(ws),
                 label = "selinux built $p",
                 resultKey = selinuxKey,
             )
-            steps += PipelineStep.Tool(stepCommand("fusermount3", listOf("-u", mnt), ws), "unmount built $p")
+            steps += PipelineStep.Tool(
+                Fusermount3Command(unmount = true, mountpoint = mnt).toStep(ws),
+                "unmount built $p",
+            )
         }
         val treeKey = "build.$p.tree"
         steps += listOf(
             PipelineStep.Tool(
-                command = stepCommand("find", listOf(ctx.abs("work/$p"), "-mindepth", "1", "-printf", "%P\\n"), ws),
+                command = FindCommand(
+                    rootPath = ctx.abs("work/$p"),
+                    mindepth = "1",
+                    printfFormat = "%P\\n",
+                ).toStep(ws),
                 label = "list tree of $p",
                 resultKey = treeKey,
                 allowFailure = true,
             ),
             PipelineStep.Tool(
-                command = stepCommand("cat", listOf(ctx.abs("work/configs/fs_config-$p")), ws),
+                command = CatCommand(files = listOf(ctx.abs("work/configs/fs_config-$p"))).toStep(ws),
                 label = "read fs_config $p",
                 resultKey = fsKey,
                 allowFailure = true,
             ),
             PipelineStep.Tool(
-                command = stepCommand("cat", listOf(ctx.abs("work/configs/file_context-$p")), ws),
+                command = CatCommand(files = listOf(ctx.abs("work/configs/file_context-$p"))).toStep(ws),
                 label = "read file_context $p",
                 resultKey = ctxKey,
                 allowFailure = true,
@@ -478,17 +471,10 @@ internal object BuildChecks {
                 (if (PackageKind.Payload in extras) payloadSteps(ctx) else emptyList()) +
                 extraPackageFiles(ctx).map { rel ->
                     PipelineStep.Tool(
-                        stepCommand(
-                            "sh",
-                            listOf(
-                                "-c",
-                                CHECKSUM,
-                                "sh",
-                                ctx.abs(rel.substringBeforeLast('/')),
-                                rel.substringAfterLast('/'),
-                            ),
-                            ctx.wsPath,
-                        ),
+                        Package.checksum(
+                            dir = ToolPath(ctx.abs(rel.substringBeforeLast('/'))),
+                            fileName = rel.substringAfterLast('/'),
+                        ).toStep(ctx.wsPath),
                         "sha256 ${rel.substringAfterLast('/')}",
                     )
                 }
@@ -500,7 +486,8 @@ internal object BuildChecks {
         val base = ctx.abs("out/package/${zipName(ctx).removeSuffix(".zip")}")
         return listOf("payload.bin", "payload_properties.txt").map { name ->
             PipelineStep.Tool(
-                stepCommand("cp", listOf("-f", ctx.abs("${AbOtaPackage.DIR}/$name"), "$base-$name"), ctx.wsPath),
+                CpCommand(force = true, paths = listOf(ctx.abs("${AbOtaPackage.DIR}/$name"), "$base-$name"))
+                    .toStep(ctx.wsPath),
                 "copy $name",
             )
         }
@@ -511,22 +498,33 @@ internal object BuildChecks {
         val target = ctx.target
         val extra = ctx.abs(EXTRA_DIR)
         val group = target.superGroupName
-        val lpmakeArgs = mutableListOf(
-            "--metadata-size", "65536", "--super-name", "super",
-            "--metadata-slots", target.superMetadataSlots.toString(),
-            "--device", "super:${target.superPartitionBytes}",
-            "--group", "$group:${target.superGroupBytes}",
-        )
-        if (target.virtualAb) lpmakeArgs += "--virtual-ab"
-        target.dynamicPartitions.forEach { p ->
-            lpmakeArgs += listOf("--partition", "$p:readonly:${ctx.longValue(footeredSize(p))}:$group")
-            lpmakeArgs += listOf("--image", "$p=${ctx.abs("out/images/$p.img")}")
+        val partitions = target.dynamicPartitions.map { p ->
+            "$p:readonly:${ctx.longValue(footeredSize(p))}:$group"
         }
-        lpmakeArgs += listOf("--sparse", "--output", "$extra/super.img")
         return listOf(
-            PipelineStep.Tool(stepCommand("rm", listOf("-rf", extra), ws), "clear extra packages"),
-            PipelineStep.Tool(stepCommand("mkdir", listOf("-p", "$extra/odin"), ws), "mkdir extra packages"),
-            PipelineStep.Tool(stepCommand("lpmake", lpmakeArgs, ws), "lpmake full super"),
+            PipelineStep.Tool(
+                RmCommand(recursiveForce = true, paths = listOf(extra)).toStep(ws),
+                "clear extra packages",
+            ),
+            PipelineStep.Tool(
+                MkdirCommand(parents = true, directories = listOf("$extra/odin")).toStep(ws),
+                "mkdir extra packages",
+            ),
+            PipelineStep.Tool(
+                LpmakeCommand(
+                    metadataSize = "65536",
+                    superName = "super",
+                    metadataSlots = target.superMetadataSlots.toString(),
+                    device = "super:${target.superPartitionBytes}",
+                    group = "$group:${target.superGroupBytes}",
+                    virtualAb = target.virtualAb,
+                    partition = partitions,
+                    sparse = true,
+                    output = ToolPath("$extra/super.img"),
+                    image = target.dynamicPartitions.map { p -> "$p=${ctx.abs("out/images/$p.img")}" },
+                ).toStep(ws),
+                "lpmake full super",
+            ),
         )
     }
 
@@ -544,26 +542,20 @@ internal object BuildChecks {
             ctx.target.packagePolicy.flashableBootPartitions.map { "$stage/$it.img" } + standalone
         return sparse.map { p ->
             PipelineStep.Tool(
-                stepCommand("img2simg", listOf(ctx.abs("out/images/$p.img"), "$extra/$p.img"), ws),
+                Img2simgCommand(positionalArgs = listOf(ctx.abs("out/images/$p.img"), "$extra/$p.img")).toStep(ws),
                 "sparse $p",
             )
         } + listOf(
-            PipelineStep.Tool(stepCommand("rm", listOf("-f", images), ws), "remove old images zip"),
+            PipelineStep.Tool(RmCommand(force = true, paths = listOf(images)).toStep(ws), "remove old images zip"),
             PipelineStep.Tool(
-                stepCommand(
-                    "sh",
-                    listOf("-c", ReusedImage.TOUCH_KEEPING_RECIPES, "sh", BuildFlashableZipStage.REPRODUCIBLE_EPOCH) +
-                        filesToPack,
-                    ws,
-                ),
+                Image.normalizeTimestampsKeepingRecipes(
+                    epochSeconds = BuildFlashableZipStage.REPRODUCIBLE_EPOCH,
+                    files = filesToPack.map(::ToolPath),
+                ).toStep(ws),
                 "normalize fastboot images timestamps",
             ),
             PipelineStep.Tool(
-                stepCommand(
-                    "zip",
-                    listOf("-j", "-X", images) + filesToPack,
-                    ws,
-                ),
+                ZipCommand(junkPaths = true, noExtra = true, zipfile = images, files = filesToPack).toStep(ws),
                 "zip fastboot images",
             ),
         )
@@ -580,15 +572,23 @@ internal object BuildChecks {
         val lz4 = members.map { m ->
             val source = if (m == "super.img") "$extra/super.img" else "$stage/$m"
             PipelineStep.Tool(
-                stepCommand("lz4", listOf("-B6", "--content-size", "-f", source, "$extra/odin/$m.lz4"), ws),
+                Lz4Command(
+                    blockSize6 = true,
+                    contentSize = true,
+                    force = true,
+                    paths = listOf(source, "$extra/odin/$m.lz4"),
+                ).toStep(ws),
                 "lz4 $m",
             )
         }
         val alone = if (PackageKind.OdinLz4 in extras) {
             val dir = ctx.abs("out/package/odin")
             listOf(
-                PipelineStep.Tool(stepCommand("rm", listOf("-rf", dir), ws), "clear odin lz4"),
-                PipelineStep.Tool(stepCommand("cp", listOf("-r", "$extra/odin", dir), ws), "copy odin lz4"),
+                PipelineStep.Tool(RmCommand(recursiveForce = true, paths = listOf(dir)).toStep(ws), "clear odin lz4"),
+                PipelineStep.Tool(
+                    CpCommand(recursive = true, paths = listOf("$extra/odin", dir)).toStep(ws),
+                    "copy odin lz4",
+                ),
             )
         } else {
             emptyList()
@@ -596,23 +596,17 @@ internal object BuildChecks {
         val tarSteps = if (tarred) {
             listOf(
                 PipelineStep.Tool(
-                    stepCommand(
-                        "tar",
-                        listOf(
-                            "--sort=name",
-                            "--mtime=@${BuildFlashableZipStage.REPRODUCIBLE_EPOCH}",
-                            "--owner=0",
-                            "--group=0",
-                            "--numeric-owner",
-                            "-H",
-                            "ustar",
-                            "-cf",
-                            ctx.abs("out/package/$tar"),
-                            "-C",
-                            "$extra/odin",
-                        ) + members.map { "$it.lz4" },
-                        ws,
-                    ),
+                    TarCommand(
+                        sort = "name",
+                        mtime = "@${BuildFlashableZipStage.REPRODUCIBLE_EPOCH}",
+                        owner = "0",
+                        group = "0",
+                        numericOwner = true,
+                        format = "ustar",
+                        createFile = ctx.abs("out/package/$tar"),
+                        directory = "$extra/odin",
+                        members = members.map { "$it.lz4" },
+                    ).toStep(ws),
                     "tar odin AP",
                 ),
             )
@@ -623,7 +617,7 @@ internal object BuildChecks {
         val md5 = if (PackageKind.Odin in extras) {
             listOf(
                 PipelineStep.Tool(
-                    stepCommand("sh", listOf("-c", ODIN_MD5, "sh", ctx.abs("out/package"), tar), ws),
+                    Odin.writeMd5(packageDir = ToolPath(ctx.abs("out/package")), tarFileName = tar).toStep(ws),
                     "md5 odin AP",
                 ),
             )
@@ -632,7 +626,10 @@ internal object BuildChecks {
         }
         val plain = if (PackageKind.OdinTar !in extras && tarred) {
             listOf(
-                PipelineStep.Tool(stepCommand("rm", listOf("-f", ctx.abs("out/package/$tar")), ws), "drop plain tar"),
+                PipelineStep.Tool(
+                    RmCommand(force = true, paths = listOf(ctx.abs("out/package/$tar"))).toStep(ws),
+                    "drop plain tar",
+                ),
             )
         } else {
             emptyList()

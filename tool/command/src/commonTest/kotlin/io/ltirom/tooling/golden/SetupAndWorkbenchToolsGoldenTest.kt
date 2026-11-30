@@ -47,6 +47,24 @@ class SetupAndWorkbenchToolsGoldenTest {
             listOf("-d", "-f", "/ws/raw/system.new.dat.br", "-o", "/ws/raw/system.new.dat"),
             cmd.getArguments(),
         )
+
+        // BuildFlashableZipStage — brotli -f --quality=11 <in> -o <out> (the decompress call's form)
+        val packCmd = io.ltirom.tooling.adapters.brotli.ExecuteCommand(
+            force = true,
+            quality = "11",
+            output = "/ws/out/package/.stage/system.new.dat.br",
+            inputFile = "/ws/out/package/.stage/system.new.dat",
+        )
+        assertEquals(
+            listOf(
+                "-f",
+                "--quality=11",
+                "/ws/out/package/.stage/system.new.dat",
+                "-o",
+                "/ws/out/package/.stage/system.new.dat.br",
+            ),
+            packCmd.getArguments(),
+        )
     }
 
     @Test
@@ -473,6 +491,17 @@ class SetupAndWorkbenchToolsGoldenTest {
                 zipfile = "rom.zip",
                 files = listOf("."),
                 exclude = listOf("META-INF/com/android/*", "*.new.dat.br", "*.patch.dat", "rom.zip"),
+            ).getArguments(),
+        )
+
+        // BuildChecks.kt:564 — zip -j -X <images.zip> <filesToPack...>
+        assertEquals(
+            listOf("-j", "-X", "/ws/out/package/rom-images.zip", "/ws/out/extra/super.img", "/ws/out/images/odm.img"),
+            io.ltirom.tooling.adapters.zip.ExecuteCommand(
+                junkPaths = true,
+                noExtra = true,
+                zipfile = "/ws/out/package/rom-images.zip",
+                files = listOf("/ws/out/extra/super.img", "/ws/out/images/odm.img"),
             ).getArguments(),
         )
 

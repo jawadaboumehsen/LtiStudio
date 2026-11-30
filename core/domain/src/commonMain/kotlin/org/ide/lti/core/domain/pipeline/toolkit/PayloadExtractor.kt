@@ -9,7 +9,8 @@
  */
 package org.ide.lti.core.domain.pipeline.toolkit
 
-import org.ide.lti.core.domain.pipeline.stepCommand
+import io.ltirom.tooling.adapters.payloaddumpergo.ExecuteCommand
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.model.run.StepCommand
 
 /**
@@ -42,11 +43,7 @@ object PayloadExtractor {
             args += concurrency.toString()
         }
         args += archiveOrPayloadPath
-        return stepCommand(
-            toolId = "payload-dumper-go",
-            args = args,
-            workingDir = workingDir,
-        )
+        return ExecuteCommand(positionalArgs = args).toStep(workingDir)
     }
 
     /**

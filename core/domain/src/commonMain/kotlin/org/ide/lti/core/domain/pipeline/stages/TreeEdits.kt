@@ -9,12 +9,14 @@
  */
 package org.ide.lti.core.domain.pipeline.stages
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toStep
+import io.ltirom.tooling.operations.Partition
 import org.ide.lti.core.domain.pipeline.HostRequest
 import org.ide.lti.core.domain.pipeline.PipelineStep
 import org.ide.lti.core.domain.pipeline.StageContext
 import org.ide.lti.core.domain.pipeline.configuration.Severity
 import org.ide.lti.core.domain.pipeline.configuration.ValidationError
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.SidecarEditor
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.TreeEdit
@@ -31,32 +33,6 @@ data class TreeEditSidecars(val edits: List<TreeEdit>) : HostRequest
 object TreeEdits {
     const val SIDECARS_KEY: String = "tree.edits.sidecars"
     const val INVALID_TREE_EDIT: String = "INVALID_TREE_EDIT"
-
-    /**
-     * `sh -c APPLY_SCRIPT sh <partition dir> <path> [<new name>]`: deletes or renames `<partition dir>/<path>`.
-     * Refuses (exit 3, with the reason) a path that is gone, a folder on the way that leads out of the partition, or
-     * a new name that is already taken.
-     */
-    const val APPLY_SCRIPT: String = """
-        set -e
-        p="$1"; s="$1/$2"; n="$3"
-        if [ ! -e "${'$'}s" ] && [ ! -L "${'$'}s" ]; then
-          echo "TREE_EDIT_MISSING: $2 is no longer in the work tree. Remove this change in Assemble > Image browser." >&2
-          exit 3
-        fi
-        base=$(realpath -m "${'$'}p")
-        case "$(realpath -m "$(dirname "${'$'}s")")/" in
-          "${'$'}base"/*) ;;
-          *) echo "TREE_EDIT_OUTSIDE: a folder on the way to $2 leads out of the partition." >&2; exit 3 ;;
-        esac
-        if [ -z "${'$'}n" ]; then rm -rf "${'$'}s"; exit 0; fi
-        d="$(dirname "${'$'}s")/${'$'}n"
-        if [ -e "${'$'}d" ] || [ -L "${'$'}d" ]; then
-          echo "TREE_EDIT_TAKEN: ${'$'}n already exists next to $2. Pick another name in Assemble > Image browser." >&2
-          exit 3
-        fi
-        mv -T "${'$'}s" "${'$'}d"
-    """
 
     /** Why [edit] cannot be applied as written, or null. [partitions] are the device's dynamic partitions. */
     fun problem(edit: TreeEdit, partitions: List<String>?): String? {
@@ -106,12 +82,11 @@ object TreeEdits {
         if (edits.isEmpty()) return emptyList()
         val apply = edits.mapIndexed { i, edit ->
             PipelineStep.Tool(
-                stepCommand(
-                    "sh",
-                    listOf("-c", APPLY_SCRIPT, "sh", ctx.abs("work/${edit.partition}"), edit.path.trim('/')) +
-                        listOfNotNull(edit.renameTo),
-                    ctx.wsPath,
-                ),
+                Partition.editTree(
+                    partitionDir = ToolPath(ctx.abs("work/${edit.partition}")),
+                    relativePath = edit.path.trim('/'),
+                    renameTo = edit.renameTo,
+                ).toStep(ctx.wsPath),
                 "${if (edit.renameTo == null) "delete" else "rename"} ${edit.partition}/${edit.path} (${i + 1})",
             )
         }

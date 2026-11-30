@@ -14,10 +14,6 @@ package org.ide.lti.core.domain.debloat
  * system bootable. Shared by the Debloat stage (which lists them during the run) and its editor.
  */
 object DebloatInventory {
-    /** `find work -name '*.apk' -printf '%s\t%P\n'` arguments, relative to [workDir]. */
-    fun listingArgs(workDir: String): List<String> =
-        listOf(workDir, "-mindepth", "3", "-maxdepth", "7", "-type", "f", "-name", "*.apk", "-printf", "%s\\t%P\\n")
-
     /**
      * One candidate per app folder: the folder holding the APKs, as `partition` + path inside that partition
      * (work-tree `system/system/app/Foo/Foo.apk` → partition `system`, path `system/app/Foo`). An APK lying loose in

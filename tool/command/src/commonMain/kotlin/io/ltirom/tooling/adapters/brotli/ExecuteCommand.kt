@@ -11,6 +11,7 @@ data class ExecuteCommand(
     val decompress: Boolean = false,
     val force: Boolean = false,
     val output: String? = null,
+    val quality: String? = null,
     val inputFile: String
 ) : PureToolCommand<String> {
 
@@ -30,6 +31,9 @@ data class ExecuteCommand(
         val args = mutableListOf<String>()
         if (decompress) args.add("-d")
         if (force) args.add("-f")
+        quality?.let {
+            args.add("--quality=$it")
+        }
         args.add(inputFile)
         output?.let {
             args.add("-o")
