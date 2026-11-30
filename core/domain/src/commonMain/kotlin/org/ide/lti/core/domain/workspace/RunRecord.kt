@@ -77,7 +77,7 @@ data class RunRecord(
             )
         }
 
-        /** What [DEVICE_CHECKS_SCRIPT] printed: `<runId>\t<check JSON>` rows; an unreadable check is left out. */
+        /** What `RunRecord.deviceChecks` printed: `<runId>\t<check JSON>` rows; an unreadable check is left out. */
         fun parseDeviceChecks(text: String): Map<String, DeviceCheckResult> = text.lines().mapNotNull { line ->
             val parts = line.split('\t', limit = 2).takeIf { it.size == 2 }
             val check = parts?.let { (_, json) ->
@@ -87,7 +87,7 @@ data class RunRecord(
             check?.let { parts[0] to it }
         }.toMap()
 
-        /** What [READ_SCRIPT] printed: `<name>\t<one line of JSON or a fingerprint>` rows. */
+        /** What `RunRecord.read` printed: `<name>\t<one line of JSON or a fingerprint>` rows. */
         fun parse(text: String): RunRecord {
             val rows = text.lines().mapNotNull { line ->
                 line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }

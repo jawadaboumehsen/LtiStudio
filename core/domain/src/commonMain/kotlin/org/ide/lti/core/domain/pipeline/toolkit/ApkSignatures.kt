@@ -18,26 +18,6 @@ package org.ide.lti.core.domain.pipeline.toolkit
  * Whether a signature is valid is not checked here, only that there is one.
  */
 object ApkSignatures {
-    /** `sh -c SCRIPT sh <work dir>`: the unsigned APKs, one per line, relative to the work dir. */
-    const val SCRIPT: String = """
-        set -e
-        cd "$1"
-        find . -name '*.apk' -type f -print0 | xargs -0 -r -P8 -n1 sh -c '
-          if [ "${'$'}(tail -c 22 "$1" | od -An -tx1 -N4 | tr -d " ")" = 504b0506 ]; then
-            o=${'$'}(tail -c 6 "$1" | od -An -tu4 -N4 | tr -d " ")
-            s=${'$'}(tail -c +${'$'}((o - 23)) "$1" | head -c 8 | od -An -tu8 | tr -d " ")
-            if [ "${'$'}(tail -c +${'$'}((o - 15)) "$1" | head -c 16)" = "APK Sig Block 42" ] && [ "${'$'}s" -lt "${'$'}o" ] &&
-              [ "${'$'}(tail -c +${'$'}((o - s - 7)) "$1" | head -c 8 | od -An -tu8 | tr -d " ")" = "${'$'}s" ]; then
-              exit 0
-            fi
-          else
-            LC_ALL=C grep -qa "APK Sig Block 42" "$1" && exit 0
-          fi
-          unzip -Z1 "$1" 2>/dev/null | grep -qiE "^META-INF/[^/]+[.](RSA|DSA|EC)$" && exit 0
-          echo "${'$'}{1#./}"
-        ' sh
-    """
-
     fun parse(output: String): List<String> = output.lines().map(
         String::trim,
     ).filter(String::isNotEmpty).sorted()

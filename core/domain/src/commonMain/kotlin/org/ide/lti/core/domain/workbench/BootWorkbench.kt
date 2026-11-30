@@ -733,7 +733,7 @@ private data class BootState(
     val ramdisk: String?,
     val compression: RamdiskCompression?,
     val footerImageSize: Long?,
-    /** [BootWorkbench.FINGERPRINT_SCRIPT] of the folder when it was unpacked or last repacked. */
+    /** `BootOps.fingerprint` of the folder when it was unpacked or last repacked. */
     val fingerprint: String? = null,
 )
 
@@ -742,7 +742,7 @@ data class ManifestDiff(val changed: Int, val added: Int, val removed: Int) {
     val total: Int get() = changed + added + removed
 
     companion object {
-        /** [before] and [after] as `BootWorkbench.MANIFEST_SCRIPT` prints them. */
+        /** [before] and [after] as `BootOps.manifest` prints them. */
         fun of(before: String, after: String): ManifestDiff {
             fun entries(text: String) = text.lineSequence().filter(String::isNotBlank)
                 .associate { it.substringBefore('\t') to it.substringAfter('\t') }

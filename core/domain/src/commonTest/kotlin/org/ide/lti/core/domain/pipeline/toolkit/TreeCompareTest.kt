@@ -15,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TreeCompareTest {
-    // LISTING_SCRIPT lines of PQ84P01's system partition (fw-baseline): stock, then the build.
+    // Listing lines of PQ84P01's system partition (fw-baseline): stock, then the build.
     private val stock = TreeCompare.parseListing(
         listOf(
             "d\t4096\t1230768000.0000000000\tsystem/app/SecureElement\t",

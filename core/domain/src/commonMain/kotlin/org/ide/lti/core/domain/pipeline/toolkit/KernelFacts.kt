@@ -85,30 +85,6 @@ data class KernelFacts(val version: String?, val config: Map<String, String>?) {
             "INIT_STACK_ALL_ZERO" to "zeroed stack variables",
         )
 
-        /** `sh -c SCRIPT sh <boot image> <unpack_bootimg>`: the lines [parse] reads. */
-        const val SCRIPT: String = """
-            set -e
-            img="$1"; u="$2"
-            [ -f "${'$'}img" ] || { echo "nokernel"; exit 0; }
-            t=$(mktemp -d)
-            trap 'rm -rf "${'$'}t"' EXIT
-            "${'$'}u" --boot_img "${'$'}img" --out "${'$'}t" >/dev/null
-            k="${'$'}t/kernel"
-            [ -s "${'$'}k" ] || { echo "nokernel"; exit 0; }
-            case $(xxd -p -l 4 "${'$'}k") in
-              1f8b*) gzip -dc "${'$'}k" > "${'$'}t/k" 2>/dev/null || true; k="${'$'}t/k" ;;
-              02214c18|04224d18) lz4 -dc "${'$'}k" > "${'$'}t/k"; k="${'$'}t/k" ;;
-            esac
-            echo "version $(grep -aoE 'Linux version [^ ]+' "${'$'}k" | head -n1 | cut -d' ' -f3)"
-            o=$(grep -abo IKCFG_ST "${'$'}k" | head -n1 | cut -d: -f1)
-            if [ -n "${'$'}o" ]; then
-              tail -c +$((o + 9)) "${'$'}k" | gzip -dc 2>/dev/null |
-                grep -E '^CONFIG_(EROFS_FS|EXT4_FS|RD_|F2FS_FS|FS_VERITY|DM_VERITY|ARM64_[0-9]+K_PAGES|CFI_CLANG|SHADOW_CALL_STACK|RANDOMIZE_BASE|STACKPROTECTOR_STRONG|ARM64_BTI_KERNEL|ARM64_PTR_AUTH_KERNEL|ARM64_MTE|INIT_STACK_ALL_ZERO)[A-Z0-9_]*=' || true
-            else
-              echo "noconfig"
-            fi
-        """
-
         private fun Map<String, String>.on(key: String) = this[key] == "y" || this[key] == "m"
 
         /** `version <v>`, then `CONFIG_X=y` lines or `noconfig`; `nokernel` when the image has none. */

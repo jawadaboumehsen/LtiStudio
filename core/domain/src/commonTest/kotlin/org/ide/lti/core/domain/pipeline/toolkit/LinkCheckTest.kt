@@ -14,7 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LinkCheckTest {
-    // Lines of LISTING_SCRIPT's output for PQ84P01's work tree (fw-baseline), plus a loop.
+    // Lines of Links.list's output for PQ84P01's work tree (fw-baseline), plus a loop.
     private val listing = LinkCheck.parse(
         listOf(
             "P\tsystem", "P\tsystem_ext", "P\tvendor", "P\todm",

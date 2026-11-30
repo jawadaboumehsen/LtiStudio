@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** `MountTable.SCRIPT`'s device-tree lines as it printed them in WSL for a header v2 boot.img and a dtbo. */
+/** `Mounts.table`'s device-tree lines as it printed them in WSL for a header v2 boot.img and a dtbo. */
 class MountTableDeviceTreeTest {
     private val deviceTree = """
         boot.img:dtb	system /system erofs ro,barrier=1 wait,slotselect,avb,logical,first_stage_mount

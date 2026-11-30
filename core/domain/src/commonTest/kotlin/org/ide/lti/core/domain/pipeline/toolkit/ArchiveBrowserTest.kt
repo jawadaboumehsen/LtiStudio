@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** `ArchiveBrowser.SCRIPT`'s output as 7-Zip 26.05 printed it in WSL for PQ84P01's update.zip and a nested sample. */
+/** `ArchiveBrowseOps.list` output as 7-Zip 26.05 printed it in WSL for PQ84P01's update.zip and a nested sample. */
 class ArchiveBrowserTest {
     @Test
     fun aZipListsItsMembersWithSizesAndMethod() {

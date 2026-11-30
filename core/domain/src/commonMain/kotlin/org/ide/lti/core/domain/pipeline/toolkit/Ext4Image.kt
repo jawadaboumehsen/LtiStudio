@@ -130,25 +130,6 @@ object Ext4Image {
     private const val TRIAL_SLACK = 32L * 1024 * 1024
     private const val PERCENT = 100
 
-    /**
-     * `sh -c SIDECARS_SCRIPT sh <fs_config> <file_contexts> <out dir> <partition>`: copies of the sidecars as
-     * `<out>/fs_config` and `<out>/file_contexts` with a line for `lost+found`, which mke2fs creates and
-     * e2fsdroid refuses to label otherwise (root's owner and label, mode 700).
-     */
-    const val SIDECARS_SCRIPT: String = """
-        set -e
-        p="$4"
-        cp "$1" "$3/fs_config"; cp "$2" "$3/file_contexts"
-        if [ "${'$'}p" = system ]; then r=/; lf='/lost\+found'; k=lost+found; else r=/${'$'}p; lf="/${'$'}p/lost\\+found"; k=${'$'}p/lost+found; fi
-        l=${'$'}(awk -v r="${'$'}r" '${'$'}1==r{print ${'$'}2; exit}' "$3/file_contexts")
-        printf '%s %s\n' "${'$'}lf" "${'$'}{l:-u:object_r:system_file:s0}" >> "$3/file_contexts"
-        printf '%s 0 0 700 capabilities=0x0\n' "${'$'}k" >> "$3/fs_config"
-    """
-
-    /** `sh -c MEASURE_SCRIPT sh <tree>`: `<bytes> <entries>` of the tree. */
-    const val MEASURE_SCRIPT: String =
-        "printf '%s %s\\n' \"\$(du -sb --apparent-size \"\$1\" | cut -f1)\" \"\$(find \"\$1\" | wc -l)\""
-
     data class Measure(val bytes: Long, val entries: Long) {
         val inodes: Long get() = entries + SPARE_INODES
     }
@@ -199,40 +180,6 @@ object F2fsImage {
     private const val BLOCK = 4096
     private val MAX_IMAGE = Regex("""Max image size: (\d+) MB""")
 
-    /**
-     * `sh -c PREPARE_SCRIPT sh <fs_config> <file_contexts> <out dir> <partition> <tree>`: `<out>/file_contexts`, a
-     * copy with a line for the path sload labels the root by (the mount point twice: `/vendor/vendor`, `//`), and
-     * prints `<bytes> <entries> <root uid>:<root gid>`.
-     */
-    const val PREPARE_SCRIPT: String = """
-        set -e
-        p="$4"
-        if [ "${'$'}p" = system ]; then m=/; k='^ '; else m=/${'$'}p; k='^/ '; fi
-        l=${'$'}(awk -v r="${'$'}m" '${'$'}1==r{print ${'$'}2; exit}' "$2")
-        cp "$2" "$3/file_contexts"
-        printf '%s %s\n' "${'$'}m${'$'}m" "${'$'}{l:-u:object_r:system_file:s0}" >> "$3/file_contexts"
-        o=${'$'}(grep -m1 "${'$'}k" "$1" | awk '{print ${'$'}(NF-3)":"${'$'}(NF-2)}')
-        printf '%s %s %s\n' "${'$'}(du -sb --apparent-size "$5" | cut -f1)" "${'$'}(find "$5" | wc -l)" "${'$'}{o:-0:0}"
-    """
-
-    /**
-     * `fakeroot sh -c READBACK_SCRIPT sh <dump.f2fs> <image> <dir> [keep]`: dumps the image into `<dir>` (owners,
-     * modes, labels kept by fakeroot, so everything runs in this one session), prints `uid gid mode path` per entry
-     * (`L` for a symlink's mode: a Linux link has none), a `#--` line, the getfattr labels; then removes `<dir>`
-     * unless `keep` (Extract keeps it as the partition's tree).
-     */
-    const val READBACK_SCRIPT: String = """
-        set -e
-        rm -rf "$3"; mkdir -p "$3"
-        "$1" -r -P -L -y -o "$3" "$2" >/dev/null
-        find "$3" ! -type l -exec stat -c '%u %g %a %n' {} +
-        find "$3" -type l -exec stat -c '%u %g L %n' {} +
-        echo '#--'
-        getfattr -R -h -n security.selinux --absolute-names "$3" || true
-        getfattr -R -h -n security.capability -e hex --absolute-names "$3" 2>/dev/null || true
-        [ "$4" = keep ] || rm -rf "$3"
-    """
-
     data class Prepared(val measure: Ext4Image.Measure, val rootOwner: String)
 
     fun parsePrepare(output: String): Prepared? = output.trim().split(' ').takeIf { it.size == 3 }?.let {
@@ -278,7 +225,7 @@ object F2fsImage {
     private const val CAPABILITY_NAMES = 5
 
     /**
-     * [READBACK_SCRIPT]'s output as the stat and getfattr dumps; a symlink gets the mode [expectedFsConfig] asks,
+     * `F2fs.readback` output as the stat and getfattr dumps; a symlink gets the mode [expectedFsConfig] asks,
      * else 777 (a stock image read by Extract has no fs_config to ask).
      */
     fun splitReadback(output: String, p: String, dir: String, expectedFsConfig: String): Pair<String, String> {

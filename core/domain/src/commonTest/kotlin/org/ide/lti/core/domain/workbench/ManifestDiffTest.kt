@@ -12,7 +12,7 @@ package org.ide.lti.core.domain.workbench
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Lines as `BootWorkbench.MANIFEST_SCRIPT` prints them for PQ84P01's unpacked init_boot. */
+/** Lines as `BootOps.manifest` prints them for PQ84P01's unpacked init_boot. */
 class ManifestDiffTest {
     private val before = listOf(
         "ramdisk/debug_ramdisk\t755\t\t-",

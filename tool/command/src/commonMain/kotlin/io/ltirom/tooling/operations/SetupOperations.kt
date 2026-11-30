@@ -12,9 +12,7 @@
 package io.ltirom.tooling.operations
 
 import io.ltirom.tooling.core.CommandExecutionResult
-import io.ltirom.tooling.core.PureToolCommand
 import io.ltirom.tooling.core.PureToolOperation
-import io.ltirom.tooling.core.ToolId
 import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolRisk
 import org.ide.lti.core.model.setup.RequirementCheck
@@ -158,16 +156,4 @@ object AvbKeyOps {
 
         override fun parseResult(result: CommandExecutionResult): Boolean = result.exitCode == 0
     }
-}
-
-/**
- * Typed probe command for executing an installed tool binary by explicit `executablePath` in [CommandRunOptions].
- */
-data class ToolBinaryProbeCommand(val probeArgs: List<String>) : PureToolCommand<Int> {
-    override val toolId: ToolId = ToolId.TEST
-    override val risk: ToolRisk = ToolRisk.READ_ONLY
-
-    override fun getArguments(): List<String> = probeArgs
-
-    override fun parseResult(result: CommandExecutionResult): Int = result.exitCode
 }

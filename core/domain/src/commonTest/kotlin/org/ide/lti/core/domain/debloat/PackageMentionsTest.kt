@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PackageMentionsTest {
-    // PackageMentions.SCRIPT's lines for PQ84P01 (fw-baseline), trimmed.
+    // Package.mentions's lines for PQ84P01 (fw-baseline), trimmed.
     private val output = """
         system/system/etc/permissions/privapp_whitelist_com.zte.zgesture.xml	com.zte.zgesture
         product/etc/sysconfig/google.xml	com.google.android.apps.maps

@@ -65,11 +65,11 @@ internal object BuildChecks {
     private const val LINKS_SHOWN = 20
     private const val MOUNT_TABLES_KEY = "build.mount.tables"
 
-    /** The boot kernel's version and config lines (`KernelFacts.SCRIPT`), read before any image is built. */
+    /** The boot kernel's version and config lines (`Kernel.facts`), read before any image is built. */
     const val KERNEL_KEY = "build.kernel.config"
     private const val UNSIGNED_KEY = "build.apks.unsigned"
 
-    /** What [VintfCheck.SCRIPT] printed for work/ (the Preflight reads its notes from it too). */
+    /** What `Vintf.check` printed for work/ (the Preflight reads its notes from it too). */
     const val VINTF_KEY = "build.vintf"
 
     /** The build tree first, then the stock one it is compared with. */

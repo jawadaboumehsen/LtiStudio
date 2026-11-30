@@ -140,12 +140,6 @@ data class TreeDiff(val partition: String, val changes: List<TreeChange>, val un
  * them, or with [hashCandidates]' `trustTimes` only those whose modification time differs (rsync's quick check).
  */
 object TreeCompare {
-    /** `sh -c LISTING_SCRIPT sh <tree>`: `<type>\t<size>\t<mtime>\t<path>\t<link target>` per entry. */
-    const val LISTING_SCRIPT: String = "find \"\$1\" -mindepth 1 -printf '%y\\t%s\\t%T@\\t%P\\t%l\\n'"
-
-    /** `sh -c HASH_SCRIPT sh <tree> <path>...`: sha256sum's lines for those paths of the tree. */
-    const val HASH_SCRIPT: String = "cd \"\$1\" && shift && sha256sum -- \"\$@\""
-
     private const val FIELDS = 5
     private const val CAPS = "capabilities="
 

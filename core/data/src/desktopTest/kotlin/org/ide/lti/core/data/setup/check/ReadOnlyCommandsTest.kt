@@ -11,15 +11,17 @@ package org.ide.lti.core.data.setup.check
 
 import io.ltirom.tooling.client.wsl.CliExecutionResult
 import io.ltirom.tooling.client.wsl.WslCliExecutor
-import io.ltirom.tooling.operations.ToolBinaryProbeCommand
+import io.ltirom.tooling.core.ToolPath
 import kotlinx.coroutines.test.runTest
 import java.nio.charset.Charset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import io.ltirom.tooling.adapters.adb.ShellCommand as AdbShellCommand
 import io.ltirom.tooling.adapters.adb.VersionCommand as AdbVersionCommand
 import io.ltirom.tooling.adapters.df.ExecuteCommand as DfCommand
 import io.ltirom.tooling.adapters.dpkgquery.ExecuteCommand as DpkgQueryCommand
+import io.ltirom.tooling.adapters.fastboot.FlashCommand as FastbootFlashCommand
 import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
 import io.ltirom.tooling.adapters.git.LsRemoteCommand as GitLsRemoteCommand
 import io.ltirom.tooling.adapters.git.LsTreeCommand as GitLsTreeCommand
@@ -28,6 +30,7 @@ import io.ltirom.tooling.adapters.java.ExecuteCommand as JavaCommand
 import io.ltirom.tooling.adapters.mke2fs.ExecuteCommand as Mke2fsCommand
 import io.ltirom.tooling.adapters.python3.ExecuteCommand as Python3Command
 import io.ltirom.tooling.adapters.readlink.ExecuteCommand as ReadlinkCommand
+import io.ltirom.tooling.adapters.sevenzz.InfoCommand as SevenZzInfoCommand
 import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
 import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
@@ -169,8 +172,9 @@ class ReadOnlyCommandsTest {
         val runner = ReadOnlyCommands(cli)
 
         runner.run("Ubuntu", AdbVersionCommand(), binaryPath = "/bin/adb")
-        runner.run("Ubuntu", ToolBinaryProbeCommand(listOf("--version")), binaryPath = "/bin/fastboot")
         runner.run("Ubuntu", Mke2fsCommand(positionalArgs = listOf("-V")), binaryPath = "/bin/mke2fs")
+        runner.run("Ubuntu", SevenZzInfoCommand(), binaryPath = "/bin/7zz")
+        runner.validate(listOf("/bin/fastboot", "--version"))
 
         assertEquals(3, cli.executed.size)
     }
@@ -180,12 +184,12 @@ class ReadOnlyCommandsTest {
         val runner = ReadOnlyCommands(RecordingCli())
 
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", ToolBinaryProbeCommand(listOf("shell", "rm", "-rf", "/")), binaryPath = "/bin/adb")
+            runner.run("Ubuntu", AdbShellCommand(command = listOf("rm", "-rf", "/")), binaryPath = "/bin/adb")
         }
         assertFailsWith<IllegalArgumentException> {
             runner.run(
                 "Ubuntu",
-                ToolBinaryProbeCommand(listOf("flash", "boot", "boot.img")),
+                FastbootFlashCommand(imagePath = ToolPath("boot.img"), partition = "boot"),
                 binaryPath = "/bin/fastboot",
             )
         }

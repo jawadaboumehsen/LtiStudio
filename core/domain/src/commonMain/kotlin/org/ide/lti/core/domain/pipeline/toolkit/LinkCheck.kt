@@ -18,26 +18,13 @@ data class DeviceLink(val path: String, val target: String)
  * of that name. A link into an empty top-level folder of system (`/apex`, `/data`, `/mnt`, ...) points at
  * something only made at run time and is not checked.
  *
- * Two steps, because only WSL can look at the files: [LISTING_SCRIPT] lists the links, [resolve] says which
- * paths must exist, [EXISTS_SCRIPT] says which of those do not, and [broken] puts it together.
+ * Two steps, because only WSL can look at the files: `Links.list` lists the links, [resolve] says which
+ * paths must exist, `Links.exists` says which of those do not, and [broken] puts it together.
  */
 object LinkCheck {
-    /**
-     * `sh -c LISTING_SCRIPT sh <tree> <partition>...`: `P\t<partition>` per partition folder present, its links as
-     * `L\t<partition>\t<path>\t<target>`, then system's empty top-level folders as `E\t<folder>`.
-     */
-    const val LISTING_SCRIPT: String =
-        "r=\"\$1\"; shift; for p in \"\$@\"; do [ -d \"\$r/\$p\" ] || continue; printf 'P\\t%s\\n' \"\$p\"; " +
-            "find \"\$r/\$p\" -type l -printf \"L\\t\$p\\t%P\\t%l\\n\"; done; [ -d \"\$r/system\" ] && " +
-            "find \"\$r/system\" -mindepth 1 -maxdepth 1 -type d -empty -printf 'E\\t%P\\n'; true"
-
-    /** `sh -c EXISTS_SCRIPT sh <tree> <path>...`: the paths that do not exist, one per line. */
-    const val EXISTS_SCRIPT: String =
-        "r=\"\$1\"; shift; for p in \"\$@\"; do [ -e \"\$r/\$p\" ] || printf '%s\\n' \"\$p\"; done"
-
     private const val MAX_HOPS = 40
 
-    /** A parsed [LISTING_SCRIPT] output. */
+    /** A parsed `Links.list` output. */
     data class Listing(val links: Map<String, String>, val runtimeRoots: Set<String>, val partitions: Set<String>)
 
     /** Where a link ends: a file of the trees ([treePath], `<partition>/<path>`), at run time, or in a loop. */
@@ -72,10 +59,10 @@ object LinkCheck {
         return Listing(links, roots, partitions)
     }
 
-    /** Where each link ends; the [Ending.InTree] paths are the ones [EXISTS_SCRIPT] must look at. */
+    /** Where each link ends; the [Ending.InTree] paths are the ones `Links.exists` must look at. */
     fun resolve(listing: Listing): Map<String, Ending> = listing.links.keys.associateWith { follow(it, listing) }
 
-    /** Links that end on nothing, with what they point at, given [missing] from [EXISTS_SCRIPT]. */
+    /** Links that end on nothing, with what they point at, given [missing] from `Links.exists`. */
     fun broken(listing: Listing, endings: Map<String, Ending>, missing: Set<String>): List<DeviceLink> =
         endings.filter { (_, end) -> end == Ending.Loop || (end is Ending.InTree && end.treePath in missing) }
             .keys.sorted().map { DeviceLink(it, listing.links.getValue(it)) }

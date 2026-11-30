@@ -176,7 +176,9 @@ class DeviceTest(
         /** Whether [run] succeeded with a package (a run stopped before Build & Sign has none to install). */
         fun madePackage(run: BuildRun): Boolean = run.state == RunState.SUCCEEDED && run.artifacts.isNotEmpty()
 
-        /** The checks from what [PHONE_SCRIPT] printed (`key=value` lines, `crash=<process>` per crashed one). */
+        /**
+         * The checks from what `DeviceOps.runPhoneCheck` printed (`key=value` lines, `crash=<process>` per crash).
+         */
         fun items(answers: String, stamp: String): List<DeviceCheckItem> {
             val running = property(answers, "stamp")
             val crashes = crashedProcesses(answers)

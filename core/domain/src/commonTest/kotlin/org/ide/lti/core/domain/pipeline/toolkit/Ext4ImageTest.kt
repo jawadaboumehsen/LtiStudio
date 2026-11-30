@@ -17,7 +17,7 @@ import kotlin.test.assertEquals
 class Ext4ImageTest {
     @Test
     fun theImageIsSizedFromATrialBuild() {
-        // PQ84P01's vendor tree (fw-baseline): MEASURE_SCRIPT's output, then the trial's dumpe2fs.
+        // PQ84P01's vendor tree (fw-baseline): Ext4.measureTree's output, then the trial's dumpe2fs.
         val measure = Ext4Image.parseMeasure("1929366941 4059\n")!!
         assertEquals(4123, measure.inodes)
         val trial = Ext4Image.trialBlocks(measure, 4096)
@@ -29,7 +29,7 @@ class Ext4ImageTest {
 
     @Test
     fun anF2fsImageIsSizedFromSloadsMaxImageSize() {
-        // fw-baseline vendor: PREPARE_SCRIPT's output, then the trial sload's check line.
+        // fw-baseline vendor: F2fs.writeSidecars's output, then the trial sload's check line.
         val prepared = F2fsImage.parsePrepare("1929366941 4059 0:2000\n")!!
         assertEquals("0:2000", prepared.rootOwner)
         assertEquals(2172481536, F2fsImage.trialBytes(prepared.measure))

@@ -426,7 +426,7 @@ class FirmwareExtractionStage : StageDefinition {
 
     /**
      * A stock F2FS partition: dump.f2fs writes the tree straight to `firmware/extracted/<p>` inside one fakeroot
-     * session that also prints the owners, modes and labels the sidecars are made from (`F2fsImage.READBACK_SCRIPT`).
+     * session that also prints the owners, modes and labels the sidecars are made from (`F2fs.readback`).
      */
     private fun f2fsSidecarSteps(ctx: StageContext, partition: String): List<PipelineStep> {
         val extracted = ctx.abs(EXTRACTED)

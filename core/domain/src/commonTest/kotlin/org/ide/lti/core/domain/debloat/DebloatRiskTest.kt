@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 class DebloatRiskTest {
 
-    /** Lines as `AppManifests.SCRIPT` printed them for the PQ84P01 firmware (trimmed to the apps used here). */
+    /** Lines as `Apk.manifests` printed them for the PQ84P01 firmware (trimmed to the apps used here). */
     private val output = """
         @ system/system/priv-app/TeleService/TeleService.apk
         boot
@@ -53,7 +53,7 @@ class DebloatRiskTest {
         pkg android
     """.trimIndent()
 
-    /** Lines as `AppManifests.SIGNERS_SCRIPT` printed them for the same PQ84P01 APKs. */
+    /** Lines as `Apk.signers` printed them for the same PQ84P01 APKs. */
     private val signers = """
         @ system/system/framework/framework-res.apk
         signer db4e3ab7c2f3c77e 1.2.840.113549.1.9.1=#1612737570706f7274407a74652e636f6d2e636e,CN=ZTE,OU=Smartphone Software Dept.,O=ZTE,L=Shanghai,ST=Shanghai,C=CN
@@ -121,7 +121,7 @@ class DebloatRiskTest {
         assertTrue(phone.persistent && phone.bootReceiver)
         // required="false" libraries are not needed to start, whichever order the lines come in.
         assertEquals(setOf("com.qti.extphone.extphonelib"), phone.requiredLibraries)
-        // LABELS_SCRIPT's lines for the same APK merge in: a name may contain spaces.
+        // Apk.labels's lines for the same APK merge in: a name may contain spaces.
         val named = AppManifests.parse(
             "@ system/system/priv-app/GameSpace/GameSpace.apk\nlabel Game Space\nicon 3d6d008c00a1b2c3.img",
         ).getValue("system/system/priv-app/GameSpace/GameSpace.apk")

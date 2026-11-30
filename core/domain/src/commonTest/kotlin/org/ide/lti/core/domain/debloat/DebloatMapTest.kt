@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Apps and declarations as PQ84P01's manifests have them (AppManifests.SCRIPT over its work tree). */
+/** Apps and declarations as PQ84P01's manifests have them (`Apk.manifests` over its work tree). */
 class DebloatMapTest {
     private val framework = AppFacts(
         packageId = "android",

@@ -10,7 +10,7 @@
 package org.ide.lti.core.domain.debloat
 
 /**
- * An app icon that is XML (an adaptive icon or a vector drawable), from the `.vec` bundle [AppManifests.LABELS_SCRIPT]
+ * An app icon that is XML (an adaptive icon or a vector drawable), from the `.vec` bundle `Apk.labels`
  * writes: `== root` then the icon's `aapt2 dump xmltree`, and one `== <id> xml|img <file>|color <#argb>` section per
  * resource it refers to. Each layer becomes a colour, a bitmap file or an SVG document, for the UI to draw in order.
  */

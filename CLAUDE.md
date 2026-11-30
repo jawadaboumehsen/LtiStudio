@@ -858,11 +858,11 @@ per stage; a failed stage marks every later stage pending and stops.
   reaches the focused text field (Ctrl+C/V/X/A/Z).
 - Debloat: inventory = APK folders of the assembled `work/` (`DebloatInventory`); an APK loose in `app/`,
   `priv-app/`, `overlay/` or `framework/` is its own entry, and framework entries are protected. Picks are
-  `partition:path`; protected apps can never be picked. `AppManifests.SCRIPT` reads every manifest with the aapt2
+  `partition:path`; protected apps can never be picked. `Apk.manifests` reads every manifest with the aapt2
   inside the apktool jar (cached in `~/.ltirom/cache/aapt2-<jar hash>`), about 7 s for a ROM; `DebloatRisk` turns
   that into blockers (provides a library a kept app needs, last home screen, last keyboard, last camera), warnings (persistent,
   system UID) and notes (boot receiver, overlays). The stage refuses a blocked pick (`DEBLOAT_BREAKS_DEVICE`);
-  the editor shows the reasons per app, and each app's name and bitmap icon (`AppManifests.LABELS_SCRIPT`, aapt2
+  the editor shows the reasons per app, and each app's name and bitmap icon (`Apk.labels`, aapt2
   badging; an XML icon, adaptive or vector, is a `.vec` bundle of its layers that `VectorIcons` parses and
   `drawVectorIcon` draws with Skia SVG).
 - Disk usage (Studio > Workspace > Disk usage, `WorkspaceStorage`): `du -sb` of the known workspace folders; only
@@ -965,7 +965,7 @@ nothing is shown as done before its job finished.
   via `7zz`, tar/gz/xz/lz4/zstd, payload.bin, sparse chunks, block OTA, Odin `.tar.md5`), then classifies the member
   list with `FirmwareLayouts.classify`. Refused with a plain reason: incremental OTAs (payload metadata or block-OTA
   diff ops), NTPI, unknown formats. EROFS mounts with erofsfuse, ext4 with `fuse2fs -o ro,fakeroot`; F2FS (no FUSE
-  driver) is dumped straight into `firmware/extracted/<p>` by `F2fsImage.READBACK_SCRIPT ... keep` (dump.f2fs in
+  driver) is dumped straight into `firmware/extracted/<p>` by `F2fs.readback(..., keepTree = true)` (dump.f2fs in
   fakeroot), its symlinks written as mode 777 (a Linux link keeps none). The filesystem comes from the
   image superblock (`FsTypes.fromSuperblock`).
 - Workbenches (`core:domain` `workbench/`, Koin singles in `PlatformRepositoryModule.desktop.kt`):
@@ -994,7 +994,7 @@ nothing is shown as done before its job finished.
   `firmware/extracted/<p>.img` into its tree and sidecars again, as Extract does (the user's own image first,
   sha256 checked); no whole Extract run. Its mounter's output goes to stderr (erofsfuse prints a banner).
 - Build checks: `BuildChecks.kernelFilesystemSteps` refuses (`KERNEL_FILESYSTEM`) a partition built as a filesystem
-  the boot kernel (`work/kernel/boot.img`, `KernelFacts.SCRIPT`) has no `CONFIG_<FS>_FS` for; a kernel without an
+  the boot kernel (`work/kernel/boot.img`, `Kernel.facts`) has no `CONFIG_<FS>_FS` for; a kernel without an
   embedded config is not judged. Super overflow is `SUPER_FULL` with each image's size (`SuperBudget.overflow`);
   Build & Sign > Partition layout shows the budget (built sizes, else the stock image as an estimate).
 - Kernel facts also show dm-verity (with FEC) and fs-verity from the embedded config.
@@ -1008,7 +1008,7 @@ nothing is shown as done before its job finished.
   that folder's sidecars) or an image read straight from its file (EROFS/ext4 mounted read-only, F2FS dumped,
   sparse expanded, a super member taken out: `ImageReading.kt`), in any workspace; each side is read in its own
   workspace's job. `TreeCompare` marks added, removed, content, metadata (owner, mode, caps, label, link target)
-  and kind changes; files of the same size are hashed on both sides (`HASH_SCRIPT` inside the mount), or only
+  and kind changes; files of the same size are hashed on both sides (`ImageBrowserOps.hashInMountedImage`), or only
   those whose time differs when "trust size and time" is on. Both superblocks side by side (`Superblock.compare`,
   shared field names across filesystems). A content row opens (`compareEntry`): text = line diff (`LineDiff`, an
   LCS diff, 1 MiB / 3000 lines a side), zip = entries by CRC, JAR/APK = changed dex files, then methods via
@@ -1047,7 +1047,7 @@ nothing is shown as done before its job finished.
   and 64 inodes per MiB, so the partition can be written to later; `INVALID_PACKAGE_OPTION` otherwise).
 - APK signatures (Build, `BuildChecks.apkSignatureSteps` + `ApkSignatures`): an APK in work/ with no v2/v3 signing
   block and no v1 signature refuses the build (`UNSIGNED_APK`) unless `BuildWarningKind.UnsignedApks` is accepted.
-- Unbuilt boot edits: `BootWorkbench` keeps a fingerprint of the unpacked ramdisk folder and dts (`FINGERPRINT_SCRIPT`,
+- Unbuilt boot edits: `BootWorkbench` keeps a fingerprint of the unpacked ramdisk folder and dts (`BootOps.fingerprint`,
   in `state.json`, renewed on repack); `BootWorkbench.unbuiltEdits(runner, ws)` lists images edited since, shown as a
   warning in Assemble > Boot preparation.
 - Keep as shipped (`BuildSettings.keepStock`, `KeptPartition`): a dynamic partition packaged from its stock image
@@ -1067,7 +1067,7 @@ nothing is shown as done before its job finished.
   ramdisk and of work/ that has a verity or encryption flag, per mount point and filesystem. One flag is removed on
   its own: from vendor_boot at once (repacked as an override, `BootFstabs.kt`), from work/ in every build
   (`AssemblySettings.fstabFlagRemovals`, `FstabEditor.withoutFlags`, Assemble's `flagRemovalSteps`).
-- Boot images list what changed since unpacked or repacked (`manifest.tsv`, `BootWorkbench.MANIFEST_SCRIPT`,
+- Boot images list what changed since unpacked or repacked (`manifest.tsv`, `BootOps.manifest`,
   `ManifestDiff`), and say a repacked image no longer matches the stock vbmeta's digest. Kernel facts add page size,
   F2FS compressions and hardening (CFI, shadow call stack, KASLR, PAC, MTE, …).
 - Labels for new files (`PlatformMetadata`, `pipeline/text/`): what a file the build adds gets when no line or
@@ -1098,7 +1098,7 @@ nothing is shown as done before its job finished.
   `DebloatRisk.impact` lists the apps that need it (library), overlay it, look for it by name, share its UID, and
   what it relies on (`uses` with each library's provider, `overlays`, `looksFor`, `looksForMissing`). The editor
   shows them per app (two lines) and the space the picks would free.
-- App signers (`AppManifests.SIGNERS_SCRIPT`): a JDK single-file program reads each APK's first signer certificate
+- App signers (`Apk.signers`): a JDK single-file program reads each APK's first signer certificate
   from the APK Signing Block (v3, else v2) or the v1 block file, in under a second for a ROM. `AppImpact.platformSigned`
   is an app signed with framework-res's key. ktlint's indentation rule crashes ("Can not find matching rbrace") on a
   `/*` inside KDoc text: write such globs another way.
@@ -1141,7 +1141,7 @@ nothing is shown as done before its job finished.
   `out/manifest.json`'s entry names it as `"ota"` (filename, size, sha256, urls; with OTA only it repeats the main
   package). Publish copies/uploads it with the package (`ReleaseFiles.ota`, steps `export-ota`/`verify-ota`) and the
   GitHub manifest gets its release URL; split parts of either package keep the manifest from being published.
-- Boot dtb (`DTB_UNPACK_SCRIPT` / `DTB_REPACK_SCRIPT`): a vendor_boot dtb is several FDTs back to back (PQ84P01:
+- Boot dtb (`BootOps.unpackDtb` / `BootOps.repackDtb`): a vendor_boot dtb is several FDTs back to back (PQ84P01:
   10) and dtc reads only the first. Unpack keeps `dtb.orig` and the first tree as `dtb.dts` (headed by the count, hash
   in `dtb.dts.sha`); repack restores `dtb.orig` byte for byte unless dtb.dts was edited, then the edited first tree
   plus the others unchanged. Before this, every vendor_boot repack kept only the first tree.
@@ -1198,7 +1198,7 @@ nothing is shown as done before its job finished.
 - What will run? (Run panel, `PipelineOrchestrator.preview` via `StartPipelineRunUseCase.preview`): the next run's cache decisions per stage (`StagePreview`: reused, or why it runs) made by the same code as a run (`isCached`, `workGroupCheck`, `whyRan`) with a driver that persists nothing; reads cache records and hashes work/ like a run start, writes nothing. The card adds a time estimate (`RunEstimate`): for each stage that runs, its last 5 real runs in this workspace (cache hits ignored), median summed, shortest-longest as the range; a stage never run here is named as not counted. Disk: each run records the disk's free space when it starts and when it succeeds (`RuntimeKeys.DISK_FREE_BEFORE/AFTER`, `PipelineOrchestrator.succeed`); the estimate takes the net use of the newest run that executed at least the stages that run now (peaks during a run are not measured).
 - Why the build stopped (Run panel, `FailureDiagnosis`): the failed stage's message (`<step>: CODE: text`) goes through `Preflight.diagnose`, so a refusal gets the same fix as in "Will it build?" (a setting saved at once, or the screen that fixes it), plus the last output lines.
 - Mod lab (Patches > Enabled ordered modules, "Check against this firmware", `Preflight.lab` -> `LabModules` host step): every operation of the enabled mods in plan order, each against what the earlier ones left, as `LabRow`s (checked, refused with the reason, APK/JAR edit checked only by the build, left out by the mod). "Also check APK/JAR edits" (`LabModules.decode`) decodes each package once and applies every mod's edits of it in plan order in memory (`componentVerdicts`, `ApkJarMutationAdapter.apply(preview = true)`: nothing rebuilt, decode discarded): checked with the methods changed, refused, or not reached after a refusal. The preflight mod check (`CheckModules`) is a summary of the same rows (`ModuleHostSteps.labRows`). A package touched by both file-level operations and APK/JAR edits (`mixedComponentTargets`) is simulated in a sandbox when APK/JAR edits are checked (`sandboxVerdicts`): each such package is copied from work/ into `.cache/lab-sandbox` (one a mod adds starts absent; links are not followed), every mod's operations on it run there in plan order as the build runs them (file operations through `FileMutationAdapter`, APK/JAR edits decoded, edited and rebuilt), an operation after a refused one on the same package is not reached, and the sandbox is deleted after; work/ is never written. Without decoding they stay unchecked and say so. Cross-mod adapter calls use unique temporary operation IDs, mapped back to the original mod and operation in each row.
-- Firmware upgrade assistant (Preflight card > Same phone > "Compare first", `FirmwareUpgrade`): before taking an older workspace's settings, compares the two firmwares (`FACTS_SCRIPT`: stock images and sizes in firmware/extracted, system build.prop fingerprint/release/patch) and reports each debloat pick missing from the new extracted tree, each mod operation that no longer fits (`Preflight.lab(to, carried)`, against the new assembled tree) and what stays behind (kernel overrides, tree edits, kept partitions). Reads both workspaces, writes nothing; the new one must be extracted (and assembled for the mods).
+- Firmware upgrade assistant (Preflight card > Same phone > "Compare first", `FirmwareUpgrade`): before taking an older workspace's settings, compares the two firmwares (`UpgradeFactsOps.readFacts`: stock images and sizes in firmware/extracted, system build.prop fingerprint/release/patch) and reports each debloat pick missing from the new extracted tree, each mod operation that no longer fits (`Preflight.lab(to, carried)`, against the new assembled tree) and what stays behind (kernel overrides, tree edits, kept partitions). Reads both workspaces, writes nothing; the new one must be extracted (and assembled for the mods).
 - Build report (Run panel > Verified Artifacts > "Build report", `BuildReport`): Markdown using the run's immutable `snapshotId`; a missing snapshot is reported, never replaced with today's settings. Packages are rehashed against the recorded digests. Signing keys: the fingerprints configured now next to the ones the run recorded signing with (a change is a problem). Mods, removed apps and the changelog come from the run's record; a run without one says so. Stages and tool versions come from the run, plus the newest phone check. Copy puts it on the clipboard.
 - Run record (`RunRecord`, `records/<runId>/` in the workspace): a succeeded run copies the receipts of the stages that were part of it (`modules-plan.json`, `debloat-result.json`; a cached stage counts, work/ is the tree it left) and the signing keys' fingerprints when Build was (`keys.tsv`, always written, so its presence marks a run's own record). Written to `<dir>.partial` and renamed; an existing record is kept; links are never copied. A record that cannot be written does not fail the build. Settings, scripts, mod versions and the firmware hash are already in the snapshot.
 - Compare runs (History > a run > "Compare with", `RunComparison`): the earlier run is "before"; settings field by field (`StageInputs.changes`, every stage, so firmware and scripts too), mod versions (lockfile), files the mods changed and apps removed (records), tool versions, signing keys, packages by name and hash, and each stage (cached or how long, and why it ran). Only what each run kept; never today's settings or work/.
@@ -1263,12 +1263,12 @@ nothing is shown as done before its job finished.
 - Content > Rebuild removes the rebuilt package's precompiled files and profiles (only its own in a shared folder
   such as framework/), each with its own restore point. Flash plan: `persist_a` is judged as `persist`, and a
   logical partition is refused in the bootloader even when it lists one. Sidecar keys end at any whitespace.
-- Tool library (`tool/`, not used by the app today): `boundTo(context)` binds adb/fastboot commands to the
+- Tool library (`tool/`): `boundTo(context)` binds adb/fastboot commands to the
   selected serial and refuses another `-s`; the generator puts adb's and fastboot's global options before the
   subcommand (not gh's: they are inherited flags); regenerate with `./gradlew :tool:codegen:generateToolAdapters`.
   The remote repository refuses binary-stdout commands (its transport is text) and applies the workspace jail to
   streams; downloads are URL-encoded, refuse HTTP errors and are moved into place only when complete.
-- Tool routing (every command goes through `:tool`; migration in progress): `:tool:command` is a pure KMP module
+- Tool routing (every command goes through `:tool`): `:tool:command` is a pure KMP module
   (published in `sdkModules`, a leaf over `core:common`/`core:model`) holding `ToolId`, `PureToolCommand`, the
   parsers and the generated `*Command` classes; UseCase/CLI classes stay generated in `:tool:adapter:*`. Path
   options are `ToolPath`, emitted verbatim (`java.io.File` would turn `/home/…` into `\home\…` on Windows).
@@ -1281,19 +1281,20 @@ nothing is shown as done before its job finished.
   on Windows, and specs use `preserveOptionOrder`/`afterArguments`/`attached` so generated commands reproduce real call
   sites (`7zz` maps to `ToolId.SEVEN_ZZ` and package `sevenzz`). A `--` option is always emitted after the other
   options; `outputType: "Boolean"` (test, cmp) returns exit 0 as the answer. Only tools the app itself runs get a spec:
-  not apt/apt-get (Setup shows the user the sudo command) or the autotools that `./autogen.sh` runs. `sh` waits for P3;
-  `./configure`, `./autogen.sh`, `gradle` have none. A checking tool becomes a step with
+  not apt/apt-get (Setup shows the user the sudo command) or the autotools that `./autogen.sh` runs. Internal `sh`
+  scripts are typed operations (`PureToolOperation`); `./configure`, `./autogen.sh`, `gradle` have none. A checking tool becomes a step with
   `PipelineStep.Tool(cmd.toCheckStep(ws), label)`: its accepted codes (0 and 1) complete the step and the answer is
-  `ctx.exitOf(key)`; `toStep()` still refuses it. The internal shell scripts are typed operations
-  (`PureToolOperation`, `io.ltirom.tooling.operations`: `RunRecord`, `Image`, `Mounts`, `Vintf`, `ToolStore`, …), their
-  scripts kept byte for byte with today's callers (`OperationScriptParityTest`, `ToolStoreOperationParityTest`). A
+  `ctx.exitOf(key)`; `toStep()` still refuses it. The internal shell scripts live in `:tool:command` as typed
+  operations (`PureToolOperation`, `io.ltirom.tooling.operations`: `RunRecord`, `Image`, `Mounts`, `Vintf`, `ToolStore`, …), with
+  `ToolStoreOperationParityTest` checking store scripts. A
   script's catalog tool (avbtool, unpack_bootimg, …) is filled in by `toStep(pinnedTools = ctx.toolPaths)` through the
   operation's `pinnedToolArguments`. Every pipeline stage, toolkit extractor, `PipelineOrchestrator` and
   `PipelineArtifactCollector` builds its steps from typed commands and operations (baseline 0 there); user project
   scripts go through `ProjectScript.check/run`, and an assert-0 check (`test -f`) uses `toCheckStep(ws).requireExitZero()`.
   An option a call needs goes into the spec, never into `positionalArgs`. Outside `:tool` nothing builds a raw
   command (baseline empty): `core/data` runs typed commands/operations through `ToolRunPort` (`RemoteToolRunAdapter`,
-  bound in `ToolingModule`) or, for the host's own `wsl.exe`, `LocalWslToolRepository`; the tool store's scripts are
+  bound in `ToolingModule`) or, for the host's own `wsl.exe`, `LocalWslToolRepository`; `ToolProbe` probes native binaries
+  directly under their own path via a private `PureToolOperation`; the tool store's scripts are
   `ToolStoreOps`/`ToolStore` and its tests run those operations' scripts (`StoreScripts.kt`).
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.

@@ -284,7 +284,7 @@ class FirmwareUpgrade(
         return UpgradeSection("Stays with the old firmware", lines.ifEmpty { listOf(UpgradeLine("Nothing.")) })
     }
 
-    /** What [FACTS_SCRIPT] read from one workspace. */
+    /** What `UpgradeFactsOps.readFacts` read from one workspace. */
     private class Facts(
         val images: Map<String, Long>,
         val props: Map<String, String>,

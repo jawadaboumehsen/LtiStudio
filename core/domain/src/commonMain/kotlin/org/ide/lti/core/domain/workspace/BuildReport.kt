@@ -163,7 +163,9 @@ class BuildReport(
         }
     }
 
-    /** What [SCRIPT] read: built image sizes, key fingerprints, and each package's size and sha256 now. */
+    /**
+     * What `BuildReportOps.readFacts` read: built image sizes, key fingerprints, and each package's size and sha256.
+     */
     private class Facts(
         val images: Map<String, Long>,
         val cert: String?,

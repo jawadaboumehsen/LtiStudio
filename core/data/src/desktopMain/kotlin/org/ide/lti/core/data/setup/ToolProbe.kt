@@ -10,12 +10,14 @@
 package org.ide.lti.core.data.setup
 
 import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandExecutionResult
 import io.ltirom.tooling.core.CommandRunOptions
 import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolRisk
 import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunPurpose
-import io.ltirom.tooling.operations.ToolBinaryProbeCommand
 import org.ide.lti.core.domain.setup.ToolCapabilities
 import org.ide.lti.core.domain.setup.ToolGroupCatalog
 import org.ide.lti.core.domain.setup.ToolOutputKind
@@ -55,17 +57,32 @@ internal class ToolProbe(
         val exitCode = if (binary.isJar) {
             run(JavaCommand(jar = binary.path, appArgs = args))
         } else {
-            run(ToolBinaryProbeCommand(args), executablePath = binary.path)
+            probeBinary(binary.path, args)
         }
         return ToolProbeResult(exists = true, verified = ToolCapabilities.isAcceptedExitCode(toolId, exitCode))
     }
 
     /** Runs [command] in WSL for setup and returns its exit code. */
-    private suspend fun run(command: PureToolCommand<*>, executablePath: String? = null): Int = toolRun.executeRaw(
+    private suspend fun run(command: PureToolCommand<*>): Int = toolRun.executeRaw(
         command,
         CommandRunOptions(
             workingDirectory = "/",
-            executablePath = executablePath,
+            purpose = RunPurpose.SETUP,
+        ),
+    ).exitCode
+
+    /** Runs an installed native binary's read-only catalog probe under its own path. */
+    private suspend fun probeBinary(binaryPath: String, probeArgs: List<String>): Int = toolRun.executeRaw(
+        object : PureToolOperation<Int> {
+            override val toolName: String get() = binaryPath
+            override val risk: ToolRisk = ToolRisk.READ_ONLY
+
+            override fun getArguments(): List<String> = probeArgs
+
+            override fun parseResult(result: CommandExecutionResult): Int = result.exitCode
+        },
+        CommandRunOptions(
+            workingDirectory = "/",
             purpose = RunPurpose.SETUP,
         ),
     ).exitCode

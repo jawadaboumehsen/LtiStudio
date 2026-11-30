@@ -736,8 +736,6 @@ class BuildFlashableZipStage : StageDefinition {
         const val REPRODUCIBLE_EPOCH: String = "1640995200"
         const val REPRODUCIBLE_EPOCH_SECONDS: Long = 1_640_995_200L
         private const val EROFS_TIMESTAMP = REPRODUCIBLE_EPOCH
-        internal const val NORMALIZE_TIMESTAMPS_SCRIPT: String =
-            "find \"\$1\" -exec touch -h -d \"@\$2\" {} +"
         const val EXTRA_DIR: String = "out/extra"
 
         /** mkfs.erofs's data deduplication and tail fragments (`BuildFilesystems.erofsDedupe`). */
