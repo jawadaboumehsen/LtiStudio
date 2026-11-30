@@ -300,6 +300,29 @@ done"""
         assertEquals("com.example.foo", foo.packageId)
         assertTrue(foo.persistent)
         assertEquals(35, foo.targetSdk)
+
+        val lblOp = Apk.labels(ToolPath("$ws/work"), ToolPath("$ws/workbench/icons"))
+        assertEquals(
+            StepCommand(
+                "sh",
+                listOf("-c", Apk.LABELS_SCRIPT, "sh", "$ws/work", "$ws/workbench/icons"),
+                ws,
+            ),
+            lblOp.toStep(ws),
+        )
+        val labeled = lblOp.parseResult(
+            CommandExecutionResult(0, "@ system/app/Foo/Foo.apk\nlabel Foo\nicon abc.img\n", "", 1L),
+        )
+        assertEquals("Foo", labeled["system/app/Foo/Foo.apk"]?.label)
+        assertEquals("abc.img", labeled["system/app/Foo/Foo.apk"]?.icon)
+
+        val sgnOp = Apk.signers(ToolPath("$ws/work"))
+        assertEquals(StepCommand("sh", listOf("-c", Apk.SIGNERS_SCRIPT, "sh", "$ws/work"), ws), sgnOp.toStep(ws))
+        val signed = sgnOp.parseResult(
+            CommandExecutionResult(0, "@ system/app/Foo/Foo.apk\nsigner 0123456789abcdef CN=Platform\n", "", 1L),
+        )
+        assertEquals("CN=Platform", signed["system/app/Foo/Foo.apk"]?.signer)
+        assertEquals("0123456789abcdef", signed["system/app/Foo/Foo.apk"]?.signerDigest)
     }
 
     @Test

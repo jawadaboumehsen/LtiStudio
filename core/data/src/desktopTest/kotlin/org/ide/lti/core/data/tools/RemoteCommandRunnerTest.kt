@@ -9,6 +9,7 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolingException
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunHandle
@@ -20,6 +21,8 @@ import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import io.ltirom.tooling.core.remote.ToolListResult
 import io.ltirom.tooling.core.remote.WslServerInfo
+import io.ltirom.tooling.operations.ToolBuild
+import io.ltirom.tooling.operations.ToolStoreOps
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -30,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 class RemoteCommandRunnerTest {
     private class FinishingTransport(private val finished: StreamEvent.ExecutionFinished) : RemoteTransportPort {
@@ -61,7 +65,10 @@ class RemoteCommandRunnerTest {
         var exit = 0
         val lines =
             RemoteCommandRunner(FinishingTransport(StreamEvent.ExecutionFinished(-1, 5L, reason)))
-                .stream("git clone --mirror x y", onFinished = { exit = it })
+                .stream(
+                    ToolStoreOps.mirrorGitRepo(ToolPath("/b"), ToolPath("/m"), "x", lenientFetch = false),
+                    onFinished = { exit = it },
+                )
                 .toList()
 
         assertEquals(listOf("Cloning into bare repository...", "[run] exit -1: $reason"), lines)
@@ -72,7 +79,7 @@ class RemoteCommandRunnerTest {
     fun `a successful run adds no reason line`() = runTest {
         val lines =
             RemoteCommandRunner(FinishingTransport(StreamEvent.ExecutionFinished(0, 5L, "done")))
-                .stream("true")
+                .stream(TestCommand(nonZeroString = "ok"))
                 .toList()
 
         assertEquals(listOf("Cloning into bare repository..."), lines)
@@ -82,7 +89,7 @@ class RemoteCommandRunnerTest {
     fun `a timed-out run is reported as a timeout and not retried`() = runTest {
         val transport = FinishingTransport(StreamEvent.ExecutionFinished(-1, 5L, "Tool 'sh' timed out after 60000 ms"))
         val result = RemoteCommandRunner(transport, networkBackoffMs = listOf(0L, 0L)).streamCollect(
-            "git clone --mirror x y",
+            ToolStoreOps.mirrorGitRepo(ToolPath("/b"), ToolPath("/m"), "x", lenientFetch = false),
             category = CommandCategory.NETWORK,
         )
 
@@ -98,7 +105,9 @@ class RemoteCommandRunnerTest {
                 flowOf(StreamEvent.OutputChunk("[ 40%] Building C object"))
         }
         var exit = 0
-        val lines = RemoteCommandRunner(transport).stream("cmake --build out", onFinished = { exit = it }).toList()
+        val lines = RemoteCommandRunner(transport)
+            .stream(ToolBuild.cmakeBuild(ToolPath("out")), onFinished = { exit = it })
+            .toList()
 
         assertEquals(-1, exit)
         assertTrue(lines.last().startsWith("[run] exit -1: the run ended without a result"), lines.last())
@@ -106,7 +115,7 @@ class RemoteCommandRunnerTest {
 
     @Test
     fun `a git retry removes the old checkout before pruning, so the worktree can be added again`() {
-        val script = KotlinStoreLayout.buildGitPrepScript("/h/LtiRomTools", "g", "https://x/y.git", "abc", "/h/w/src")
+        val script = gitPrepScript("/h/LtiRomTools", "g", "https://x/y.git", "abc", "/h/w/src")
 
         assertTrue(script.indexOf("rm -rf '/h/w/src'") < script.indexOf("worktree prune"), script)
         assertTrue("GIT_HTTP_LOW_SPEED_TIME" in script, "a stalled clone must fail and retry, not hang for the hour")
@@ -128,7 +137,9 @@ class RemoteCommandRunnerTest {
             override fun stream(request: ToolExecutionRequest): Flow<StreamEvent> = error("must not run twice")
         }
         var exit = -1
-        RemoteCommandRunner(transport).stream("git fetch", onFinished = { exit = it }).toList()
+        RemoteCommandRunner(transport)
+            .stream(ToolBuild.cmakeBuild(ToolPath("out")), onFinished = { exit = it })
+            .toList()
 
         assertEquals(0, exit)
         assertEquals(2, keys.size)
@@ -142,7 +153,7 @@ class RemoteCommandRunnerTest {
             override fun stream(request: ToolExecutionRequest): Flow<StreamEvent> =
                 flowOf(StreamEvent.OutputChunk(longLine), StreamEvent.ExecutionFinished(0, 1L))
         }
-        val line = RemoteCommandRunner(transport).stream("cmake --build out").toList().single()
+        val line = RemoteCommandRunner(transport).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList().single()
 
         assertTrue(line.length < longLine.length && line.endsWith("(500 more chars)"), line.takeLast(40))
     }

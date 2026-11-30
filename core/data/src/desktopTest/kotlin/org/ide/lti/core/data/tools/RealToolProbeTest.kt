@@ -47,9 +47,9 @@ class RealToolProbeTest {
         val dir = "$home/LtiRomTools/bin/${group.id.value}/current"
         if (wsl("[ -d \"$dir\" ]").first != 0) return emptyList()
         val perTool = group.outputs.filter {
-            wsl(KotlinStoreLayout.versionCheck(dir, listOf(it), emptyList(), probe = true)).first != 0
+            wsl(versionCheckScript(dir, listOf(it), emptyList(), probe = true)).first != 0
         }.map { "${group.id.value}/${it.toolId}" }
-        val whole = KotlinStoreLayout.versionCheck(dir, group.outputs, group.allSupportFiles(), probe = true)
+        val whole = versionCheckScript(dir, group.outputs, group.allSupportFiles(), probe = true)
         return perTool + listOfNotNull("${group.id.value} (group)".takeIf { wsl(whole).first != 0 })
     }
 

@@ -9,11 +9,15 @@
  */
 package org.ide.lti.core.data.setup
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
+import io.ltirom.tooling.core.remote.RunPurpose
 import io.ltirom.tooling.core.remote.RunStatusValue
-import io.ltirom.tooling.core.remote.StartRunRequest
 import io.ltirom.tooling.core.remote.StreamEvent
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import kotlinx.coroutines.CancellationException
 import org.ide.lti.core.domain.repository.setup.ToolchainSetupRepository
 import org.ide.lti.core.domain.setup.SetupStepStage
@@ -73,6 +77,7 @@ class JournaledRunLauncher(
     private val transport: RemoteTransportPort,
     private val repository: ToolchainSetupRepository,
     private val context: SetupJournalContext,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) {
     companion object {
         val TERMINAL_STATUSES: Set<RunStatusValue> = setOf(
@@ -83,6 +88,7 @@ class JournaledRunLauncher(
         )
 
         private const val ERROR_TAIL_LINES = 8
+        private const val DEFAULT_TIMEOUT_MS = 900_000L
 
         fun idempotencyKey(context: SetupJournalContext, actionId: String): String =
             "${context.environmentKey}:${context.attemptId}:$actionId"
@@ -95,10 +101,63 @@ class JournaledRunLauncher(
     suspend fun run(
         stage: SetupStepStage,
         actionId: String,
-        request: ToolExecutionRequest,
+        command: PureToolCommand<*>,
+        options: CommandRunOptions = CommandRunOptions(workingDirectory = "/", purpose = RunPurpose.SETUP),
         recipeRevision: String? = null,
         onRunStarted: (SetupStepStage, String) -> Unit = { _, _ -> },
         log: (String) -> Unit = {},
+    ): JournaledRunResult = submitAndCommit(
+        stage = stage,
+        actionId = actionId,
+        toolName = options.executablePath ?: command.toolId.logicalName,
+        arguments = command.getArguments(),
+        options = options.copy(purpose = RunPurpose.SETUP),
+        recipeRevision = recipeRevision,
+        start = { idempotencyKey, workspaceLock, setupOptions ->
+            toolRun.startRun(command, idempotencyKey, workspaceLock, setupOptions)
+        },
+        onRunStarted = onRunStarted,
+        log = log,
+    )
+
+    @Suppress("ReturnCount")
+    suspend fun run(
+        stage: SetupStepStage,
+        actionId: String,
+        operation: PureToolOperation<*>,
+        options: CommandRunOptions = CommandRunOptions(workingDirectory = "/", purpose = RunPurpose.SETUP),
+        recipeRevision: String? = null,
+        onRunStarted: (SetupStepStage, String) -> Unit = { _, _ -> },
+        log: (String) -> Unit = {},
+    ): JournaledRunResult = submitAndCommit(
+        stage = stage,
+        actionId = actionId,
+        toolName = options.executablePath ?: operation.toolName,
+        arguments = operation.getArguments(),
+        options = options.copy(purpose = RunPurpose.SETUP),
+        recipeRevision = recipeRevision,
+        start = { idempotencyKey, workspaceLock, setupOptions ->
+            toolRun.startRun(operation, idempotencyKey, workspaceLock, setupOptions)
+        },
+        onRunStarted = onRunStarted,
+        log = log,
+    )
+
+    @Suppress("LongParameterList", "ReturnCount")
+    private suspend fun submitAndCommit(
+        stage: SetupStepStage,
+        actionId: String,
+        toolName: String,
+        arguments: List<String>,
+        options: CommandRunOptions,
+        recipeRevision: String?,
+        start: suspend (
+            idempotencyKey: String,
+            workspaceLock: String,
+            setupOptions: CommandRunOptions,
+        ) -> io.ltirom.tooling.core.remote.RunHandle,
+        onRunStarted: (SetupStepStage, String) -> Unit,
+        log: (String) -> Unit,
     ): JournaledRunResult {
         val idempotencyKey = idempotencyKey(context, actionId)
         val workspaceLock = workspaceLock(context, actionId)
@@ -108,11 +167,11 @@ class JournaledRunLauncher(
             actionId = actionId,
             recipeRevision = recipeRevision,
             request = PersistedExecutionRequest(
-                toolId = request.toolId,
-                arguments = request.arguments,
-                workingDirectory = request.workingDirectory ?: "/",
-                environment = request.environment,
-                timeoutMs = request.timeoutMs,
+                toolId = toolName,
+                arguments = arguments,
+                workingDirectory = options.workingDirectory ?: "/",
+                environment = options.environment,
+                timeoutMs = options.timeoutMs ?: DEFAULT_TIMEOUT_MS,
             ),
             idempotencyKey = idempotencyKey,
             workspaceLock = workspaceLock,
@@ -123,19 +182,7 @@ class JournaledRunLauncher(
             )
         }
 
-        val setupRequest = if (request.purpose != io.ltirom.tooling.core.remote.RunPurpose.SETUP) {
-            request.copy(purpose = io.ltirom.tooling.core.remote.RunPurpose.SETUP)
-        } else {
-            request
-        }
-        val handle = transport.startRun(
-            StartRunRequest(
-                request = setupRequest,
-                idempotencyKey = idempotencyKey,
-                workspaceLock = workspaceLock,
-                purpose = io.ltirom.tooling.core.remote.RunPurpose.SETUP,
-            ),
-        )
+        val handle = start(idempotencyKey, workspaceLock, options)
 
         repository.recordChildRunId(context.attemptId, childIndex, handle.runId).onFailure { failure ->
             val reason = "Run '${handle.runId}' for '$actionId' started but its identity could not be journaled: " +

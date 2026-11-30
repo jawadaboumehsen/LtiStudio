@@ -9,58 +9,90 @@ import io.ltirom.tooling.core.StdinMode
 
 data class ApiCommand(
     val allowEscapeSequences: Boolean = false,
-    val cache: Boolean = false,
-    val field: Boolean = false,
-    val header: Boolean = false,
+    val cache: String? = null,
+    val field: List<String> = emptyList(),
+    val header: List<String> = emptyList(),
     val help: Boolean = false,
-    val hostname: Boolean = false,
+    val hostname: String? = null,
     val include: Boolean = false,
-    val input: Boolean = false,
-    val jq: Boolean = false,
-    val method: Boolean = false,
+    val input: String? = null,
+    val jq: String? = null,
+    val method: String? = null,
     val paginate: Boolean = false,
-    val preview: Boolean = false,
-    val rawField: Boolean = false,
+    val preview: List<String> = emptyList(),
+    val rawField: List<String> = emptyList(),
     val silent: Boolean = false,
     val slurp: Boolean = false,
-    val template: Boolean = false,
+    val template: String? = null,
     val verbose: Boolean = false,
-    val version: Boolean = false
-) : PureToolCommand<Unit> {
+    val version: Boolean = false,
+    val endpoint: String
+) : PureToolCommand<String> {
 
     override val toolId: ToolId get() = ToolId.GH
-    override val risk: ToolRisk get() = ToolRisk.READ_ONLY
+    override val risk: ToolRisk get() = ToolRisk.HOST_WRITE
     override val stdinMode: StdinMode get() = StdinMode.EMPTY
     override val stdinText: String? get() = null
     override val acceptedExitCodes: Set<Int> get() = setOf(0)
 
     @Suppress("UNCHECKED_CAST")
-    val parser: io.ltirom.tooling.core.ToolOutputParser<Unit> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("default") as io.ltirom.tooling.core.ToolOutputParser<Unit>
+    val parser: io.ltirom.tooling.core.ToolOutputParser<String> get() = io.ltirom.tooling.core.ToolOutputParserRegistry.get("identity") as io.ltirom.tooling.core.ToolOutputParser<String>
 
-    override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult) {
-        parser.parse(result.stdout, result.stderr)
+    override fun parseResult(result: io.ltirom.tooling.core.CommandExecutionResult): String {
+        return parser.parse(result.stdout, result.stderr)
     }
     override fun getArguments(): List<String> {
         val args = mutableListOf<String>()
         args.add("api")
         if (allowEscapeSequences) args.add("--allow-escape-sequences")
-        if (cache) args.add("--cache")
-        if (field) args.add("--field")
-        if (header) args.add("--header")
+        cache?.let {
+            args.add("--cache")
+            args.add(it)
+        }
+        for (item in field) {
+            args.add("--field")
+            args.add(item)
+        }
+        for (item in header) {
+            args.add("--header")
+            args.add(item)
+        }
         if (help) args.add("--help")
-        if (hostname) args.add("--hostname")
+        hostname?.let {
+            args.add("--hostname")
+            args.add(it)
+        }
         if (include) args.add("--include")
-        if (input) args.add("--input")
-        if (jq) args.add("--jq")
-        if (method) args.add("--method")
+        input?.let {
+            args.add("--input")
+            args.add(it)
+        }
+        jq?.let {
+            args.add("--jq")
+            args.add(it)
+        }
+        method?.let {
+            args.add("--method")
+            args.add(it)
+        }
         if (paginate) args.add("--paginate")
-        if (preview) args.add("--preview")
-        if (rawField) args.add("--raw-field")
+        for (item in preview) {
+            args.add("--preview")
+            args.add(item)
+        }
+        for (item in rawField) {
+            args.add("--raw-field")
+            args.add(item)
+        }
         if (silent) args.add("--silent")
         if (slurp) args.add("--slurp")
-        if (template) args.add("--template")
+        template?.let {
+            args.add("--template")
+            args.add(it)
+        }
         if (verbose) args.add("--verbose")
         if (version) args.add("--version")
+        args.add(endpoint)
         return args
     }
 }

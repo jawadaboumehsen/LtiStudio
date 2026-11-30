@@ -9,6 +9,9 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ApkInspectorOps
+import io.ltirom.tooling.operations.CompareOps
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage
 import org.ide.lti.core.domain.pipeline.toolkit.ApkCertInspector
 import org.ide.lti.core.domain.pipeline.toolkit.ApkSignatureDiff
@@ -26,6 +29,11 @@ import org.ide.lti.core.domain.pipeline.toolkit.TreeChange
 import org.ide.lti.core.domain.pipeline.toolkit.TreeChangeKind
 import org.ide.lti.core.domain.pipeline.toolkit.TreeCompare
 import org.ide.lti.core.domain.pipeline.toolkit.WorkspaceDiff
+import io.ltirom.tooling.adapters.apktool.DCommand as ApktoolDCommand
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.lpdump.ExecuteCommand as LpdumpCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.unzip.ExecuteCommand as UnzipCommand
 
 /**
  * Comparisons of workspace files (FR-033): two files, archives, folders or decoded packages, two packages decoded
@@ -79,7 +87,15 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
             listOf(a, b).forEach(::requireInWorkspaceTree)
             val (left, right) = listOf(a to "workbench/compare/a", b to "workbench/compare/b").map { (file, out) ->
                 if (!exists(file)) throw missing(file)
-                val result = tryRun("apktool", "d", "-r", "-f", "--no-debug-info", "-o", abs(out), abs(file))
+                val result = tryRun(
+                    ApktoolDCommand(
+                        noRes = true,
+                        force = true,
+                        noDebugInfo = true,
+                        output = ToolPath(abs(out)),
+                        apkFile = ToolPath(abs(file)),
+                    ),
+                )
                 if (result.exitCode != 0) throw undecodable(file, result.stderr.ifBlank { result.stdout })
                 out
             }
@@ -99,7 +115,8 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
         runner.job(workspaceId, "Read ${image.substringAfterLast('/')}") {
             val img = readableImage(image, member = null)
             if (!isSuperImage(img)) return@job emptyList()
-            SuperTool.parseLpdumpOutput(run("lpdump", abs(img))).partitions.filter { it.size > 0 }.map { it.name }
+            SuperTool.parseLpdumpOutput(runStdout(LpdumpCommand(positionalArgs = listOf(abs(img)))))
+                .partitions.filter { it.size > 0 }.map { it.name }
         }
 
     /**
@@ -176,7 +193,8 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
     }
 
     private suspend fun WorkbenchRunner.Job.entryDiff(path: String, left: String, right: String): EntryComparison {
-        val (l, r) = sh(PROBE_SCRIPT, left, right).lines().filter(String::isNotBlank).map { it.split('\t') }
+        val (l, r) = run(CompareOps.probeFiles(listOf(ToolPath(left), ToolPath(right))))
+            .lines().filter(String::isNotBlank).map { it.split('\t') }
         val zip = l[1] == ZIP_MAGIC && r[1] == ZIP_MAGIC
         val text = l[2] == "0" && r[2] == "0" && l[0].toLong() <= TEXT_LIMIT && r[0].toLong() <= TEXT_LIMIT
         return when {
@@ -192,10 +210,16 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
 
             zip -> EntryComparison.Archive(path, archiveDiff(zipMembers(this, left), zipMembers(this, right)))
 
-            text -> EntryComparison.Text(path, LineDiff.diff(run("cat", left).lines(), run("cat", right).lines()))
+            text -> EntryComparison.Text(
+                path,
+                LineDiff.diff(
+                    run(CatCommand(files = listOf(left))).lines(),
+                    run(CatCommand(files = listOf(right))).lines(),
+                ),
+            )
 
             else -> {
-                val (ha, hb) = run("sha256sum", "--", left, right).lines()
+                val (ha, hb) = run(Sha256sumCommand(endOfOptions = true, files = listOf(left, right))).lines()
                     .map { it.substringBefore(' ').removePrefix("\\") }
                 EntryComparison.Binary(path, l[0].toLong(), r[0].toLong(), ha, hb)
             }
@@ -207,7 +231,15 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
         val pairs = listOf(left to "workbench/compare/decoded-a", right to "workbench/compare/decoded-b")
         val outs = pairs.map { (f, out) ->
             requireFolderInside("$out/x", "workbench")
-            val result = tryRun("apktool", "d", "-r", "-f", "--no-debug-info", "-o", abs(out), f)
+            val result = tryRun(
+                ApktoolDCommand(
+                    noRes = true,
+                    force = true,
+                    noDebugInfo = true,
+                    output = ToolPath(abs(out)),
+                    apkFile = ToolPath(f),
+                ),
+            )
             if (result.exitCode != 0) throw undecodable(f, result.stderr.ifBlank { result.stdout })
             out
         }
@@ -235,7 +267,7 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
 
     /** member -> CRC-32, from the `unzip -v` table (`Length Method Size Cmpr Date Time CRC-32 Name`). */
     private suspend fun zipMembers(job: WorkbenchRunner.Job, path: String): Map<String, String> =
-        job.run("unzip", "-v", job.abs(path)).lines().mapNotNull { line ->
+        job.run(UnzipCommand(verbose = true, archive = job.abs(path))).lines().mapNotNull { line ->
             line.trim().split(
                 WHITESPACE,
                 limit = ZIP_COLUMNS,
@@ -243,11 +275,8 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
         }.associate { it[ZIP_COLUMNS - 1] to it[ZIP_COLUMNS - 2] }
 
     /** path -> sha256 of each file, or `link:<target>` of each symlink (a link changed or added is a difference). */
-    private suspend fun hashes(job: WorkbenchRunner.Job, dir: String): Map<String, String> = job.sh(
-        "cd \"$1\" && find . -type f -exec sha256sum {} + && find . -type l -printf 'link:%l  %p\\n' && " +
-            "find . -mindepth 1 -type d -empty -printf 'empty folder  %p\\n'",
-        job.abs(dir),
-    ).lines().mapNotNull(::checksumLine).toMap()
+    private suspend fun hashes(job: WorkbenchRunner.Job, dir: String): Map<String, String> =
+        job.run(CompareOps.hashTreeDir(ToolPath(job.abs(dir)))).lines().mapNotNull(::checksumLine).toMap()
 
     private fun requireInWorkspaceTree(path: String) {
         require(
@@ -292,10 +321,6 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
         private const val TEXT_LIMIT = 1L shl 20
         private const val ZIP_MAGIC = "504b0304"
 
-        /** `sh -c PROBE_SCRIPT sh <file> <file>`: per file `size \t first 4 bytes (hex) \t NULs in the first 8000`. */
-        private const val PROBE_SCRIPT = "for f; do printf '%s\\t%s\\t%s\\n' \"$(stat -c %s \"\$f\")\" " +
-            "\"$(xxd -p -l 4 \"\$f\")\" \"$(head -c 8000 \"\$f\" | tr -dc '\\000' | wc -c)\"; done"
-
         /** A `sha256sum` line as path -> hash; a leading `\` says the name is escaped (a backslash, a line break). */
         internal fun checksumLine(line: String): Pair<String, String>? {
             val (hash, name) = line.split("  ", limit = 2).takeIf { it.size == 2 } ?: return null
@@ -316,4 +341,4 @@ class CompareWorkbench(private val runner: WorkbenchRunner) {
 }
 
 private suspend fun WorkbenchRunner.Job.apkCertReport(filePath: String): ApkSignatureReport =
-    ApkCertInspector.parseReport(sh(ApkCertInspector.INSPECT_SCRIPT, filePath))
+    ApkCertInspector.parseReport(run(ApkInspectorOps.inspectCerts(ToolPath(filePath))))

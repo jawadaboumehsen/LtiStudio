@@ -9,12 +9,18 @@
  */
 package org.ide.lti.core.data.setup
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunPurpose
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
+import io.ltirom.tooling.operations.ToolBinaryProbeCommand
 import org.ide.lti.core.domain.setup.ToolCapabilities
 import org.ide.lti.core.domain.setup.ToolGroupCatalog
 import org.ide.lti.core.domain.setup.ToolOutputKind
+import io.ltirom.tooling.adapters.java.ExecuteCommand as JavaCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 /** Where a tool's binary is, and whether it is a jar (run with `java -jar`). */
 internal data class ToolBinary(val path: String, val isJar: Boolean)
@@ -37,18 +43,30 @@ internal fun toolBinary(home: String, toolId: String, fallbackName: String): Too
 }
 
 /** Checks one installed tool in WSL: the file is there (readable jar or executable) and its probe passes. */
-internal class ToolProbe(private val transport: RemoteTransportPort) {
+internal class ToolProbe(
+    transport: RemoteTransportPort,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
+) {
     /** Whether the file of [binary] is there and the probe command of [toolId] exits as accepted. */
     suspend fun probe(toolId: String, binary: ToolBinary): ToolProbeResult {
-        val exists = run("test", listOf(if (binary.isJar) "-r" else "-x", binary.path)) == 0
-        if (!exists) return ToolProbeResult(exists = false, verified = false)
+        val existsCmd = if (binary.isJar) TestCommand(readable = binary.path) else TestCommand(executable = binary.path)
+        if (run(existsCmd) != 0) return ToolProbeResult(exists = false, verified = false)
         val args = ToolCapabilities.probeArgumentsFor(toolId)
-        val exitCode = if (binary.isJar) run("java", listOf("-jar", binary.path) + args) else run(binary.path, args)
+        val exitCode = if (binary.isJar) {
+            run(JavaCommand(jar = binary.path, appArgs = args))
+        } else {
+            run(ToolBinaryProbeCommand(args), executablePath = binary.path)
+        }
         return ToolProbeResult(exists = true, verified = ToolCapabilities.isAcceptedExitCode(toolId, exitCode))
     }
 
-    /** Runs [tool] in WSL for setup and returns its exit code. */
-    private suspend fun run(tool: String, arguments: List<String>): Int = transport.execute(
-        ToolExecutionRequest(toolId = tool, arguments = arguments, workingDirectory = "/", purpose = RunPurpose.SETUP),
+    /** Runs [command] in WSL for setup and returns its exit code. */
+    private suspend fun run(command: PureToolCommand<*>, executablePath: String? = null): Int = toolRun.executeRaw(
+        command,
+        CommandRunOptions(
+            workingDirectory = "/",
+            executablePath = executablePath,
+            purpose = RunPurpose.SETUP,
+        ),
     ).exitCode
 }

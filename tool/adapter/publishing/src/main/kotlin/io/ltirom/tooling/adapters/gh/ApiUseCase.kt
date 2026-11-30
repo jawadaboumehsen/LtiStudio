@@ -10,24 +10,25 @@ class ApiUseCase(private val repository: ToolRepository) {
     suspend fun execute(
         context: ExecutionContext,
         allowEscapeSequences: Boolean = false,
-        cache: Boolean = false,
-        field: Boolean = false,
-        header: Boolean = false,
+        cache: String? = null,
+        field: List<String> = emptyList(),
+        header: List<String> = emptyList(),
         help: Boolean = false,
-        hostname: Boolean = false,
+        hostname: String? = null,
         include: Boolean = false,
-        input: Boolean = false,
-        jq: Boolean = false,
-        method: Boolean = false,
+        input: String? = null,
+        jq: String? = null,
+        method: String? = null,
         paginate: Boolean = false,
-        preview: Boolean = false,
-        rawField: Boolean = false,
+        preview: List<String> = emptyList(),
+        rawField: List<String> = emptyList(),
         silent: Boolean = false,
         slurp: Boolean = false,
-        template: Boolean = false,
+        template: String? = null,
         verbose: Boolean = false,
-        version: Boolean = false
-    ) {
+        version: Boolean = false,
+        endpoint: String
+    ): String {
         val command = ApiCommand(
             allowEscapeSequences = allowEscapeSequences,
             cache = cache,
@@ -46,8 +47,9 @@ class ApiUseCase(private val repository: ToolRepository) {
             slurp = slurp,
             template = template,
             verbose = verbose,
-            version = version
+            version = version,
+            endpoint = endpoint
         )
-        this.repository.execute(command, context)
+        return this.repository.execute(command, context)
     }
 }

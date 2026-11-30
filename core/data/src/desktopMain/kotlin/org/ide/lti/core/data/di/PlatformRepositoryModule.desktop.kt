@@ -92,14 +92,20 @@ internal actual val platformRepositoryModule =
             EnvironmentReadinessAdapter(
                 toolchainService = get(),
                 transport = get(),
+                toolRun = get(),
             )
         }
-        single { WorkspaceKeyProvisioner(transport = get()) }
+        single { WorkspaceKeyProvisioner(transport = get(), toolRun = get()) }
         single<WorkspaceProvisioningPort> {
-            RemoteWorkspaceProvisioner(transport = get(), readinessPort = get(), keyProvisioner = get())
+            RemoteWorkspaceProvisioner(
+                transport = get(),
+                readinessPort = get(),
+                keyProvisioner = get(),
+                toolRun = get(),
+            )
         }
         single<PipelineExecutionPort> {
-            StepExecutionAdapter(transport = get())
+            StepExecutionAdapter(transport = get(), toolRun = get())
         }
         single<VendoredFilePort> { ResourceVendoredFileAdapter() }
         single {

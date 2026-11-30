@@ -1291,8 +1291,10 @@ nothing is shown as done before its job finished.
   operation's `pinnedToolArguments`. Every pipeline stage, toolkit extractor, `PipelineOrchestrator` and
   `PipelineArtifactCollector` builds its steps from typed commands and operations (baseline 0 there); user project
   scripts go through `ProjectScript.check/run`, and an assert-0 check (`test -f`) uses `toCheckStep(ws).requireExitZero()`.
-  An option a call needs goes into the spec, never into `positionalArgs`. `ports/`, `usecase/`, `workbench/`,
-  `workspace/` and `core/data` still build raw commands until P5.
+  An option a call needs goes into the spec, never into `positionalArgs`. Outside `:tool` nothing builds a raw
+  command (baseline empty): `core/data` runs typed commands/operations through `ToolRunPort` (`RemoteToolRunAdapter`,
+  bound in `ToolingModule`) or, for the host's own `wsl.exe`, `LocalWslToolRepository`; the tool store's scripts are
+  `ToolStoreOps`/`ToolStore` and its tests run those operations' scripts (`StoreScripts.kt`).
 - Debloat backups: `restore/debloat/<partition>/<path>` plus the sidecars in `restore/debloat/configs`; points in
   `restore/index.json` (`RestoreIndex`). Restoring copies the app back and merges its sidecar lines back.
 - Risky features (`RiskyFeature`: kernel override, root patch, vbmeta flags, library patch, package

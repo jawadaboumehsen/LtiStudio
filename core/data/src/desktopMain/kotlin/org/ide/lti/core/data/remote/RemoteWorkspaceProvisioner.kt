@@ -9,9 +9,12 @@
  */
 package org.ide.lti.core.data.remote
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
-import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -33,17 +36,23 @@ import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.model.workspace.WorkspaceKeys
 import org.ide.lti.core.model.workspace.WorkspaceManifest
 import java.util.concurrent.ConcurrentHashMap
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 /**
  * Materializes an independent workspace in WSL conforming to research.md R8 and contracts/pipeline-stages.md.
  *
- * All operations execute through [RemoteTransportPort]. No bash -c chains or temporary .sh scripts are ever created.
+ * All operations execute through [ToolRunPort] and file transport. No bash -c chains or temporary .sh scripts are ever
+ * created.
  */
 class RemoteWorkspaceProvisioner(
     private val transport: RemoteTransportPort,
     private val readinessPort: EnvironmentReadinessPort,
     private val keyProvisioner: WorkspaceKeyProvisioner = WorkspaceKeyProvisioner(transport),
     private val json: Json = ConfigurationSnapshot.canonicalJson,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) : WorkspaceProvisioningPort {
 
     private val cancelledSpecs = ConcurrentHashMap.newKeySet<String>()
@@ -66,7 +75,7 @@ class RemoteWorkspaceProvisioner(
         val tmp = "$dest.tmp-${spec.manifest.id}"
 
         // Destination collision is a hard error the use case maps to DestinationExists (FR-007).
-        if (run(cwd, "test", "-e", dest).exitCode == 0) {
+        if (run(cwd, TestCommand(exists = dest)).exitCode == 0) {
             val msg = "Destination already exists: $dest"
             emit(ProvisioningEvent.Failed("check_destination", msg))
             throw DestinationExistsException(msg)
@@ -94,17 +103,19 @@ class RemoteWorkspaceProvisioner(
             checkNotCancelled(spec, dest)
 
             emit(ProvisioningEvent.Step("promote", "Promoting workspace to final destination"))
-            val mvRes = run(cwd, "mv", tmp, dest)
+            val mvRes = run(cwd, MvCommand(paths = listOf(tmp, dest)))
             if (mvRes.exitCode != 0) throw StepFailure("promote", "Failed to promote workspace: ${mvRes.stderr}")
 
             emit(ProvisioningEvent.Completed(keys))
         } catch (failure: StepFailure) {
-            run(cwd, "rm", "-rf", tmp)
+            run(cwd, RmCommand(recursiveForce = true, paths = listOf(tmp)))
             emit(ProvisioningEvent.Failed(failure.step, failure.message.orEmpty()))
         } catch (e: Exception) {
             // Cancelled or cut off: the unfinished folder holds generated keys, and nothing else will remove it. A
             // promoted workspace is at dest, so this cannot touch it.
-            withContext(NonCancellable) { runCatching { run(cwd, "rm", "-rf", tmp) } }
+            withContext(NonCancellable) {
+                runCatching { run(cwd, RmCommand(recursiveForce = true, paths = listOf(tmp))) }
+            }
             throw e
         } finally {
             cancelledSpecs.remove(spec.manifest.id)
@@ -130,7 +141,7 @@ class RemoteWorkspaceProvisioner(
     }
 
     private suspend fun createLayout(cwd: String, tmp: String) {
-        val mkdirRes = run(cwd, "mkdir", listOf("-p") + LAYOUT_DIRS.map { "$tmp/$it" })
+        val mkdirRes = run(cwd, MkdirCommand(parents = true, directories = LAYOUT_DIRS.map { "$tmp/$it" }))
         if (mkdirRes.exitCode != 0) throw StepFailure("layout", "Failed to create directories: ${mkdirRes.stderr}")
     }
 
@@ -157,7 +168,7 @@ class RemoteWorkspaceProvisioner(
         readBack<ConfigurationSnapshot>("$tmp/config.json")
         readBack<TargetDevice>("$tmp/$DEVICE_FILE", DeviceJson)
         LAYOUT_DIRS.map { "$tmp/$it" }.forEach { dir ->
-            if (run(cwd, "test", "-d", dir).exitCode != 0) {
+            if (run(cwd, TestCommand(directory = dir)).exitCode != 0) {
                 throw StepFailure("validate", "Missing layout directory: $dir")
             }
         }
@@ -189,15 +200,6 @@ class RemoteWorkspaceProvisioner(
         if (failure != null) throw StepFailure("validate", failure)
     }
 
-    private suspend fun run(workingDirectory: String, toolId: String, vararg arguments: String): ToolExecutionResponse =
-        run(workingDirectory, toolId, arguments.toList())
-
-    private suspend fun run(workingDirectory: String, toolId: String, arguments: List<String>): ToolExecutionResponse =
-        transport.execute(
-            ToolExecutionRequest(
-                toolId = toolId,
-                arguments = arguments,
-                workingDirectory = workingDirectory,
-            ),
-        )
+    private suspend fun run(workingDirectory: String, command: PureToolCommand<*>): CommandExecutionResult =
+        toolRun.executeRaw(command, CommandRunOptions(workingDirectory = workingDirectory))
 }

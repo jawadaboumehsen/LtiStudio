@@ -65,6 +65,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AssembleStageEditorTest {
@@ -197,7 +199,7 @@ class AssembleStageEditorTest {
             stores,
         )
         runner.job("ws", "Edit") { report(LogLevel.INF, "found 3") }
-        assertFailsWith<RefusalException> { runner.job("ws", "Write") { run("cp", "/ws/a") } }
+        assertFailsWith<RefusalException> { runner.job("ws", "Write") { run(CpCommand(paths = listOf("/ws/a"))) } }
         val lines = runner.log.lines.value.map { "${it.level} ${it.text}" }
         assertEquals(
             listOf("INF Edit: started in ws", "INF found 3", "OK Edit: done", "INF Write: started in ws"),
@@ -246,9 +248,9 @@ class AssembleStageEditorTest {
         val service = Service { ToolResult(0, "", "") }
         val runner = WorkbenchRunner(Workspaces, service, stores, stores, stores)
 
-        runner.read("ws") { run("ls") }
+        runner.read("ws") { run(CatCommand(files = listOf("/ws/a"))) }
         assertFalse(service.ran.last().exclusive)
-        runner.job("ws", "Edit") { run("ls") }
+        runner.job("ws", "Edit") { run(CatCommand(files = listOf("/ws/a"))) }
         assertTrue(service.ran.last().exclusive)
     }
 
@@ -261,7 +263,9 @@ class AssembleStageEditorTest {
         } as RunRepository
         val runner = WorkbenchRunner(Workspaces, service, stores, stores, stores, runs)
 
-        val refused = assertFailsWith<RefusalException> { runner.read("ws") { run("ls") } }
+        val refused = assertFailsWith<RefusalException> {
+            runner.read("ws") { run(CatCommand(files = listOf("/ws/a"))) }
+        }
 
         assertEquals(RefusalCatalog.BUILD_RUNNING, refused.refusal.cause)
         assertTrue(service.ran.isEmpty())

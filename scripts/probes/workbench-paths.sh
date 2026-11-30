@@ -14,9 +14,13 @@ bad() { echo "FAIL $1"; fail=1; }
 src=core/domain/src/commonMain/kotlin/org/ide/lti/core/domain
 [ -d "$src" ] || src="$(dirname "$0")/../../$src"
 
+toolcmd=tool/command/src/commonMain/kotlin/io/ltirom/tooling/operations
+[ -d "$toolcmd" ] || toolcmd="$(dirname "$0")/../../$toolcmd"
+
 # A bare `mv -f` onto a final path moves into a linked folder; the split's move into its own folder is the exception.
 found=$(grep -n -e '"mv", "-f",' -e 'mv -f' "$src"/workbench/*.kt "$src"/pipeline/toolkit/ArchiveBrowser.kt \
-  "$src"/workspace/FirmwareArchives.kt "$src"/usecase/publish/PublishReleaseUseCase.kt |
+  "$src"/workspace/FirmwareArchives.kt "$src"/usecase/publish/PublishReleaseUseCase.kt \
+  "$toolcmd"/WorkbenchOperations.kt "$toolcmd"/ImageAndDeviceOperations.kt |
   grep -v -e '"-T"' -e 'mv -f -T' -e 'mv -f \\"$1\\"/\* \\"$2\\"')
 [ -z "$found" ] && ok "source: every mv -f publishes with -T" || { bad "source: mv without -T"; echo "$found"; }
 grep -q 'mv -T "${.\$.}p" "${.\$.}k"' "$src/pipeline/toolkit/ArchiveBrowser.kt" &&
@@ -29,11 +33,11 @@ for f in usecase/publish/PublishReleaseUseCase.kt workspace/FirmwareArchives.kt;
   grep -q '\.requireNoLinkInWorkspace(ws)\|port.requireNoLinkInWorkspace(ws)' "$src/$f" &&
     ok "source: $f checks for links" || bad "source: $f lost its link check"
 done
-grep -q 'mv -T ' "${src%core/domain/src/*}core/data/src/desktopMain/kotlin/org/ide/lti/core/data/tools/ToolSettingsFile.kt" &&
+grep -q 'mv -T ' "$toolcmd/ToolStoreLifecycleOperations.kt" &&
   ok "source: tool settings publish with -T" || bad "source: tool settings mv without -T"
 [ "$(grep -c 'check(scan.exitCode == 0)' "$src/ports/WorkspaceLinks.kt" "$src/workbench/WorkbenchRunner.kt" | awk -F: '{ s += $2 } END { print s + 0 }')" = 2 ] &&
   ok "source: a failed link scan stops the work" || bad "source: a link scan ignores its exit code"
-grep -q 'g=$(realpath -m' "$src/workbench/WorkbenchRunner.kt" &&
+grep -q 'g=$(realpath -m' "$toolcmd/WorkbenchOperations.kt" &&
   ok "source: the permitted base is judged too" || bad "source: the base check is gone"
 n=$(grep -c 'checkLinks = false' "$src"/workbench/*.kt | awk -F: '{ s += $2 } END { print s + 0 }')
 [ "$n" = 1 ] && ok "source: only Disk usage skips the link check" || bad "source: $n jobs skip the link check"

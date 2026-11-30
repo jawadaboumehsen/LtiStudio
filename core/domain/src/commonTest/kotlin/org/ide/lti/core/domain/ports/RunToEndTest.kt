@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.ports
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ProjectScript
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
@@ -19,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
 
 class RunToEndTest {
     private val ws = Workspace("ws", "ws", "/tmp/ws", linuxPath = "/tmp/ws")
@@ -26,7 +29,7 @@ class RunToEndTest {
     @Test
     fun aReadThatFailsStopsTheCommand() = runTest {
         val port = Port(flow { throw IllegalStateException("connection lost") })
-        assertFailsWith<IllegalStateException> { port.runToEnd(ws, "sh", listOf("-c", "work")) }
+        assertFailsWith<IllegalStateException> { port.runToEnd(ws, ProjectScript.run(ToolPath("/tmp/work.sh"))) }
         assertTrue(port.cancelled, "the job lock is released next: the command must not go on behind it")
     }
 
@@ -39,7 +42,7 @@ class RunToEndTest {
                 emit(StepEvent.Finished(0))
             },
         )
-        val failure = assertFailsWith<IllegalStateException> { port.runToEnd(ws, "find", listOf("/")) }
+        val failure = assertFailsWith<IllegalStateException> { port.runToEnd(ws, FindCommand(rootPath = "/")) }
         assertContains(failure.message.orEmpty(), "not kept")
         assertTrue(port.cancelled)
     }

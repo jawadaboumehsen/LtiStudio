@@ -32,6 +32,8 @@ import org.ide.lti.core.domain.tools.ResolvedSource
 import org.ide.lti.core.domain.tools.ToolError
 import org.ide.lti.core.domain.tools.ToolInventory
 import org.ide.lti.core.domain.tools.ToolManager
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 class ToolsStage(private val toolManager: ToolManager? = null) : CheckStage {
     override val stage: SetupStepStage = SetupStepStage.TOOLCHAIN_COMPILATION
@@ -141,9 +143,9 @@ class ToolsStage(private val toolManager: ToolManager? = null) : CheckStage {
                 } else {
                     legacyPath
                 }
-                val checkX = ctx.readOnlyCommands.execute(distro, listOf("test", "-x", legacyPath))
-                val checkF = ctx.readOnlyCommands.execute(distro, listOf("test", "-f", legacyPath))
-                val checkCurrX = ctx.readOnlyCommands.execute(distro, listOf("test", "-x", currentPath))
+                val checkX = ctx.readOnlyCommands.execute(distro, TestCommand(executable = legacyPath))
+                val checkF = ctx.readOnlyCommands.execute(distro, TestCommand(regularFile = legacyPath))
+                val checkCurrX = ctx.readOnlyCommands.execute(distro, TestCommand(executable = currentPath))
                 val fileExists = checkX.exitCode == 0 || checkF.exitCode == 0 || checkCurrX.exitCode == 0
                 val ready = isPublished || fileExists
                 if (!ready) {
@@ -167,10 +169,10 @@ class ToolsStage(private val toolManager: ToolManager? = null) : CheckStage {
             val output = group.outputs.firstOrNull() ?: continue
             val toolId = output.toolId
             val filePath = "$binDir/$toolId"
-            val checkF = ctx.readOnlyCommands.execute(distro, listOf("test", "-f", filePath))
-            val checkX = ctx.readOnlyCommands.execute(distro, listOf("test", "-x", filePath))
+            val checkF = ctx.readOnlyCommands.execute(distro, TestCommand(regularFile = filePath))
+            val checkX = ctx.readOnlyCommands.execute(distro, TestCommand(executable = filePath))
             if (checkF.exitCode == 0 || checkX.exitCode == 0) {
-                val shaRes = ctx.readOnlyCommands.execute(distro, listOf("sha256sum", filePath))
+                val shaRes = ctx.readOnlyCommands.execute(distro, Sha256sumCommand(files = listOf(filePath)))
                 val stdout = shaRes.output.trim()
                 val actualSha = stdout.substringBefore(' ').trim()
                 if (actualSha.isNotBlank() && actualSha != pinnedVer.sha256) {

@@ -9,8 +9,9 @@
  */
 package org.ide.lti.core.domain.ports
 
-import org.ide.lti.core.model.run.StepCommand
+import io.ltirom.tooling.core.toStep
 import org.ide.lti.core.model.workspace.Workspace
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
 
 /**
  * The first link among the folders and files the app itself makes in [ws], or null. Anything that clears or writes
@@ -20,7 +21,13 @@ import org.ide.lti.core.model.workspace.Workspace
  */
 suspend fun PipelineExecutionPort.linkInWorkspace(ws: Workspace): String? {
     val root = ws.linuxPath ?: return null
-    val scan = execute(ws, StepCommand("find", linkScanArgs(root), root))
+    val scan = execute(
+        ws,
+        FindCommand(
+            rootPath = root,
+            expression = linkScanExpr(root),
+        ).toStep(root),
+    )
     check(scan.exitCode == 0) { "The workspace could not be checked for links: ${scan.stderr.trim()}" }
     return scan.stdout.lineSequence().firstOrNull(String::isNotBlank)
 }
@@ -33,8 +40,7 @@ suspend fun PipelineExecutionPort.requireNoLinkInWorkspace(ws: Workspace) {
 }
 
 /** Three levels: `out/images/system.img`, `work/configs/fs_config-system`; firmware starts at `work/system/bin`. */
-private fun linkScanArgs(root: String): List<String> = listOf(
-    root,
+private fun linkScanExpr(root: String): List<String> = listOf(
     "-maxdepth",
     "3",
     "(",

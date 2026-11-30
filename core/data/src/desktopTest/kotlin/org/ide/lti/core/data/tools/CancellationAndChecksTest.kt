@@ -10,6 +10,7 @@
 package org.ide.lti.core.data.tools
 
 import io.ltirom.tooling.core.RemoteCancellationUnconfirmedException
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunCancelResponse
 import io.ltirom.tooling.core.remote.RunHandle
@@ -22,6 +23,8 @@ import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import io.ltirom.tooling.core.remote.ToolListResult
 import io.ltirom.tooling.core.remote.WslServerInfo
+import io.ltirom.tooling.operations.ToolBuild
+import io.ltirom.tooling.operations.ToolStoreOps
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -88,7 +91,9 @@ class CancellationAndChecksTest {
     @Test
     fun `cancelling the caller still delivers the stop request to the service and waits for it`() = runTest {
         val transport = SlowCancelTransport(runFinishesAfterCancel = true)
-        val collecting = launch { RemoteCommandRunner(transport).stream("cmake --build out").toList() }
+        val collecting = launch {
+            RemoteCommandRunner(transport).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
+        }
         transport.attached.await()
 
         collecting.cancelAndJoin()
@@ -105,8 +110,9 @@ class CancellationAndChecksTest {
         val collecting =
             launch {
                 failure =
-                    runCatching { RemoteCommandRunner(transport).stream("cmake --build out").toList() }
-                        .exceptionOrNull()
+                    runCatching {
+                        RemoteCommandRunner(transport).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
+                    }.exceptionOrNull()
             }
         transport.attached.await()
 
@@ -130,7 +136,7 @@ class CancellationAndChecksTest {
         val script =
             File.createTempFile("pkgcheck", ".sh").apply {
                 deleteOnExit()
-                writeText("PATH='$dir':\"\$PATH\"\n" + KotlinStoreLayout.buildPackageCheck(pkg) + "\n")
+                writeText("PATH='$dir':\"\$PATH\"\n" + ToolStoreOps.checkPackageInstalled(pkg).script() + "\n")
             }
         val process = ProcessBuilder("sh", script.absolutePath).redirectErrorStream(true).start()
         process.inputStream.readBytes()

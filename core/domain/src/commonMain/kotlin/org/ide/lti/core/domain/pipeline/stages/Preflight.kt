@@ -161,7 +161,7 @@ class Preflight(
             when (next) {
                 is PipelineStep.Tool -> {
                     val key = checkNotNull(next.resultKey)
-                    val result = tryRun(next.command.toolId, *next.command.args.toTypedArray())
+                    val result = tryRun(next.command)
                     values[key] = result.stdout.trim()
                     values[RuntimeKeys.exitOf(key)] = result.exitCode.toString()
                 }

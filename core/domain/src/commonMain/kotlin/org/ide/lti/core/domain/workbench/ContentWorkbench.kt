@@ -9,6 +9,11 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ApkInspectorOps
+import io.ltirom.tooling.operations.ContentOps
+import io.ltirom.tooling.operations.Partition
+import io.ltirom.tooling.operations.WorkbenchOps
 import org.ide.lti.core.domain.pipeline.text.SidecarEditor
 import org.ide.lti.core.domain.pipeline.toolkit.ApexPatchResult
 import org.ide.lti.core.domain.pipeline.toolkit.ApkPatchResult
@@ -24,6 +29,16 @@ import org.ide.lti.core.domain.pipeline.toolkit.OmcDecode
 import org.ide.lti.core.domain.pipeline.toolkit.OmcInfo
 import org.ide.lti.core.domain.pipeline.toolkit.Refusal
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalException
+import io.ltirom.tooling.adapters.apktool.BCommand as ApktoolBCommand
+import io.ltirom.tooling.adapters.apktool.DCommand as ApktoolDCommand
+import io.ltirom.tooling.adapters.apktool.IfCommandCommand as ApktoolIfCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.fsckerofs.ExecuteCommand as FsckErofsCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sevenzz.ExtractCommand as SevenZzExtractCommand
+import io.ltirom.tooling.adapters.signapk.ExecuteCommand as SignapkCommand
+import io.ltirom.tooling.adapters.unzip.ExecuteCommand as UnzipCommand
+import io.ltirom.tooling.adapters.zipalign.AlignCommand as ZipalignCommand
 
 /**
  * Tools over the assembled `work/` tree (FR-016, FR-028..FR-033). Every change backs up what it replaces first
@@ -36,8 +51,7 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
      * shell's message (`sh: 3: Syntax error: …`), or null when it parses.
      */
     suspend fun checkScript(workspaceId: String, content: String): String? = runner.read(workspaceId) {
-        val result = tryRun("sh", "-c", "printf '%s' \"\$1\" | sh -n", "sh", content)
-        if (result.exitCode == 0) null else result.stderr.ifBlank { result.stdout }.trim().ifEmpty { "sh -n failed" }
+        run(ContentOps.checkShellSyntax(content))
     }
 
     /**
@@ -61,7 +75,7 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
             }
         }
         val target = file?.removePrefix("work/").orEmpty()
-        val results = sh(DEODEX_SCRIPT, abs("work"), scope.name, target).lines().mapNotNull { line ->
+        val results = run(ContentOps.deodexScan(ToolPath(abs("work")), scope.name, target)).lines().mapNotNull { line ->
             val f = line.split('\t').takeIf { it.size == DEODEX_FIELDS } ?: return@mapNotNull null
             val result = if (f[0] == STALE) {
                 staleResult(f[1], f[2], f[STALE_FILES].split(' ').filter(String::isNotEmpty), dryRun, keepPrecompiled)
@@ -105,7 +119,11 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
                 // An app's oat/ folder is its own: it goes whole; a framework jar's files sit among the others'.
                 val app = !pkg.contains("/framework/")
                 val items = if (app) listOf("work/${pkg.substringBeforeLast('/')}/oat") else stale.map { "work/$it" }
-                val points = items.map { item -> backup(TOOL, item).also { run("rm", "-rf", "--", abs(item)) } }
+                val points = items.map { item ->
+                    backup(TOOL, item).also {
+                        run(RmCommand(recursiveForce = true, endOfOptions = true, paths = listOf(abs(item))))
+                    }
+                }
                 "$reason; removed ${stale.size} stale precompiled file(s) (restore point ${points.joinToString {
                     it.id
                 }})"
@@ -118,8 +136,17 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
         requireInWork(path)
         val out = decodedDir(path)
         val framework = "work/system/system/framework/framework-res.apk"
-        if (exists(framework)) tryRun("apktool", "if", "-p", abs(FRAMEWORK_DIR), abs(framework))
-        val result = tryRun("apktool", "d", "-f", "-p", abs(FRAMEWORK_DIR), "-o", abs(out), abs(path))
+        if (exists(framework)) {
+            tryRun(ApktoolIfCommand(framePath = ToolPath(abs(FRAMEWORK_DIR)), apkFile = ToolPath(abs(framework))))
+        }
+        val result = tryRun(
+            ApktoolDCommand(
+                force = true,
+                framePath = ToolPath(abs(FRAMEWORK_DIR)),
+                output = ToolPath(abs(out)),
+                apkFile = ToolPath(abs(path)),
+            ),
+        )
         if (result.exitCode != 0) {
             throw RefusalException(
                 Refusal(
@@ -145,26 +172,42 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
                 throw RefusalException(Refusal("The package is not decoded.", path, "Decode it first."))
             }
             val built = "$decoded.built"
-            run("apktool", "b", "-f", "-p", abs(FRAMEWORK_DIR), "-o", abs(built), abs(decoded))
+            run(
+                ApktoolBCommand(
+                    force = true,
+                    framePath = ToolPath(abs(FRAMEWORK_DIR)),
+                    output = ToolPath(abs(built)),
+                    apkDir = ToolPath(abs(decoded)),
+                ),
+            )
             val output = if (path.endsWith(".apk")) {
-                run("zipalign", "-p", "-f", "4", abs(built), abs("$built.aligned"))
                 run(
-                    "signapk",
-                    abs("$platformKeyRef.x509.pem"),
-                    abs("$platformKeyRef.pk8"),
-                    abs("$built.aligned"),
-                    abs("$built.signed"),
+                    ZipalignCommand(
+                        pageAlign = true,
+                        overwrite = true,
+                        alignment = 4,
+                        infile = ToolPath(abs(built)),
+                        outfile = ToolPath(abs("$built.aligned")),
+                    ),
+                )
+                run(
+                    SignapkCommand(
+                        positionalArgs = listOf(
+                            abs("$platformKeyRef.x509.pem"),
+                            abs("$platformKeyRef.pk8"),
+                            abs("$built.aligned"),
+                            abs("$built.signed"),
+                        ),
+                    ),
                 )
                 "$built.signed"
             } else {
                 built
             }
-            run("unzip", "-tq", abs(output))
+            run(UnzipCommand(testQuiet = true, archive = abs(output)))
             // Code kept only in oat/vdex (no classes.dex) would be lost: oat is removed below, as it no longer fits.
-            val hasDex = tryRun("sh", "-c", "unzip -Z1 \"$1\" | grep -qE '^classes[0-9]*\\.dex$'", "sh", abs(output))
-            if (hasDex.exitCode != 0 && tryRun("sh", "-c", "ls \"$(dirname \"$1\")\"/oat/*/*.*dex", "sh", abs(path))
-                    .exitCode == 0
-            ) {
+            val hasDex = run(ApkInspectorOps.hasClassesDex(ToolPath(abs(output))))
+            if (!hasDex && run(ApkInspectorOps.hasOatDex(ToolPath(abs(path))))) {
                 throw RefusalException(
                     Refusal(
                         "Its code is only in the oat folder next to it; the rebuilt package has none.",
@@ -178,17 +221,11 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
             // A new file of its own next to the original (mktemp never opens an existing name, so no link there is
             // followed), then renamed over it: a cut-off copy never leaves the package half written.
             // mktemp makes it 0600: it takes the original's mode before the rename.
-            sh(
-                "t=$(mktemp \"$(dirname \"$1\")/.rebuild.XXXXXX\") && " +
-                    "{ cp -- \"$2\" \"\$t\" && chmod --reference=\"$1\" \"\$t\" && mv -f -T -- \"\$t\" \"$1\"; } " +
-                    "|| { rm -f -- \"\$t\"; exit 1; }",
-                abs(path),
-                abs(output),
-            )
+            run(WorkbenchOps.replaceFileAtomically(ToolPath(abs(path)), ToolPath(abs(output))))
             // Each precompiled file or profile that goes gets its own restore point, as Deodex does.
-            sh(STALE_COMPANIONS_SCRIPT, abs(path), "list").lines().filter { it.isNotBlank() }
+            run(Partition.cleanStaleCompanions(ToolPath(abs(path)), remove = false))
                 .forEach { backup(TOOL, it.removePrefix("$root/")) }
-            sh(STALE_COMPANIONS_SCRIPT, abs(path), "remove")
+            run(Partition.cleanStaleCompanions(ToolPath(abs(path)), remove = true))
             ApkPatchResult(file = path, status = "Rebuilt", restorePointId = point.id)
         }
 
@@ -219,17 +256,36 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
         requireInWork(systemDest)
         require(!library.startsWith("/") && ".." !in library.split('/')) { "The library is a path inside the APEX." }
         val tmp = "workbench/apex/${apex.substringAfterLast('/')}"
-        sh("rm -rf \"$1\" && mkdir -p \"$1\"", abs(tmp))
-        run("unzip", "-o", abs(apex), "apex_payload.img", "-d", abs(tmp))
-        val extract = tryRun("7zz", "x", "-y", "-o${abs("$tmp/payload")}", abs("$tmp/apex_payload.img"), library)
+        run(WorkbenchOps.cleanMkdir(ToolPath(abs(tmp))))
+        run(
+            UnzipCommand(
+                overwrite = true,
+                archive = abs(apex),
+                members = listOf("apex_payload.img"),
+                directory = abs(tmp),
+            ),
+        )
+        val extract = tryRun(
+            SevenZzExtractCommand(
+                yes = true,
+                outputDir = abs("$tmp/payload"),
+                archive = abs("$tmp/apex_payload.img"),
+                files = listOf(library),
+            ),
+        )
         if (extract.exitCode != 0) {
-            run("fsck.erofs", "--extract=${abs("$tmp/payload")}", abs("$tmp/apex_payload.img"))
+            run(
+                FsckErofsCommand(
+                    extract = "=${abs("$tmp/payload")}",
+                    positionalArgs = listOf(abs("$tmp/apex_payload.img")),
+                ),
+            )
         }
         val lib = "$tmp/payload/$library"
         if (!exists(lib) || !folderResolvesInside(lib, "$tmp/payload")) {
             throw RefusalException(Refusal("The library is not in this APEX.", library, "Check the library path."))
         }
-        val state = sh(HEXPATCH_SCRIPT, abs(lib), find, replace, abs("$lib.patched")).trim()
+        val state = run(ContentOps.hexPatch(ToolPath(abs(lib)), find, replace, ToolPath(abs("$lib.patched"))))
         if (state == "notfound") {
             throw RefusalException(
                 Refusal(
@@ -243,12 +299,7 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
         requireResolvedInWork(this, systemDest)
         val point = backup(TOOL, systemDest)
         // Moved in whole from the same disk: a stopped job leaves the old library, never part of a new one.
-        sh(
-            "mkdir -p \"$(dirname \"$2\")\" && { [ ! -f \"$2\" ] || chmod --reference=\"$2\" \"$1\"; } && " +
-                "mv -f -T \"$1\" \"$2\"",
-            abs("$lib.patched"),
-            abs(systemDest),
-        )
+        run(WorkbenchOps.moveFilePreservingMode(ToolPath(abs("$lib.patched")), ToolPath(abs(systemDest))))
         addSidecars(this, systemDest)
         ApexPatchResult(
             apex,
@@ -290,14 +341,13 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
     /** Samsung region/carrier data of the work tree in readable form (FR-032); encrypted CSC files are refused. */
     suspend fun samsungCsc(workspaceId: String): OmcInfo = runner.read(workspaceId) {
         suspend fun find(name: String) = run(
-            "find",
-            abs("work"),
-            "-name",
-            name,
-            "-type",
-            "f",
-            "-print",
-            "-quit",
+            FindCommand(
+                rootPath = abs("work"),
+                name = name,
+                entryType = "f",
+                printMatches = true,
+                quit = true,
+            ),
         ).trim().ifEmpty { null }
         val salesCode = find("sales_code.dat")
         val customer = find("customer.xml")
@@ -325,14 +375,8 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
         workspaceId,
     ) {
         partitions.filter { exists("work/$it") }.map { p ->
-            val paths = run(
-                "find",
-                abs("work/$p"),
-                "-mindepth",
-                "1",
-                "-printf",
-                "%P\\n",
-            ).lines().filter { it.isNotBlank() }
+            val paths = run(FindCommand(rootPath = abs("work/$p"), mindepth = "1", printfFormat = "%P\\n"))
+                .lines().filter { it.isNotBlank() }
             CoverageGate.check(
                 p,
                 paths,
@@ -370,15 +414,7 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
 
     /** Before a write: [path] with every link resolved (a link in work/ to a file outside) must stay in work/. */
     private suspend fun requireResolvedInWork(job: WorkbenchRunner.Job, path: String) {
-        val inside = job.tryRun(
-            "sh",
-            "-c",
-            "r=$(realpath -m -- \"$1\") && w=$(realpath -- \"$2\") && case \"\$r\" in \"\$w\"/*) ;; *) exit 1;; esac",
-            "sh",
-            job.abs(path),
-            job.abs("work"),
-        )
-        if (inside.exitCode != 0) {
+        if (!job.run(WorkbenchOps.resolvedInWork(ToolPath(job.abs(path)), ToolPath(job.abs("work"))))) {
             throw RefusalException(
                 Refusal("It is a link to a file outside the work tree.", path, "Pick the file the link points to."),
             )
@@ -400,70 +436,8 @@ class ContentWorkbench(private val runner: WorkbenchRunner) {
         private const val HEX_DIGITS = "0123456789abcdef"
         private const val DECODED_HASH_BYTES = 6
         private const val STALE = "Stale"
-
-        /**
-         * `$1` a rebuilt package, `$2` `list` or `remove`: its precompiled files and profiles, which no longer fit it.
-         * A folder of its own loses its whole oat/; in a shared folder (framework/) only this package's files go,
-         * never a sibling's.
-         */
-        private const val STALE_COMPANIONS_SCRIPT = """
-d=${'$'}(dirname "$1"); b=${'$'}(basename "$1"); n=${'$'}{b%.*}; mode="$2"
-act() { if [ "${'$'}mode" = list ]; then printf '%s\n' "${'$'}1"; else rm -rf -- "${'$'}1"; fi; }
-if [ -z "${'$'}(find "${'$'}d" -maxdepth 1 -type f \( -name '*.apk' -o -name '*.jar' \) ! -name "${'$'}b" | head -n 1)" ]; then
-  [ -e "${'$'}d/oat" ] && act "${'$'}d/oat"
-  find "${'$'}d" -maxdepth 1 \( -name '*.prof' -o -name '*.bprof' \) | while IFS= read -r t; do act "${'$'}t"; done
-else
-  for t in "${'$'}d"/oat/*/"${'$'}n".odex "${'$'}d"/oat/*/"${'$'}n".vdex "${'$'}d"/oat/*/"${'$'}n".art \
-    "${'$'}d/${'$'}n.prof" "${'$'}d/${'$'}b.prof" "${'$'}d/${'$'}n.bprof" "${'$'}d/${'$'}b.bprof"; do
-    [ -e "${'$'}t" ] && act "${'$'}t"
-  done
-fi
-exit 0"""
-
-        /**
-         * `$1` work/, `$2` the scope, `$3` the file for FILE. One line per package: status, its path under work/,
-         * reason, and its precompiled files (oat/<arch>/<name>.odex|vdex|art, and a framework jar's boot image
-         * files) space-separated. A VDEX's version is its bytes 4 to 7.
-         */
-        private const val DEODEX_SCRIPT = """
-cd "$1" || exit 1
-case "$2" in
-  SERVICES) find . -type f -path '*/framework/services.jar' ;;
-  FRAMEWORK) find . -type f -path '*/framework/*' ! -path '*/framework/*/*' \( -name '*.jar' -o -name '*.apk' \) ;;
-  APPS) find . -mindepth 3 -maxdepth 6 -type f -name '*.apk' -path '*app/*' ;;
-  FILE) echo "./$3" ;;
-esac | sort | while read -r f; do
-  f=${'$'}{f#./}; dir=${'$'}{f%/*}; base=${'$'}{f##*/}; name=${'$'}{base%.*}
-  pre=${'$'}(ls -d "${'$'}dir"/oat/*/"${'$'}name".odex "${'$'}dir"/oat/*/"${'$'}name".vdex "${'$'}dir"/oat/*/"${'$'}name".art "${'$'}dir"/boot-"${'$'}name".vdex "${'$'}dir"/*/boot-"${'$'}name".vdex 2>/dev/null | tr '\n' ' ')
-  vdex=${'$'}(ls "${'$'}dir"/oat/*/"${'$'}name".vdex "${'$'}dir"/boot-"${'$'}name".vdex "${'$'}dir"/*/boot-"${'$'}name".vdex 2>/dev/null | head -n1)
-  if unzip -l "${'$'}f" 2>/dev/null | grep -q ' classes[0-9]*\.dex${'$'}'; then
-    if [ -n "${'$'}pre" ]; then printf 'Stale\t%s\tdex is in the package\t%s\n' "${'$'}f" "${'$'}pre"
-    else printf 'AlreadyDone\t%s\tdex is in the package\t\n' "${'$'}f"; fi
-  elif [ -n "${'$'}vdex" ]; then
-    v=${'$'}(head -c 8 "${'$'}vdex" | tail -c 4 | tr -d '\000')
-    printf 'Failed\t%s\tthe code is only in %s (VDEX %s); extracting it needs vdexExtractor, which is not installed\t\n' "${'$'}f" "${'$'}vdex" "${'$'}v"
-  else
-    printf 'NoCompanion\t%s\tno dex in the package and no VDEX beside it (resources only)\t\n' "${'$'}f"
-  fi
-done"""
         private const val DEODEX_FIELDS = 4
         private const val STALE_FILES = 3
-
-        /**
-         * `$1` library, `$2` find hex (`.` = any digit), `$3` replace hex, `$4` output; the match must start on a
-         * byte. Prints notfound or patched: without the pattern there is no location to prove an earlier patch at
-         * (replacement bytes elsewhere prove nothing), so it is never reported as already patched.
-         */
-        private const val HEXPATCH_SCRIPT = """
-hex=${'$'}(xxd -p "$1" | tr -d '\n')
-# A space after each byte: a match can only start on a byte, and one at an odd digit cannot hide a later true one.
-m=${'$'}(printf '%s' "${'$'}hex" | sed 's/../& /g' | grep -ob "${'$'}(printf '%s' "$2" | sed 's/../& /g')" | head -n1)
-if [ -z "${'$'}m" ]; then
-  echo notfound
-  exit 0
-fi
-printf '%s' "${'$'}hex" | awk -v o="${'$'}((${'$'}{m%%:*} / 3 * 2))" -v r="$3" '{ printf "%s%s%s", substr(${'$'}0, 1, o), r, substr(${'$'}0, o + length(r) + 1) }' | xxd -r -p > "$4"
-echo patched"""
 
         /** Changed lines at the same position, as `L<n>: - old | + new`. */
         internal fun lineChanges(old: String, new: String): List<String> {

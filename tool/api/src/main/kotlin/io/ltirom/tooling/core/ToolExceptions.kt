@@ -43,6 +43,14 @@ class ToolExitException(
     message: String,
 ) : ToolingException(message)
 
+class ToolOperationExitException(
+    val operationTool: String,
+    val exitCode: Int,
+    val stdout: String,
+    val stderr: String,
+    message: String = "Operation '$operationTool' exited with code $exitCode: ${stderr.ifBlank { stdout }}",
+) : ToolingException(message)
+
 class ToolParseException(
     val toolId: ToolId,
     val rawOutput: String,

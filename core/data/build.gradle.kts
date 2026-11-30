@@ -28,6 +28,7 @@ kotlin {
         desktopMain.dependencies {
             implementation(projects.tool.api)
             implementation(projects.tool.client)
+            implementation(projects.tool.command)
             implementation(projects.sdk.patchModRuntime)
         }
 

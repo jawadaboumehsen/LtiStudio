@@ -9,10 +9,13 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ToolStore
+import io.ltirom.tooling.operations.ToolStoreOutputSpec
+import io.ltirom.tooling.operations.ToolStoreRawVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.ide.lti.core.domain.setup.RecipeConfig
 import org.ide.lti.core.domain.setup.ToolGroup
 import org.ide.lti.core.domain.setup.ToolGroupCatalog
@@ -237,147 +240,6 @@ object KotlinStoreLayout {
         is RecipeConfig.AospCMake -> "aosp_cmake"
     }
 
-    fun buildPublishScript(groupDir: String, targetDir: String, outDir: String, workDir: String? = null): String =
-        buildString {
-            val qGroup = shellQuote(groupDir)
-            val qTarget = shellQuote(targetDir)
-            val qOut = shellQuote(outDir)
-            appendLine("set -e")
-            appendLine("mkdir -p $qGroup")
-            if (workDir != null) {
-                val qOld = shellQuote("$workDir/old")
-                val targetTmp = "$targetDir.tmp"
-                val qTargetTmp = shellQuote(targetTmp)
-                appendLine("ver_name=\$(basename $qTarget)")
-                appendLine("is_current=0")
-                appendLine("cur_link=\$(readlink $qGroup/current 2>/dev/null || echo '')")
-                appendLine(
-                    "if [ \"\$cur_link\" = \"\$ver_name\" ] || [ \"\$cur_link\" = $qTarget ] || " +
-                        "[ \"\$(realpath $qGroup/current 2>/dev/null)\" = " +
-                        "\"\$(realpath $qTarget 2>/dev/null)\" ]; then",
-                )
-                appendLine("  is_current=1")
-                appendLine("fi")
-                appendLine(
-                    "trap 'status=\$?; if [ \$status -ne 0 ]; then if [ ! -d $qTarget ] && [ -d $qOld ]; then " +
-                        "mv -T $qOld $qTarget 2>/dev/null || true; fi; if [ -d $qTarget ] && " +
-                        "[ \"\$is_current\" = \"1\" ]; then ln -sfn \"\$ver_name\" $qGroup/current.tmp && " +
-                        "mv -T $qGroup/current.tmp $qGroup/current 2>/dev/null || true; fi; fi' EXIT",
-                )
-                appendLine("mv -T $qOut $qTargetTmp")
-                appendLine("if [ \"\$is_current\" = \"1\" ]; then")
-                appendLine("  ln -sfn \"\$(basename $qTargetTmp)\" $qGroup/current.tmp")
-                appendLine("  mv -T $qGroup/current.tmp $qGroup/current")
-                appendLine("fi")
-                appendLine("if [ -e $qTarget ] || [ -L $qTarget ]; then")
-                appendLine("  mv -T $qTarget $qOld")
-                appendLine("fi")
-                appendLine("mv -T $qTargetTmp $qTarget")
-                appendLine("if [ \"\$is_current\" = \"1\" ]; then")
-                appendLine("  ln -sfn \"\$ver_name\" $qGroup/current.tmp")
-                appendLine("  mv -T $qGroup/current.tmp $qGroup/current")
-                appendLine("fi")
-                appendLine("trap - EXIT")
-            } else {
-                appendLine("if [ -e $qTarget ] || [ -L $qTarget ]; then exit 3; fi")
-                // -n prevents replacing an immutable version if another publication wins the race.
-                appendLine("mv -T -n $qOut $qTarget")
-                appendLine("if [ -e $qOut ]; then exit 3; fi")
-            }
-        }
-
-    fun buildSwitchScript(
-        qTargetVerDir: String,
-        groupDir: String,
-        qVersionId: String,
-        checkOuts: String,
-        groupDef: ToolGroup?,
-        toolsDDir: String = "~/.ltirom/tools.d",
-    ): String = buildString {
-        val qGroupDir = shellQuote(groupDir)
-        appendLine("set -e")
-        appendLine("if [ ! -d $qTargetVerDir ] || [ -L $qTargetVerDir ]; then exit 1; fi")
-        appendLine("real=\$(realpath -m $qTargetVerDir 2>/dev/null || echo '')")
-        appendLine("case \"\$real\" in")
-        appendLine("  $qGroupDir/*) ;;")
-        appendLine("  *) exit 3 ;;")
-        appendLine("esac")
-        appendLine("if ! ($checkOuts); then exit 4; fi")
-        appendLine("mkdir -p $toolsDDir")
-        if (groupDef != null) {
-            for (out in groupDef.outputs) {
-                val toolPath = "$groupDir/current/${out.file}"
-                val manifestJson =
-                    buildJsonObject {
-                        put("name", out.toolId)
-                        put("executable", toolPath)
-                        put("owner", "ltirom-tools")
-                    }.toString()
-                val qOutJson = shellQuote(out.toolId + ".json")
-                appendLine("cat << 'EOF' > $toolsDDir/$qOutJson.tmp.\$\$")
-                appendLine(manifestJson)
-                appendLine("EOF")
-            }
-        }
-        // The link is the one thing that makes a version active, and the manifests point through it. If anything
-        // after the swap fails, the previous target is put back: a failed switch leaves the old version active.
-        appendLine("prev=\$(readlink $qGroupDir/current 2>/dev/null || echo '')")
-        appendLine("swapped=")
-        appendLine(
-            "restore() { status=\$?; if [ \$status -ne 0 ] && [ -n \"\$swapped\" ]; then " +
-                "if [ -n \"\$prev\" ]; then ln -sfn \"\$prev\" $qGroupDir/current.tmp && " +
-                "mv -T $qGroupDir/current.tmp $qGroupDir/current; else rm -f $qGroupDir/current; fi; fi; " +
-                // Only this run's own staging files: other groups switch concurrently under their own locks.
-                "rm -f $toolsDDir/*.tmp.\$\$ 2>/dev/null; exit \$status; }",
-        )
-        appendLine("trap restore EXIT")
-        appendLine("ln -sfn $qVersionId $qGroupDir/current.tmp")
-        appendLine("mv -T $qGroupDir/current.tmp $qGroupDir/current")
-        appendLine("swapped=1")
-        if (groupDef != null) {
-            for (out in groupDef.outputs) {
-                val qOutJson = shellQuote(out.toolId + ".json")
-                appendLine("mv $toolsDDir/$qOutJson.tmp.\$\$ $toolsDDir/$qOutJson")
-                appendLine("if [ \"\$HOME/.ltirom/tools.d\" != \"\$(realpath -m $toolsDDir 2>/dev/null)\" ]; then")
-                appendLine("  mkdir -p \"\$HOME/.ltirom/tools.d\" 2>/dev/null || true")
-                appendLine("  cp $toolsDDir/$qOutJson \$HOME/.ltirom/tools.d/$qOutJson 2>/dev/null || true")
-                appendLine("fi")
-            }
-        }
-    }
-
-    fun buildRemoveScript(qGroup: String, qTarget: String, qVersion: String): String = buildString {
-        appendLine("curr=\$(readlink $qGroup/current 2>/dev/null || echo '')")
-        appendLine("if [ \"\$curr\" = $qVersion ]; then exit 2; fi")
-        appendLine("if [ -L $qTarget ]; then exit 3; fi")
-        appendLine("real=\$(realpath -m $qTarget 2>/dev/null || echo '')")
-        appendLine("case \"\$real\" in")
-        appendLine("  $qGroup/*)")
-        appendLine("    if [ -d $qTarget ]; then")
-        appendLine("      rm -rf $qTarget")
-        appendLine("    fi")
-        appendLine("    ;;")
-        appendLine("  *) exit 3 ;;")
-        appendLine("esac")
-    }
-
-    fun buildContainmentScript(qTarget: String, qGroup: String): String = buildString {
-        appendLine("if [ ! -d $qTarget ] || [ -L $qTarget ]; then exit 1; fi")
-        appendLine("real=\$(realpath -m $qTarget 2>/dev/null || echo '')")
-        appendLine("case \"\$real\" in $qGroup/*) ;; *) exit 2 ;; esac")
-    }
-
-    fun buildResultScript(base: String, opId: String, jsonPayload: String): String = buildString {
-        appendLine("set -e")
-        appendLine("mkdir -p " + shellQuote("$base/results"))
-        val qTmp = shellQuote("$base/results/$opId.json.tmp")
-        val qDest = shellQuote("$base/results/$opId.json")
-        appendLine("cat << 'EOF' > $qTmp")
-        appendLine(jsonPayload)
-        appendLine("EOF")
-        appendLine("mv $qTmp $qDest")
-    }
-
     /**
      * Where the mirror of [repoUrl] lives. One folder per repository: a fork shares its upstream's history, and
      * in one shared mirror a tag or commit that exists only upstream would resolve in the fork too.
@@ -395,168 +257,33 @@ object KotlinStoreLayout {
 
     private const val REPO_IDENTITY_CHARS = 12
 
-    /**
-     * Brings the group's mirror up to date. The mirror is blobless (commits and trees only): a checkout fetches
-     * just the files of the commit it needs, so a repo with a long history (apktool) is not downloaded whole.
-     * [lenientFetch] lets an offline machine still build a commit the mirror already has.
-     */
-    fun buildMirrorScript(base: String, group: String, repoUrl: String, lenientFetch: Boolean): String {
-        val qMirror = shellQuote(mirrorPath(base, group, repoUrl))
-        val qRepo = shellQuote(repoUrl)
-        val refspecs = "'+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'"
-        return buildString {
-            appendLine("set -e")
-            // A stalled transfer (a dropped WSL network link) otherwise hangs until the step's hour is up;
-            // this fails it after 2 min below 1 KB/s so the retry resumes instead. Inherited by submodules.
-            appendLine("export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=120")
-            appendLine("mkdir -p " + shellQuote("$base/src"))
-            appendLine("if [ ! -d $qMirror ]; then")
-            appendLine("  git clone --mirror --filter=blob:none $qRepo $qMirror")
-            appendLine("fi")
-            appendLine("git --git-dir=$qMirror remote set-url origin $qRepo")
-            appendLine(
-                "git --git-dir=$qMirror fetch origin $refspecs" + if (lenientFetch) " 2>/dev/null || true" else "",
-            )
-        }
-    }
-
-    fun buildGitPrepScript(
-        base: String,
-        group: String,
-        repoUrl: String,
-        commit: String,
-        srcDir: String,
-        submodules: Map<String, String> = emptyMap(),
-    ): String {
-        val qMirror = shellQuote(mirrorPath(base, group, repoUrl))
-        val qCommit = shellQuote(commit)
-        val qSrcDir = shellQuote(srcDir)
-        return buildString {
-            append(buildMirrorScript(base, group, repoUrl, lenientFetch = true))
-            // A worktree of the mirror: missing files are fetched into the mirror, so later versions reuse them.
-            // rm before prune: a retry's old checkout must be unregistered, or `worktree add` refuses the path.
-            appendLine("rm -rf $qSrcDir")
-            appendLine("git --git-dir=$qMirror worktree prune")
-            appendLine("git --git-dir=$qMirror -c advice.detachedHead=false worktree add --detach $qSrcDir $qCommit")
-            appendLine("cd $qSrcDir")
-            appendLine("if [ -f .gitmodules ]; then")
-            // One submodule at a time, each copied to the cache as soon as it is complete: a run that is
-            // killed part way (slow link, time limit) resumes from what it already has.
-            appendLine("  cache=" + shellQuote(submoduleCachePath(base, group, repoUrl)))
-            appendLine("  mods=\"\$(git rev-parse --absolute-git-dir)/modules\"")
-            appendLine(
-                "  git config -f .gitmodules --get-regexp '^submodule\\..*\\.path\$' | while read -r key path; do",
-            )
-            appendLine("    name=\${key#submodule.}; name=\${name%.path}")
-            appendLine("    if [ -d \"\$cache/\$name\" ] && [ ! -d \"\$mods/\$name\" ]; then")
-            appendLine("      mkdir -p \"\$(dirname \"\$mods/\$name\")\"; cp -a \"\$cache/\$name\" \"\$mods/\$name\"")
-            appendLine("    fi")
-            // sync: a cached submodule keeps the URL it was cloned from until told what .gitmodules says now.
-            appendLine("    git submodule init -- \"\$path\"")
-            appendLine("    git submodule sync -- \"\$path\"")
-            appendLine("    git submodule update --depth 1 -- \"\$path\"")
-            appendLine("    mkdir -p \"\$(dirname \"\$cache/\$name\")\"; rm -rf \"\$cache/\$name.tmp\"")
-            appendLine("    cp -a \"\$mods/\$name\" \"\$cache/\$name.tmp\"; rm -rf \"\$cache/\$name\"")
-            appendLine("    mv \"\$cache/\$name.tmp\" \"\$cache/\$name\"")
-            appendLine("  done")
-            appendLine("  git submodule sync --recursive")
-            appendLine("  git submodule update --init --recursive --depth 1")
-            appendLine("fi")
-            for ((subPath, expectedSha) in submodules) {
-                val qSub = shellQuote(subPath)
-                val qExpected = shellQuote(expectedSha)
-                // A reviewed submodule that was not checked out fails the build; skipping it would let the
-                // build go on with the very input that was meant to be verified missing.
-                appendLine("if [ ! -d $qSub ]; then")
-                appendLine("  echo \"Submodule $subPath was not checked out\" >&2")
-                appendLine("  exit 5")
-                appendLine("fi")
-                appendLine("actualSha=\$(git -C $qSub rev-parse HEAD)")
-                appendLine("if [ \"\$actualSha\" != $qExpected ]; then")
-                appendLine("  echo \"Submodule $subPath checkout mismatch: expected $qExpected got \$actualSha\" >&2")
-                appendLine("  exit 5")
-                appendLine("fi")
-            }
-        }
-    }
-
-    /**
-     * Succeeds when [pkg] is a command on the PATH or a package dpkg considers *installed* (any want flag, `hold`
-     * and `install` alike). `dpkg -s` alone also succeeds for a package that was removed but keeps its
-     * configuration, or whose install did not finish.
-     */
-    fun buildPackageCheck(pkg: String): String {
-        val q = shellQuote(pkg)
-        return "command -v $q >/dev/null 2>&1 || " +
-            "dpkg-query -W -f='\${Status}' $q 2>/dev/null | grep -Eq ' ok installed\$'"
-    }
-
-    fun buildPrepWorkspaceScript(
-        baseDir: String,
-        group: String,
-        opId: String,
-        workDir: String,
-        srcDir: String,
-        outDir: String,
-        opJsonPayload: String,
-    ): String = buildString {
-        val qWork = shellQuote("$baseDir/work")
-        val qOpId = shellQuote(opId)
-        val qGroup = shellQuote(group)
-        val qWorkDir = shellQuote(workDir)
-        val qSrcDir = shellQuote(srcDir)
-        val qOutDir = shellQuote(outDir)
-        appendLine("set -e")
-        appendLine("if [ -d $qWork ]; then")
-        appendLine("  for d in $qWork/*; do")
-        appendLine("    if [ -d \"\$d\" ] && [ \"\$(basename \"\$d\")\" != $qOpId ]; then")
-        appendLine("      if [ -f \"\$d/op.json\" ]; then")
-        appendLine(
-            "        grp=\$(grep -o '\"group\":\"[^\"]*\"' \"\$d/op.json\" 2>/dev/null | cut -d'\"' -f4 || echo '')",
-        )
-        appendLine("        if [ \"\$grp\" = $qGroup ]; then")
-        appendLine("          rm -rf \"\$d\"")
-        appendLine("        fi")
-        appendLine("      fi")
-        appendLine("    fi")
-        appendLine("  done")
-        appendLine("fi")
-        appendLine("rm -rf $qWorkDir")
-        appendLine("mkdir -p $qWorkDir $qSrcDir $qOutDir")
-        appendLine("cat << 'EOF' > " + shellQuote("$workDir/op.json.tmp"))
-        appendLine(opJsonPayload)
-        appendLine("EOF")
-        appendLine("mv " + shellQuote("$workDir/op.json.tmp") + " " + shellQuote("$workDir/op.json"))
-    }
-
-    fun buildInspectScript(qGroupDir: String): String = buildString {
-        appendLine("if [ ! -d $qGroupDir ]; then echo 'ABSENT'; exit 0; fi")
-        appendLine("curr=\$(readlink $qGroupDir/current 2>/dev/null || echo '')")
-        appendLine("echo \"CURRENT=\$curr\"")
-        appendLine("for d in $qGroupDir/*; do")
-        appendLine("  if [ -d \"\$d\" ] && [ ! -L \"\$d\" ]; then")
-        appendLine("    b=\$(basename \"\$d\")")
-        appendLine("    if [ \"\$b\" != 'current' ] && [ \"\$b\" != 'previous' ]; then")
-        appendLine("      if [ -f \"\$d/version.json\" ]; then")
-        appendLine("        echo \"VER_START=\$b\"")
-        appendLine("        cat \"\$d/version.json\"")
-        appendLine("        echo 'VER_END'")
-        appendLine("      fi")
-        appendLine("    fi")
-        appendLine("  fi")
-        appendLine("done")
-    }
-
     suspend fun parseGroupInstalledVersions(
         groupDir: String,
         lines: List<String>,
         groupId: ToolGroupId,
         catalog: ToolGroupCatalog,
         json: Json,
-        exec: suspend (List<String>) -> Result<String>,
+        exec: suspend (PureToolOperation<Boolean>) -> Result<Boolean>,
+        probeVersion: String? = null,
+    ): List<InstalledVersion> = verifyInstalledVersions(
+        groupDir = groupDir,
+        blocks = extractRawVersionBlocks(lines).map { (verId, rawJson) -> ToolStoreRawVersion(verId, rawJson) },
+        groupId = groupId,
+        catalog = catalog,
+        json = json,
+        exec = exec,
+        probeVersion = probeVersion,
+    )
+
+    suspend fun verifyInstalledVersions(
+        groupDir: String,
+        blocks: List<ToolStoreRawVersion>,
+        groupId: ToolGroupId,
+        catalog: ToolGroupCatalog,
+        json: Json,
+        exec: suspend (PureToolOperation<Boolean>) -> Result<Boolean>,
         probeVersion: String? = null,
     ): List<InstalledVersion> {
-        val blocks = extractRawVersionBlocks(lines)
         val catGroup = catalog.group(groupId)
         val installedList = mutableListOf<InstalledVersion>()
         for ((verId, jsonStr) in blocks) {
@@ -601,7 +328,7 @@ object KotlinStoreLayout {
         verId: String,
         vData: VersionData,
         catGroup: ToolGroup?,
-        exec: suspend (List<String>) -> Result<String>,
+        exec: suspend (PureToolOperation<Boolean>) -> Result<Boolean>,
         probe: Boolean,
     ): Boolean {
         val outputs =
@@ -612,68 +339,26 @@ object KotlinStoreLayout {
         // Probes run only for the version in use (and, before a switch, the one about to be): every installed
         // version would multiply the cost of each status check by the number of folders kept.
         val supportFiles = catGroup?.allSupportFiles().orEmpty()
-        val script = versionCheck("$groupDir/$verId", outputs, supportFiles, probe && catGroup != null)
+        val checkOp = ToolStore.check(
+            versionDir = ToolPath("$groupDir/$verId"),
+            outputs = outputs.map { it.toSpec() },
+            supportFiles = supportFiles,
+            probe = probe && catGroup != null,
+        )
         // A version is broken only when the check fails twice: one slow probe on a busy machine, or one lost
         // connection, must not mark a working tool for repair (and block every build until the next check).
-        return exec(listOf("sh", "-c", script)).isSuccess || exec(listOf("sh", "-c", script)).isSuccess
+        return exec(checkOp).getOrDefault(false) || exec(checkOp).getOrDefault(false)
     }
-
-    /**
-     * The one definition of "this folder is a usable version", used by the inventory, by reuse of a cached
-     * version, by activation and by the check of a fresh build: every output is a non-empty executable (or readable
-     * jar), every support file exists and - when [probe] - every tool runs and identifies itself.
-     */
-    fun versionCheck(
-        versionDir: String,
-        outputs: List<ToolOutput>,
-        supportFiles: List<String>,
-        probe: Boolean,
-    ): String {
-        val files =
-            outputs.joinToString(" && ") {
-                validateRelativePath(it.file)
-                val flag = if (it.kind == ToolOutputKind.JAR) "-r" else "-x"
-                val qFile = shellQuote("$versionDir/${it.file}")
-                "[ -s $qFile ] && [ $flag $qFile ]"
-            }
-        val support = supportFiles.joinToString(" && ") { "[ -e ${shellQuote("$versionDir/$it")} ]" }
-        val probes = if (probe) probeChecks(versionDir, outputs) else ""
-        return listOf(files, support, probes).filter { it.isNotBlank() }.joinToString(" && ").ifBlank { "true" }
-    }
-
-    /**
-     * One bounded run of every output's probe. It must exit with a code the install accepted and print something
-     * that identifies the tool: a file that is non-empty and executable but not the tool (a replaced script, a
-     * stub that only exits 1, a wrong-architecture binary) fails here instead of leaving Setup green until the
-     * first ROM job. A probe with no arguments runs the tool bare.
-     */
-    fun probeChecks(versionDir: String, outputs: List<ToolOutput>): String {
-        if (outputs.isEmpty()) return "true"
-        // In parallel: the whole check takes one timeout, however many tools the group has.
-        return buildString {
-            append("{ pids=''; ")
-            for (out in outputs) {
-                val file = shellQuote("$versionDir/${out.file}")
-                val launcher = if (out.kind == ToolOutputKind.JAR) "java -jar $file" else file
-                val args = out.probe.args.joinToString(" ") { shellQuote(it) }
-                val accepted = out.probe.acceptedExitCodes.joinToString("|")
-                val signature = shellQuote(out.probe.signature ?: defaultSignature(out))
-                append("(t=\$(mktemp) || exit 1; ")
-                append("timeout $PROBE_SECONDS $launcher $args </dev/null >\"\$t\" 2>&1; rc=\$?; ok=1; ")
-                append("case \$rc in $accepted) head -c 16384 \"\$t\" | grep -Eiq $signature && ok=0;; esac; ")
-                append("rm -f \"\$t\"; exit \$ok) & ")
-                append("pids=\"\$pids \$!\"; ")
-            }
-            append("ok=0; for pid in \$pids; do wait \$pid || ok=1; done; [ \$ok = 0 ]; }")
-        }
-    }
-
-    /** Long enough for a JVM tool (apktool, signapk) to start on a busy machine; the probes run in parallel. */
-    private const val PROBE_SECONDS = 10
-
-    private fun defaultSignature(out: ToolOutput): String =
-        "usage|version|help|options|" + out.toolId.replace(Regex("[^A-Za-z0-9_]"), ".")
 }
 
 /** Support files named by the group itself and by any of its outputs, each once. */
 internal fun ToolGroup.allSupportFiles(): List<String> = (supportFiles + outputs.flatMap { it.supportFiles }).distinct()
+
+internal fun ToolOutput.toSpec(): ToolStoreOutputSpec = ToolStoreOutputSpec(
+    toolId = toolId,
+    file = file,
+    isJar = kind == ToolOutputKind.JAR,
+    probeArgs = probe.args,
+    acceptedExitCodes = probe.acceptedExitCodes,
+    probeSignature = probe.signature,
+)

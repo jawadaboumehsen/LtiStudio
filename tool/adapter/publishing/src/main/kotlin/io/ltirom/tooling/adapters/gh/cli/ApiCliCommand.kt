@@ -6,6 +6,8 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.multiple
+import com.github.ajalt.clikt.parameters.arguments.argument
 import io.ltirom.tooling.core.ExecutionContext
 import io.ltirom.tooling.core.ToolRepository
 import io.ltirom.tooling.adapters.gh.ApiUseCase
@@ -20,23 +22,24 @@ class ApiCliCommand(
     override fun help(context: Context): String = "Makes an authenticated HTTP request to the GitHub API and prints the response."
 
     val allowEscapeSequences: Boolean by option("--allow-escape-sequences", help = "Allow printing terminal escape sequences").flag()
-    val cache: Boolean by option("--cache", help = "duration           Cache the response, e.g. \"3600s\", \"60m\", \"1h\"").flag()
-    val field: Boolean by option("--field", "-F", help = "key=value          Add a typed parameter in key=value format (use \"@<path>\" or \"@-\" to read value from file or stdin)").flag()
-    val header: Boolean by option("--header", "-H", help = "key:value         Add a HTTP request header in key:value format").flag()
+    val cache: String? by option("--cache", help = "duration           Cache the response, e.g. \"3600s\", \"60m\", \"1h\"")
+    val field: List<String> by option("--field", "-F", help = "key=value          Add a typed parameter in key=value format (use \"@<path>\" or \"@-\" to read value from file or stdin)").multiple()
+    val header: List<String> by option("--header", "-H", help = "key:value         Add a HTTP request header in key:value format").multiple()
     val help: Boolean by option("--help", help = "Show help for command").flag()
-    val hostname: Boolean by option("--hostname", help = "string          The GitHub hostname for the request (default \"github.com\")").flag()
+    val hostname: String? by option("--hostname", help = "string          The GitHub hostname for the request (default \"github.com\")")
     val include: Boolean by option("--include", "-i", help = "Include HTTP response status line and headers in the output").flag()
-    val input: Boolean by option("--input", help = "file               The file to use as body for the HTTP request (use \"-\" to read from standard input)").flag()
-    val jq: Boolean by option("--jq", "-q", help = "string                Query to select values from the response using jq syntax").flag()
-    val method: Boolean by option("--method", "-X", help = "string            The HTTP method for the request (default \"GET\")").flag()
+    val input: String? by option("--input", help = "file               The file to use as body for the HTTP request (use \"-\" to read from standard input)")
+    val jq: String? by option("--jq", "-q", help = "string                Query to select values from the response using jq syntax")
+    val method: String? by option("--method", "-X", help = "string            The HTTP method for the request (default \"GET\")")
     val paginate: Boolean by option("--paginate", help = "Make additional HTTP requests to fetch all pages of results").flag()
-    val preview: Boolean by option("--preview", "-p", help = "strings          Opt into GitHub API previews (names should omit '-preview')").flag()
-    val rawField: Boolean by option("--raw-field", "-f", help = "key=value      Add a string parameter in key=value format").flag()
+    val preview: List<String> by option("--preview", "-p", help = "strings          Opt into GitHub API previews (names should omit '-preview')").multiple()
+    val rawField: List<String> by option("--raw-field", "-f", help = "key=value      Add a string parameter in key=value format").multiple()
     val silent: Boolean by option("--silent", help = "Do not print the response body").flag()
     val slurp: Boolean by option("--slurp", help = "Use with \"--paginate\" to return an array of all pages of either JSON arrays or objects").flag()
-    val template: Boolean by option("--template", "-t", help = "string          Format JSON output using a Go template; see \"gh help formatting\"").flag()
+    val template: String? by option("--template", "-t", help = "string          Format JSON output using a Go template; see \"gh help formatting\"")
     val verbose: Boolean by option("--verbose", help = "Include full HTTP request and response in the output").flag()
     val version: Boolean by option("--version", help = "Show gh version").flag()
+    val endpoint: String by argument(name = "endpoint", help = "GitHub API endpoint")
 
     override fun run() {
         kotlinx.coroutines.runBlocking {
@@ -59,7 +62,8 @@ class ApiCliCommand(
                 slurp = slurp,
                 template = template,
                 verbose = verbose,
-                version = version
+                version = version,
+                endpoint = endpoint
             )
         }
     }

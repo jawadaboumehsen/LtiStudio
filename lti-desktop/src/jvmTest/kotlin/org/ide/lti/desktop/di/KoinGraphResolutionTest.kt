@@ -74,6 +74,8 @@ class KoinGraphResolutionTest {
         assertNotNull(koin.get<ServerArtifactPort>())
         assertNotNull(koin.get<EnvironmentReadinessPort>())
         assertNotNull(koin.get<io.ltirom.tooling.client.wsl.TransportCliExecutor>())
+        assertNotNull(koin.get<io.ltirom.tooling.core.ToolRunPort>())
+        assertNotNull(koin.get<io.ltirom.tooling.client.LocalWslToolRepository>())
         assertNotNull(koin.get<WorkspaceProvisioningPort>())
         assertNotNull(koin.get<PipelineExecutionPort>())
         assertNotNull(koin.get<SnapshotRepository>())

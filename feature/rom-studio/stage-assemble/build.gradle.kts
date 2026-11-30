@@ -19,6 +19,7 @@ kotlin {
             implementation(libs.filekit.core)
             implementation(projects.core.domain)
             implementation(projects.core.model)
+            implementation(projects.tool.command)
             implementation(projects.core.designsystem)
             implementation(projects.core.ui)
             implementation(compose.ui)

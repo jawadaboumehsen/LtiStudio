@@ -9,9 +9,13 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.DeviceFirmwareOps
 import org.ide.lti.core.domain.pipeline.toolkit.SuperLayout
 import org.ide.lti.core.domain.pipeline.toolkit.SuperTool
 import org.ide.lti.core.model.target.TargetDevice
+import io.ltirom.tooling.adapters.avbtool.InfoImageCommand as AvbInfoImageCommand
+import io.ltirom.tooling.adapters.lpdump.ExecuteCommand as LpdumpCommand
 
 /** What the extracted firmware says about the device: its build properties, boot image sizes and super table. */
 data class FirmwareFacts(
@@ -47,14 +51,14 @@ class DeviceFirmwareCheck(private val runner: WorkbenchRunner) {
             .mapNotNull { line -> line.split('=', limit = 2).takeIf { it.size == 2 && line.startsWith("ro.") } }
             .associate { it[0].trim() to it[1].trim() }
         val sizes = bootPartitions.mapNotNull { p ->
-            val info = tryRun("avbtool", "info_image", "--image", abs("$EXTRACTED/$p.img"))
+            val info = tryRun(AvbInfoImageCommand(image = abs("$EXTRACTED/$p.img")))
             IMAGE_SIZE.find(
                 info.stdout,
             )?.groupValues?.get(1)?.toLongOrNull()?.takeIf { info.exitCode == 0 }?.let { p to it }
         }.toMap()
         val superLayout = SUPER_IMAGES.firstOrNull { exists(it) }
-            ?.let { SuperTool.parseLpdumpOutput(run("lpdump", abs(it))) }
-        val logical = sh(LOGICAL_SCRIPT, abs(EXTRACTED)).lines().map(String::trim).filter(String::isNotEmpty)
+            ?.let { SuperTool.parseLpdumpOutput(runStdout(LpdumpCommand(positionalArgs = listOf(abs(it))))) }
+        val logical = run(DeviceFirmwareOps.logicalPartitions(ToolPath(abs(EXTRACTED))))
         FirmwareFacts(props, sizes, superLayout, logical)
     }
 
@@ -63,13 +67,6 @@ class DeviceFirmwareCheck(private val runner: WorkbenchRunner) {
         private val PROP_FILES = listOf("$EXTRACTED/system/system/build.prop", "$EXTRACTED/vendor/build.prop")
         private val SUPER_IMAGES = listOf("firmware/raw/super.raw.img", "firmware/raw/super.img")
         private val IMAGE_SIZE = Regex("""Image size:\s+(\d+) bytes""")
-
-        /** `sh -c LOGICAL_SCRIPT sh <extracted>`: each partition the stock fstabs mount as `logical`, once. */
-        private const val LOGICAL_SCRIPT: String = """
-            cat "$1"/vendor/etc/fstab.* "$1"/odm/etc/fstab.* 2>/dev/null |
-              awk '$1 !~ /^#/ && $5 ~ /(^|,)logical(,|$)/ {
-                p = $2; sub(/^\//, "", p); if (!(p in s)) { s[p] = 1; print p } }'
-        """
 
         /** The device's dynamic partitions next to the stock fstab's, compared as sets (their order means nothing). */
         private fun dynamicFact(device: TargetDevice, facts: FirmwareFacts): FirmwareFact? =

@@ -10,8 +10,15 @@
 package org.ide.lti.core.data.tools
 
 import io.ltirom.tooling.client.resilience.CommandAdmissionException
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
 import io.ltirom.tooling.core.RemoteCancellationUnconfirmedException
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ToolingException
+import io.ltirom.tooling.operations.ToolStore
+import io.ltirom.tooling.operations.ToolStoreGitWorktreeSpec
+import io.ltirom.tooling.operations.ToolStoreOps
+import io.ltirom.tooling.operations.ToolStorePrepSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,7 +31,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.data.tools.KotlinStoreLayout.matches
-import org.ide.lti.core.data.tools.KotlinStoreLayout.shellQuote
 import org.ide.lti.core.data.tools.KotlinStoreLayout.toData
 import org.ide.lti.core.data.tools.KotlinStoreLayout.typeName
 import org.ide.lti.core.data.tools.KotlinStoreLayout.validateGroupId
@@ -48,6 +54,10 @@ import java.nio.channels.ClosedChannelException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.df.ExecuteCommand as DfCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 internal interface ToolInstallHost {
     val catalog: ToolGroupCatalog
@@ -67,7 +77,13 @@ internal interface ToolInstallHost {
 
     suspend fun requiredFreeSpaceKb(group: ToolGroupId): Long
 
-    suspend fun exec(cmd: List<String>, workDir: String? = null, timeoutSeconds: Long = 30L): Result<String>
+    suspend fun <R> exec(command: PureToolCommand<R>, workDir: String? = null, timeoutSeconds: Long = 30L): Result<R>
+
+    suspend fun <R> exec(
+        operation: PureToolOperation<R>,
+        workDir: String? = null,
+        timeoutSeconds: Long = 30L,
+    ): Result<R>
 
     suspend fun withGroupLock(group: ToolGroupId, block: suspend () -> Unit)
 
@@ -251,7 +267,8 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
     }
 
     private suspend fun readVersionData(dir: String): VersionData? {
-        val catJson = host.exec(listOf("cat", "$dir/version.json")).getOrNull()?.takeIf { it.isNotBlank() }
+        val catJson = host.exec(CatCommand(files = listOf("$dir/version.json"))).getOrNull()
+            ?.takeIf { it.isNotBlank() }
         return catJson?.let { runCatchingCancellable { host.json.decodeFromString<VersionData>(it) }.getOrNull() }
     }
 
@@ -268,12 +285,13 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
                 existing.recipe.revision == request.recipe.revision
         val usable = sameSource && sameRecipe && !request.forceNew &&
             host.exec(
-                listOf(
-                    "sh",
-                    "-c",
-                    KotlinStoreLayout.versionCheck(dir, request.outputs, request.supportFiles, probe = true),
+                ToolStore.check(
+                    versionDir = ToolPath(dir),
+                    outputs = request.outputs.map { it.toSpec() },
+                    supportFiles = request.supportFiles,
+                    probe = true,
                 ),
-            ).isSuccess
+            ).getOrDefault(false)
         if (usable) {
             if (request.select) {
                 host.withGroupLock(request.group) {
@@ -301,7 +319,11 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
     private suspend fun checkFreeSpaceError(group: ToolGroupId): ToolError? {
         val requiredKb = host.requiredFreeSpaceKb(group)
         val home = host.homeDir()
-        val lines = if (requiredKb > 0) host.exec(listOf("df", "-Pk", home)).getOrNull()?.lines() else null
+        val lines = if (requiredKb > 0) {
+            host.exec(DfCommand(posixKilobytes = true, paths = listOf(home))).getOrNull()?.lines()
+        } else {
+            null
+        }
         val availKb = lines?.drop(1)?.firstOrNull()?.trim()?.split(Regex("""\s+"""))?.getOrNull(3)?.toLongOrNull()
         return if (requiredKb > 0 && availKb != null && availKb < requiredKb) {
             ToolError.DiskFull("Required $requiredKb KB, but only $availKb KB available on $home")
@@ -313,7 +335,7 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
     private suspend fun checkMissingPackagesError(packages: List<String>): ToolError? {
         if (packages.isEmpty()) return null
         val missing = packages.filter { pkg ->
-            host.exec(listOf("sh", "-c", KotlinStoreLayout.buildPackageCheck(pkg))).isFailure
+            !host.exec(ToolStoreOps.checkPackageInstalled(pkg)).getOrDefault(false)
         }
         return if (missing.isNotEmpty()) ToolError.MissingPackages(missing) else null
     }
@@ -331,17 +353,18 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
                 put("versionId", versionId)
                 put("startedAt", Instant.now().toString())
             }.toString()
-        val prepWorkspaceScript =
-            KotlinStoreLayout.buildPrepWorkspaceScript(
-                baseDir = base,
+        val op = ToolStoreOps.prepWorkspace(
+            ToolStorePrepSpec(
+                baseDir = ToolPath(base),
                 group = request.group.value,
                 opId = request.opId,
-                workDir = workDir,
-                srcDir = "$workDir/src",
-                outDir = "$workDir/out",
+                workDir = ToolPath(workDir),
+                srcDir = ToolPath("$workDir/src"),
+                outDir = ToolPath("$workDir/out"),
                 opJsonPayload = opJsonPayload,
-            )
-        host.exec(listOf("sh", "-c", prepWorkspaceScript)).getOrThrow()
+            ),
+        )
+        host.exec(op).getOrThrow()
     }
 
     private suspend fun FlowCollector<InstallEvent>.prepareSource(
@@ -362,15 +385,17 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
         src: ResolvedSource.Git,
     ) {
         emit(InstallEvent.Output("Extracting source commit ${src.commit.take(COMMIT_PREFIX_LEN)}..."))
-        val gitPrepScript =
-            KotlinStoreLayout.buildGitPrepScript(
-                base = base,
-                group = group.value,
+        val gitPrepOp = ToolStoreOps.prepareGitWorktree(
+            ToolStoreGitWorktreeSpec(
+                baseDir = ToolPath(base),
+                mirrorDir = ToolPath(KotlinStoreLayout.mirrorPath(base, group.value, src.repoUrl)),
+                submoduleCacheDir = ToolPath(KotlinStoreLayout.submoduleCachePath(base, group.value, src.repoUrl)),
                 repoUrl = src.repoUrl,
                 commit = src.commit,
-                srcDir = srcDir,
+                srcDir = ToolPath(srcDir),
                 submodules = src.submodules,
-            )
+            ),
+        )
         val streamEnv = mapOf("LTI_TOOL_GROUP" to group.value)
         // Retried: the mirror and the submodule cache keep what each attempt fetched, so a retry
         // continues instead of starting over. Exit 5 (submodule at the wrong commit) is final.
@@ -379,7 +404,7 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
             var exitCode = 0
             var summary: String? = null
             host.commandRunner.stream(
-                script = gitPrepScript,
+                operation = gitPrepOp,
                 category = CommandCategory.NETWORK,
                 // ponytail: wall-clock limit per attempt; an idle-output limit suits slow links better.
                 timeoutSeconds = CommandCategory.BUILD.defaultTimeoutSeconds,
@@ -415,7 +440,7 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
     ): Boolean {
         val missingLayout =
             findMissingLayoutPaths(host.catalog, request.group) { cp ->
-                host.exec(listOf("sh", "-c", "[ -e " + shellQuote("$srcDir/$cp") + " ]")).isSuccess
+                host.exec(TestCommand(exists = "$srcDir/$cp")).getOrDefault(false)
             }
         if (missingLayout.isEmpty()) return true
         val err = ToolError.UnsupportedLayout(missingLayout)
@@ -428,7 +453,7 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
                 ok = false,
                 error = err.message,
             )
-            host.exec(listOf("rm", "-rf", "--", workDir))
+            host.exec(RmCommand(recursiveForce = true, endOfOptions = true, paths = listOf(workDir)))
         }
         emit(InstallEvent.Finished(OperationResult.Failed(err, err.message)))
         return false
@@ -462,14 +487,14 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
         emit(InstallEvent.Output("Verifying build outputs..."))
         for (out in request.outputs) {
             emit(InstallEvent.Output("Running probe for ${out.toolId}: ${out.probe.args.joinToString(" ")}"))
-            val ok =
-                host.exec(
-                    listOf(
-                        "sh",
-                        "-c",
-                        KotlinStoreLayout.versionCheck(outDir, listOf(out), request.supportFiles, probe = true),
-                    ),
-                ).isSuccess
+            val ok = host.exec(
+                ToolStore.check(
+                    versionDir = ToolPath(outDir),
+                    outputs = listOf(out.toSpec()),
+                    supportFiles = request.supportFiles,
+                    probe = true,
+                ),
+            ).getOrDefault(false)
             if (!ok) throw ToolErrorException(ToolError.VerifyFailed(out.toolId))
         }
 
@@ -490,17 +515,7 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
                 intact = true,
             )
         val verJson = host.json.encodeToString(VersionData.serializer(), verData)
-        val writeVerScript =
-            buildString {
-                appendLine("set -e")
-                appendLine("cat << 'EOF' > " + shellQuote("$outDir/version.json.tmp"))
-                appendLine(verJson)
-                appendLine("EOF")
-                appendLine(
-                    "mv " + shellQuote("$outDir/version.json.tmp") + " " + shellQuote("$outDir/version.json"),
-                )
-            }
-        host.exec(listOf("sh", "-c", writeVerScript)).getOrThrow()
+        host.exec(ToolStoreOps.writeVersionMetadata(ToolPath(outDir), verJson)).getOrThrow()
     }
 
     private suspend fun FlowCollector<InstallEvent>.publishAndSelect(
@@ -512,17 +527,16 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
     ) {
         emit(InstallEvent.Phase(OperationPhase.Publishing))
         emit(InstallEvent.Output("Publishing version ${target.versionId}..."))
-        val publishScript =
-            KotlinStoreLayout.buildPublishScript(
-                groupDir = "$base/bin/${request.group.value}",
-                targetDir = target.targetDir,
-                outDir = outDir,
-                workDir = if (target.isRebuild) workDir else null,
-            )
+        val publishOp = ToolStoreOps.publish(
+            groupDir = ToolPath("$base/bin/${request.group.value}"),
+            targetDir = ToolPath(target.targetDir),
+            outDir = ToolPath(outDir),
+            workDir = if (target.isRebuild) ToolPath(workDir) else null,
+        )
         host.withGroupLock(request.group) {
             // The last point to stop: past it the version is published and (if asked) active.
             host.ensureNotCancelled(request.group)
-            host.exec(listOf("sh", "-c", publishScript)).getOrThrow()
+            host.exec(publishOp).getOrThrow()
             if (request.select) {
                 host.ensureNotCancelled(request.group)
                 emit(InstallEvent.Phase(OperationPhase.Switching))
@@ -546,7 +560,7 @@ internal class KotlinToolInstaller(private val host: ToolInstallHost) {
         } catch (e: Exception) {
             emit(InstallEvent.Output("Warning: $versionId is installed, its result file was not written"))
         }
-        if (host.exec(listOf("rm", "-rf", "--", workDir)).isFailure) {
+        if (host.exec(RmCommand(recursiveForce = true, endOfOptions = true, paths = listOf(workDir))).isFailure) {
             emit(InstallEvent.Output("Warning: $versionId is installed; workspace $workDir was not removed"))
         }
         emit(InstallEvent.Finished(OperationResult.Installed(versionId)))

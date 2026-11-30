@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.DeviceOps
 import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
 import org.ide.lti.core.common.utils.runCatchingCancellable
@@ -113,7 +115,9 @@ class DeviceTest(
             )
         }
         val phone = phoneForCheck(probe.read(run.workspaceId))
-        val answers = runner.read(run.workspaceId) { sh(CHECK_SCRIPT, toolPath("adb"), phone.serial, PHONE_SCRIPT) }
+        val answers = runner.read(run.workspaceId) {
+            run(DeviceOps.runPhoneCheck(phone.serial, DEVICE_CRASH_LOG_LINES))
+        }
         val installed = property(answers, "stamp") == stamp
         val record = if (installed) {
             runCatchingCancellable { RunRecord.read(runner, run.workspaceId, run.id) }.getOrDefault(RunRecord.EMPTY)
@@ -129,11 +133,15 @@ class DeviceTest(
             diagnostics = if (installed) diagnostics(answers, record) else null,
         )
         runner.job(run.workspaceId, "Device check") {
-            sh(
-                SAVE_SCRIPT,
-                abs("."),
-                RunRecord.dir(run.id),
-                ConfigurationSnapshot.canonicalJson.encodeToString(DeviceCheckResult.serializer(), result),
+            run(
+                DeviceOps.saveCheckResult(
+                    workspaceRoot = ToolPath(abs(".")),
+                    recordDir = RunRecord.dir(run.id),
+                    resultJson = ConfigurationSnapshot.canonicalJson.encodeToString(
+                        DeviceCheckResult.serializer(),
+                        result,
+                    ),
+                ),
             )
         }
         return result
@@ -241,33 +249,5 @@ class DeviceTest(
         private fun fail(name: String, detail: String) = DeviceCheckItem(name, DeviceVerdict.FAIL, detail)
 
         private const val CRASHES_SHOWN = 10
-
-        /** `$1` adb, `$2` serial, `$3` the script the phone runs. */
-        private const val CHECK_SCRIPT = "timeout 60 \"\$1\" -s \"\$2\" shell \"\$3\" 2>&1"
-
-        /**
-         * Runs on the phone (toybox sh): the build stamp, boot, SELinux, verified boot, and the processes of the
-         * crash log (Java: `Process: <name>,`; native: `>>> <name> <<<`).
-         */
-        private const val PHONE_SCRIPT = "echo stamp=\$(getprop ro.lti.timestamp); " +
-            "echo booted=\$(getprop sys.boot_completed); echo selinux=\$(getenforce 2>/dev/null); " +
-            "echo vb=\$(getprop ro.boot.verifiedbootstate); " +
-            "if logs=\$(logcat -b crash -d 2>/dev/null); then " +
-            "echo crash-status=ok; printf '%s\\n' \"\$logs\" | sed -n " +
-            "-e 's/.*Process: \\([^,]*\\),.*/crash=\\1/p' -e 's/.*>>> \\(.*\\) <<<.*/crash=\\1/p'; " +
-            "printf '%s\\n' \"\$logs\" | tail -n $DEVICE_CRASH_LOG_LINES | sed 's/^/crash-log=/'; " +
-            "else echo crash-status=unavailable; fi"
-
-        /**
-         * `$1` workspace, `$2` record folder, `$3` the result as JSON: written beside it and renamed over
-         * `device-check.json` (the newest check is kept). A link on the way refuses it.
-         */
-        private const val SAVE_SCRIPT = """cd "$1" || exit 1
-d="$2"
-[ -L records ] || [ -L "${'$'}d" ] || [ -L "${'$'}d/device-check.json" ] && { echo "a link is on the way" >&2; exit 1; }
-mkdir -p "${'$'}d" || exit 1
-t=${'$'}(mktemp "${'$'}d/device-check.json.XXXXXX") || exit 1
-trap 'rm -f -- "${'$'}t"' EXIT
-printf '%s\n' "$3" > "${'$'}t" && mv -f -T "${'$'}t" "${'$'}d/device-check.json""""
     }
 }

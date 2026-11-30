@@ -139,28 +139,33 @@ Define a word that will expand to a full gh command when invoked.
 Makes an authenticated HTTP request to the GitHub API and prints the response.
 
 - **Subcommand argv path**: `api`
-- **Risk Override**: `READ_ONLY`
+- **Risk Override**: `HOST_WRITE`
 
 #### Command Options
 | Option | Property Name | Type | Description |
 |---|---|---|---|
 | `--allow-escape-sequences` | `allowEscapeSequences` | `BOOLEAN` | Allow printing terminal escape sequences |
-| `--cache` | `cache` | `BOOLEAN` | duration           Cache the response, e.g. "3600s", "60m", "1h" |
-| `--field, -F` | `field` | `BOOLEAN` | key=value          Add a typed parameter in key=value format (use "@<path>" or "@-" to read value from file or stdin) |
-| `--header, -H` | `header` | `BOOLEAN` | key:value         Add a HTTP request header in key:value format |
+| `--cache` | `cache` | `STRING` | duration           Cache the response, e.g. "3600s", "60m", "1h" |
+| `--field, -F` | `field` | `STRING` | key=value          Add a typed parameter in key=value format (use "@<path>" or "@-" to read value from file or stdin) |
+| `--header, -H` | `header` | `STRING` | key:value         Add a HTTP request header in key:value format |
 | `--help` | `help` | `BOOLEAN` | Show help for command |
-| `--hostname` | `hostname` | `BOOLEAN` | string          The GitHub hostname for the request (default "github.com") |
+| `--hostname` | `hostname` | `STRING` | string          The GitHub hostname for the request (default "github.com") |
 | `--include, -i` | `include` | `BOOLEAN` | Include HTTP response status line and headers in the output |
-| `--input` | `input` | `BOOLEAN` | file               The file to use as body for the HTTP request (use "-" to read from standard input) |
-| `--jq, -q` | `jq` | `BOOLEAN` | string                Query to select values from the response using jq syntax |
-| `--method, -X` | `method` | `BOOLEAN` | string            The HTTP method for the request (default "GET") |
+| `--input` | `input` | `STRING` | file               The file to use as body for the HTTP request (use "-" to read from standard input) |
+| `--jq, -q` | `jq` | `STRING` | string                Query to select values from the response using jq syntax |
+| `--method, -X` | `method` | `STRING` | string            The HTTP method for the request (default "GET") |
 | `--paginate` | `paginate` | `BOOLEAN` | Make additional HTTP requests to fetch all pages of results |
-| `--preview, -p` | `preview` | `BOOLEAN` | strings          Opt into GitHub API previews (names should omit '-preview') |
-| `--raw-field, -f` | `rawField` | `BOOLEAN` | key=value      Add a string parameter in key=value format |
+| `--preview, -p` | `preview` | `STRING` | strings          Opt into GitHub API previews (names should omit '-preview') |
+| `--raw-field, -f` | `rawField` | `STRING` | key=value      Add a string parameter in key=value format |
 | `--silent` | `silent` | `BOOLEAN` | Do not print the response body |
 | `--slurp` | `slurp` | `BOOLEAN` | Use with "--paginate" to return an array of all pages of either JSON arrays or objects |
-| `--template, -t` | `template` | `BOOLEAN` | string          Format JSON output using a Go template; see "gh help formatting" |
+| `--template, -t` | `template` | `STRING` | string          Format JSON output using a Go template; see "gh help formatting" |
 | `--verbose` | `verbose` | `BOOLEAN` | Include full HTTP request and response in the output |
+
+#### Positional Arguments
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `endpoint` | `STRING` | `true` | GitHub API endpoint |
 
 ### `attestation`
 Download and verify artifact attestations.
@@ -1544,6 +1549,68 @@ Manage releases
 |---|---|---|---|
 | `--help` | `help` | `BOOLEAN` | Show help for command |
 | `--repo, -R` | `repo` | `BOOLEAN` | [HOST/]OWNER/REPO   Select another repository using the [HOST/]OWNER/REPO format |
+
+### `releaseCreate`
+Create a new GitHub Release for a repository.
+
+- **Subcommand argv path**: `release create`
+- **Risk Override**: `HOST_WRITE`
+
+#### Command Options
+| Option | Property Name | Type | Description |
+|---|---|---|---|
+| `--draft, -d` | `draft` | `BOOLEAN` | Save the release as a draft instead of publishing it |
+| `--help` | `help` | `BOOLEAN` | Show help for command |
+| `--notes, -n` | `notes` | `STRING` | Release notes |
+| `--prerelease, -p` | `prerelease` | `BOOLEAN` | Mark the release as a prerelease |
+| `--repo, -R` | `repo` | `STRING` | Select another repository using the [HOST/]OWNER/REPO format |
+| `--title, -t` | `title` | `STRING` | Release title |
+
+#### Positional Arguments
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `tag` | `STRING` | `true` | Tag name for the release |
+| `files` | `STRING` | `false` | Asset files to upload to the release |
+
+### `releaseUpload`
+Upload asset files to a GitHub Release.
+
+- **Subcommand argv path**: `release upload`
+- **Risk Override**: `HOST_WRITE`
+
+#### Command Options
+| Option | Property Name | Type | Description |
+|---|---|---|---|
+| `--clobber` | `clobber` | `BOOLEAN` | Delete and re-upload existing assets of the same name |
+| `--help` | `help` | `BOOLEAN` | Show help for command |
+| `--repo, -R` | `repo` | `STRING` | Select another repository using the [HOST/]OWNER/REPO format |
+
+#### Positional Arguments
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `tag` | `STRING` | `true` | Tag name for the release |
+| `files` | `STRING` | `true` | Asset files to upload |
+
+### `releaseView`
+View information about a GitHub Release.
+
+- **Subcommand argv path**: `release view`
+- **Risk Override**: `READ_ONLY`
+
+#### Command Options
+| Option | Property Name | Type | Description |
+|---|---|---|---|
+| `--help` | `help` | `BOOLEAN` | Show help for command |
+| `--jq, -q` | `jq` | `STRING` | Filter JSON output using a jq expression |
+| `--json` | `json` | `STRING` | Output JSON with the specified fields |
+| `--repo, -R` | `repo` | `STRING` | Select another repository using the [HOST/]OWNER/REPO format |
+| `--template, -t` | `template` | `STRING` | Format JSON output using a Go template |
+| `--web, -w` | `web` | `BOOLEAN` | Open the release in the browser |
+
+#### Positional Arguments
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `tag` | `STRING` | `false` | Tag name for the release |
 
 ### `repo`
 Work with GitHub repositories.

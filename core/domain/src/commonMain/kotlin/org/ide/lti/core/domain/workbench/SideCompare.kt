@@ -9,6 +9,10 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.CompareOps
+import io.ltirom.tooling.operations.ImageBrowserOps
+import io.ltirom.tooling.operations.WorkbenchOps
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage
 import org.ide.lti.core.domain.pipeline.toolkit.ApkSignatureDiff
 import org.ide.lti.core.domain.pipeline.toolkit.ArchiveDiff
@@ -20,6 +24,9 @@ import org.ide.lti.core.domain.pipeline.toolkit.Superblock
 import org.ide.lti.core.domain.pipeline.toolkit.SuperblockRow
 import org.ide.lti.core.domain.pipeline.toolkit.TreeCompare
 import org.ide.lti.core.domain.pipeline.toolkit.TreeDiff
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 /**
  * One side of a comparison, in any workspace: a partition's tree (`firmware/extracted/<p>`, the stock firmware, or
@@ -98,20 +105,6 @@ private val PARTITION_TREE = Regex("""(work|${FirmwareExtractionStage.EXTRACTED}
 /** `find -printf` format of [TreeCompare.parseListing]: `type \t size \t mtime \t path \t link target`. */
 private const val COMPARE_LISTING = "%y\\t%s\\t%T@\\t%P\\t%l\\n"
 
-/**
- * `sh -c SOURCES_SCRIPT sh <workspace>`: the partition trees of a workspace, the stock ones (with their sidecars in
- * firmware/extracted) and the build's (with theirs in work/configs).
- */
-private const val SOURCES_SCRIPT = """
-    cd "$1" || exit 0
-    for d in firmware/extracted/*/ work/*/; do
-      d="${'$'}{d%/}"; p="${'$'}{d##*/}"
-      case "${'$'}d" in work/*) c=work/configs ;; *) c=firmware/extracted ;; esac
-      [ -d "${'$'}d" ] && [ ! -L "${'$'}d" ] && [ -f "${'$'}c/fs_config-${'$'}p" ] && echo "${'$'}d"
-    done
-    exit 0
-"""
-
 /** A side's folder or image path, checked: the trees and images a workspace keeps, nothing else. */
 internal fun requireSide(side: CompareSide) {
     when (side) {
@@ -126,7 +119,7 @@ internal fun requireSide(side: CompareSide) {
 }
 
 internal suspend fun WorkbenchRunner.Job.compareSources(): CompareSources = CompareSources(
-    trees = sh(SOURCES_SCRIPT, root).lines().filter(String::isNotBlank).sorted(),
+    trees = run(CompareOps.listSources(ToolPath(root))),
     images = workspaceImages(),
 )
 
@@ -140,7 +133,9 @@ internal suspend fun WorkbenchRunner.Job.snapshot(side: CompareSide): SideSnapsh
             val stock = side.folder.startsWith(FirmwareExtractionStage.EXTRACTED)
             val configs = if (stock) FirmwareExtractionStage.EXTRACTED else "work/configs"
             SideSnapshot(
-                entries = TreeCompare.parseListing(sh(TreeCompare.LISTING_SCRIPT, abs(side.folder))),
+                entries = TreeCompare.parseListing(
+                    run(FindCommand(rootPath = abs(side.folder), mindepth = "1", printfFormat = COMPARE_LISTING)),
+                ),
                 sidecars = TreeCompare.Sidecars(
                     p,
                     readText("$configs/fs_config-$p").orEmpty(),
@@ -188,10 +183,10 @@ internal suspend fun WorkbenchRunner.Job.hashSide(
 
 private suspend fun WorkbenchRunner.Job.hashTree(folder: String, paths: List<String>): Map<String, String> {
     requireFolderInside("$BROWSE_CACHE/x", "workbench")
-    run("mkdir", "-p", abs(BROWSE_CACHE))
+    run(MkdirCommand(parents = true, directories = listOf(abs(BROWSE_CACHE))))
     val list = "$BROWSE_CACHE/hash-list.txt"
     writeText(list, paths.joinToString("\n", postfix = "\n"))
-    return sh(TREE_HASH_SCRIPT, abs(folder), abs(list)).lineSequence()
+    return run(ImageBrowserOps.hashInTreeFromList(ToolPath(abs(folder)), ToolPath(abs(list)))).lineSequence()
         .mapNotNull(CompareWorkbench::checksumLine).toMap()
 }
 
@@ -216,14 +211,14 @@ internal suspend fun WorkbenchRunner.Job.fileOf(side: CompareSide, path: String,
                 else -> {
                     val dest = "workbench/compare/$tag"
                     requireFolderInside("$dest/x", "workbench")
-                    run("rm", "-rf", abs(dest))
+                    run(RmCommand(recursiveForce = true, paths = listOf(abs(dest))))
                     copyFromImage(img, fs, dest, "workbench", listOf(path))
                     abs("$dest/$path")
                 }
             }
         }
     }
-    return file.takeIf { tryRun("sh", "-c", "[ -f \"$1\" ] && [ ! -L \"$1\" ]", "sh", it).exitCode == 0 }
+    return file.takeIf { tryRun(WorkbenchOps.isRegularNonLink(ToolPath(it))).exitCode == 0 }
 }
 
 private const val RUN_FIRST = "Run the build through Extract (stock trees) or Assemble (the build's trees) first."

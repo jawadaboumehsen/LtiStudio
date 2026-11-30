@@ -9,6 +9,13 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.adapters.unpack_bootimg.ExecuteFormatType
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.BootOps
+import io.ltirom.tooling.operations.Kernel
+import io.ltirom.tooling.operations.Mounts
+import io.ltirom.tooling.operations.RamdiskCompressionKind
+import io.ltirom.tooling.operations.WorkbenchOps
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -34,6 +41,19 @@ import org.ide.lti.core.domain.pipeline.toolkit.RootPatcherType
 import org.ide.lti.core.domain.pipeline.toolkit.RootStatus
 import org.ide.lti.core.domain.pipeline.toolkit.SigningPlan
 import org.ide.lti.core.domain.pipeline.toolkit.VerityRemovalResult
+import io.ltirom.tooling.adapters.avbtool.AddHashFooterCommand as AvbAddHashFooterCommand
+import io.ltirom.tooling.adapters.avbtool.InfoImageCommand as AvbInfoImageCommand
+import io.ltirom.tooling.adapters.dtc.ExecuteCommand as DtcCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.kptools.ExecuteCommand as KptoolsCommand
+import io.ltirom.tooling.adapters.mkbootimg.ExecuteCommand as MkbootimgCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
+import io.ltirom.tooling.adapters.unpack_bootimg.ExecuteCommand as UnpackBootimgCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /** A repacked image saved as the partition's override, with the SHA-256 the Assemble settings record. */
 data class SavedOverride(val partition: String, val sha256: String, val check: RamdiskCheckResult)
@@ -78,53 +98,57 @@ class BootWorkbench(
         runner.job(workspaceId, "Unpack $partition") {
             val source = sourceOf(this, partition)
             val dir = dir(partition)
-            sh("rm -rf \"$1\" && mkdir -p \"$1/unpacked\"", abs(dir))
-            val info = run(
-                "unpack_bootimg",
-                "--boot_img",
-                abs(source),
-                "--out",
-                abs("$dir/unpacked"),
-                "--format",
-                "info",
+            run(WorkbenchOps.cleanMkdirSubdir(ToolPath(abs(dir)), "unpacked"))
+            val info = runStdout(
+                UnpackBootimgCommand(
+                    bootImg = abs(source),
+                    format = ExecuteFormatType.INFO,
+                    out = abs("$dir/unpacked"),
+                ),
             )
-            val args = run(
-                "unpack_bootimg",
-                "--boot_img",
-                abs(source),
-                "--out",
-                abs("$dir/unpacked"),
-                "--format",
-                "mkbootimg",
-                "-0",
+            val args = runStdout(
+                UnpackBootimgCommand(
+                    bootImg = abs(source),
+                    format = ExecuteFormatType.MKBOOTIMG,
+                    nullValue = true,
+                    out = abs("$dir/unpacked"),
+                ),
             )
             writeText("$dir/$ARGS", args)
 
-            val ramdisk = RAMDISK_NAMES.firstOrNull { tryRun("test", "-s", abs("$dir/unpacked/$it")).exitCode == 0 }
+            val ramdisk = RAMDISK_NAMES.firstOrNull {
+                tryRun(TestCommand(nonEmpty = abs("$dir/unpacked/$it"))).exitCode == 0
+            }
             val compression = ramdisk?.let { name ->
-                val magic = run("xxd", "-p", "-l", "6", abs("$dir/unpacked/$name")).trim()
+                val magic = run(XxdCommand(plain = true, length = "6", file = abs("$dir/unpacked/$name"))).trim()
                 RamdiskCompression.of(FormatDetector.fromHex(magic)).also { c ->
-                    sh(c.decompress, abs("$dir/unpacked/$name"), abs("$dir/ramdisk.cpio"))
+                    run(
+                        BootOps.decompressRamdisk(
+                            c.opKind,
+                            ToolPath(abs("$dir/unpacked/$name")),
+                            ToolPath(abs("$dir/ramdisk.cpio")),
+                        ),
+                    )
                     // Inside fakeroot, whose state keeps what a user cannot create (the /dev nodes of an init_boot
                     // ramdisk, root ownership) for repack to put back.
-                    sh(
-                        "mkdir -p \"$1\" && fakeroot -s \"$3\" -- sh -c " +
-                            "'cd \"$1\" && cpio -idmu --no-absolute-filenames --quiet < \"$2\"' sh \"$1\" \"$2\"",
-                        abs("$dir/$RAMDISK_DIR"),
-                        abs("$dir/ramdisk.cpio"),
-                        abs("$dir/$FAKEROOT_STATE"),
+                    run(
+                        BootOps.unpackRamdiskCpio(
+                            ToolPath(abs("$dir/$RAMDISK_DIR")),
+                            ToolPath(abs("$dir/ramdisk.cpio")),
+                            ToolPath(abs("$dir/$FAKEROOT_STATE")),
+                        ),
                     )
                 }
             }
-            val hasDtb = tryRun("test", "-s", abs("$dir/unpacked/dtb")).exitCode == 0
-            if (hasDtb) sh(DTB_UNPACK_SCRIPT, abs(dir), "dtc")
+            val hasDtb = tryRun(TestCommand(nonEmpty = abs("$dir/unpacked/dtb"))).exitCode == 0
+            if (hasDtb) run(BootOps.unpackDtb(ToolPath(abs(dir))))
             val footer = footerOf(this, source)
             // The size a new footer is made for is the stock partition's: the assembled copy in work/kernel has no
             // footer under the "erase" policy, and its file size is the bare image, not the partition.
             val partitionSize = (footerOf(this, "firmware/extracted/$partition.img") ?: footer)?.imageSize
             val state = BootState(source, ramdisk, compression, partitionSize, fingerprintOf(this, dir))
             writeText("$dir/$STATE", json.encodeToString(BootState.serializer(), state))
-            writeText("$dir/$MANIFEST", sh(MANIFEST_SCRIPT, abs(dir)))
+            writeText("$dir/$MANIFEST", run(BootOps.manifest(ToolPath(abs(dir)))))
             BootParts(
                 imageName = partition,
                 kernelPath = "$dir/unpacked/kernel".takeIf { exists(it) },
@@ -140,7 +164,7 @@ class BootWorkbench(
      * ramdisk formats), from its embedded config. Null when the image carries no kernel (init_boot, vendor_boot).
      */
     suspend fun kernelFacts(workspaceId: String): KernelFacts? = runner.read(workspaceId) {
-        KernelFacts.parse(sh(KernelFacts.SCRIPT, abs(sourceOf(this, KERNEL_IMAGE)), toolPath("unpack_bootimg")))
+        KernelFacts.parse(runStdout(Kernel.facts(ToolPath(abs(sourceOf(this, KERNEL_IMAGE))))))
     }
 
     /** The ramdisk folder as Windows sees it (to open in Explorer); refuses when the image has none (FR-021). */
@@ -158,9 +182,14 @@ class BootWorkbench(
     suspend fun removeVerityKeys(workspaceId: String, partition: String): VerityRemovalResult =
         runner.job(workspaceId, "Remove verity keys") {
             val folder = abs("${dir(partition)}/$RAMDISK_DIR")
-            val found = run("find", folder, "-type", "f", "(", "-name", "verity_key", "-o", "-name", "*.avbpubkey", ")")
-                .lines().filter { it.isNotBlank() }
-            found.forEach { run("rm", "-f", it) }
+            val found = run(
+                FindCommand(
+                    rootPath = folder,
+                    entryType = "f",
+                    expression = listOf("(", "-name", "verity_key", "-o", "-name", "*.avbpubkey", ")"),
+                ),
+            ).lines().filter { it.isNotBlank() }
+            found.forEach { run(RmCommand(force = true, paths = listOf(it))) }
             VerityRemovalResult(removedKeys = found.map { it.removePrefix("$folder/") }, restorePointId = null)
         }
 
@@ -178,9 +207,17 @@ class BootWorkbench(
         runner.job(workspaceId, "Edit device tree") {
             val candidate = "${dir(partition)}/$DTS.new"
             writeText(candidate, newDts)
-            val checked = tryRun("dtc", "-q", "-I", "dts", "-O", "dts", "-o", "/dev/null", abs(candidate))
+            val checked = tryRun(
+                DtcCommand(
+                    quiet = true,
+                    inFormat = "dts",
+                    outFormat = "dts",
+                    outFile = "/dev/null",
+                    inputFile = abs(candidate),
+                ),
+            )
             if (checked.exitCode != 0) {
-                tryRun("rm", "-f", abs(candidate))
+                tryRun(RmCommand(force = true, paths = listOf(abs(candidate))))
                 throw RefusalException(
                     Refusal(
                         "The device tree does not compile; the saved one is unchanged.",
@@ -190,7 +227,13 @@ class BootWorkbench(
                     ),
                 )
             }
-            run("mv", "-f", "-T", abs(candidate), abs("${dir(partition)}/$DTS"))
+            run(
+                MvCommand(
+                    force = true,
+                    noTargetDirectory = true,
+                    paths = listOf(abs(candidate), abs("${dir(partition)}/$DTS")),
+                ),
+            )
         }
     }
 
@@ -208,37 +251,32 @@ class BootWorkbench(
             if (state.ramdisk != null && state.compression != null) {
                 val folder = abs("$dir/$RAMDISK_DIR")
                 // The unpack's fakeroot state brings back the device nodes; without it they would be empty files.
-                sh(
-                    "if [ -f \"$4\" ]; then fakeroot -i \"$4\" -s \"$4\" -- \"$3\" \"$1\" > \"$2\"; " +
-                        "else \"$3\" \"$1\" > \"$2\"; fi",
-                    folder,
-                    abs("$dir/ramdisk.new.cpio"),
-                    toolPath("mkbootfs"),
-                    abs("$dir/$FAKEROOT_STATE"),
+                run(
+                    BootOps.repackRamdiskCpio(
+                        ToolPath(folder),
+                        ToolPath(abs("$dir/ramdisk.new.cpio")),
+                        ToolPath(abs("$dir/$FAKEROOT_STATE")),
+                    ),
                 )
-                val archived = sh("cpio -itv --quiet --numeric-uid-gid < \"$1\"", abs("$dir/ramdisk.new.cpio"))
-                val listed = run("find", folder, "-mindepth", "1", "-printf", "%y %s %P\\n")
+                val archived = run(BootOps.listCpio(ToolPath(abs("$dir/ramdisk.new.cpio"))))
+                val listed = run(FindCommand(rootPath = folder, mindepth = "1", printfFormat = "%y %s %P\\n"))
                 RamdiskCheck.missingInit(
                     partition,
                     folderEntries(listed).map { it.path },
                 )?.let { throw RefusalException(it) }
-                val initHead = sh(
-                    // A link is read as the device reads it: an absolute target is inside the ramdisk.
-                    "if [ -L \"$1/init\" ]; then t=$(readlink \"$1/init\"); case \"\$t\" in " +
-                        "/*) f=\"$1\$t\";; *) f=\"$1/\$t\";; esac; " +
-                        "if [ -f \"\$f\" ] && [ -x \"\$f\" ]; then echo link; else echo dangling; fi; " +
-                        "elif [ -f \"$1/init\" ]; then h=$(xxd -p -l 4 \"$1/init\"); " +
-                        "if [ -n \"\$h\" ] && [ ! -x \"$1/init\" ]; then echo notexecutable; " +
-                        "else echo \"${'$'}{h:-empty}\"; fi; " +
-                        "elif [ -e \"$1/init\" ]; then echo notfile; fi",
-                    folder,
-                )
+                val initHead = run(BootOps.inspectInit(ToolPath(folder)))
                 RamdiskCheck.badInit(partition, initHead.trim())?.let { throw RefusalException(it) }
                 check = RamdiskCheck.compare(cpioEntries(archived), folderEntries(listed))
                 if (!check.ok) return@job SavedOverride(partition, "", check)
-                sh(state.compression.compress, abs("$dir/ramdisk.new.cpio"), abs("$dir/unpacked/${state.ramdisk}"))
+                run(
+                    BootOps.compressRamdisk(
+                        state.compression.opKind,
+                        ToolPath(abs("$dir/ramdisk.new.cpio")),
+                        ToolPath(abs("$dir/unpacked/${state.ramdisk}")),
+                    ),
+                )
             }
-            if (exists("$dir/$DTS") && "rewritten" in sh(DTB_REPACK_SCRIPT, abs(dir), "dtc")) {
+            if (exists("$dir/$DTS") && "rewritten" in run(BootOps.repackDtb(ToolPath(abs(dir))))) {
                 report(
                     LogLevel.WRN,
                     "$partition: the edited device tree does not compile back to its original bytes, so dtc rewrote " +
@@ -248,25 +286,42 @@ class BootWorkbench(
             // Empty values stay (`--ramdisk_name ''` of a v4 vendor ramdisk); only the trailing newline goes.
             val args = mkbootimgArgs(readText("$dir/$ARGS").orEmpty())
             // A vendor_boot is written with --vendor_boot: with --output, mkbootimg refuses its ramdisk fragments.
-            val vendor = run("xxd", "-p", "-l", "8", abs(state.source)).trim() == VENDOR_BOOT_MAGIC_HEX
-            run("mkbootimg", *args.toTypedArray(), if (vendor) "--vendor_boot" else "--output", abs("$dir/new.img"))
+            val vendor = run(XxdCommand(plain = true, length = "8", file = abs(state.source))).trim() ==
+                VENDOR_BOOT_MAGIC_HEX
+            run(
+                MkbootimgCommand(
+                    positionalArgs = args + listOf(
+                        if (vendor) "--vendor_boot" else "--output",
+                        abs("$dir/new.img"),
+                    ),
+                ),
+            )
             val partitionSize = plan?.partitionSize ?: state.footerImageSize
             if (partitionSize != null) {
-                val sign = plan?.let { listOf("--key", abs(it.keyPath), "--algorithm", it.algorithmName) }
-                    ?: listOf("--algorithm", "NONE")
                 run(
-                    "avbtool", "add_hash_footer", "--image", abs("$dir/new.img"),
-                    "--partition_size", partitionSize.toString(), "--partition_name", partition, *sign.toTypedArray(),
+                    AvbAddHashFooterCommand(
+                        image = abs("$dir/new.img"),
+                        partitionSize = partitionSize.toString(),
+                        partitionName = partition,
+                        key = plan?.let { abs(it.keyPath) },
+                        algorithm = plan?.algorithmName ?: "NONE",
+                    ),
                 )
             }
-            run("unpack_bootimg", "--boot_img", abs("$dir/new.img"), "--out", abs("$dir/verify"), "--format", "info")
+            run(
+                UnpackBootimgCommand(
+                    bootImg = abs("$dir/new.img"),
+                    format = ExecuteFormatType.INFO,
+                    out = abs("$dir/verify"),
+                ),
+            )
             val saved = saveOverride(this, partition, "$dir/new.img").copy(check = check)
             // What is in the folder now is built: only later edits count as not built.
             writeText(
                 "$dir/$STATE",
                 json.encodeToString(BootState.serializer(), state.copy(fingerprint = fingerprintOf(this, dir))),
             )
-            writeText("$dir/$MANIFEST", sh(MANIFEST_SCRIPT, abs(dir)))
+            writeText("$dir/$MANIFEST", run(BootOps.manifest(ToolPath(abs(dir)))))
             saved
         }
 
@@ -278,7 +333,7 @@ class BootWorkbench(
     suspend fun importPatched(workspaceId: String, partition: String, windowsPath: String): SavedOverride =
         runner.job(workspaceId, "Import $partition") {
             val linuxSource = toLinuxPath(windowsPath)
-            val head = run("xxd", "-p", "-l", "8", linuxSource).trim()
+            val head = run(XxdCommand(plain = true, length = "8", file = linuxSource)).trim()
             val wanted = if (partition.startsWith("vendor_boot")) VENDOR_BOOT_MAGIC_HEX else BOOT_MAGIC_HEX
             if (head != wanted) {
                 throw RefusalException(
@@ -297,7 +352,7 @@ class BootWorkbench(
     private val checkImported: suspend (WorkbenchRunner.Job, String, String) -> Unit = { job, partition, image ->
         with(job) {
             if (footerOf(this, image) == null &&
-                sh("tail -c 64 \"$1\" | head -c 4", image).trim() == AVB_FOOTER_MAGIC
+                run(BootOps.readAvbFooterMagic(ToolPath(image))).trim() == AVB_FOOTER_MAGIC
             ) {
                 throw RefusalException(
                     Refusal(
@@ -308,11 +363,11 @@ class BootWorkbench(
                 )
             }
             val t = "${dir(partition)}/import-check"
-            sh("rm -rf \"$1\" && mkdir -p \"$1\"", abs(t))
+            run(WorkbenchOps.cleanMkdir(ToolPath(abs(t))))
             // The magic bytes alone do not make a boot image: one unpack_bootimg cannot read is never saved.
-            val unpacked = tryRun("unpack_bootimg", "--boot_img", image, "--out", abs(t))
+            val unpacked = tryRun(UnpackBootimgCommand(bootImg = image, format = null, out = abs(t)))
             if (unpacked.exitCode != 0) {
-                tryRun("rm", "-rf", abs(t))
+                tryRun(RmCommand(recursiveForce = true, paths = listOf(abs(t))))
                 throw RefusalException(
                     Refusal(
                         "unpack_bootimg cannot read it: ${unpacked.stderr.trim().lines().lastOrNull().orEmpty()}",
@@ -321,15 +376,15 @@ class BootWorkbench(
                     ),
                 )
             }
-            val ramdisk = RAMDISK_NAMES.firstOrNull { tryRun("test", "-s", abs("$t/$it")).exitCode == 0 }
+            val ramdisk = RAMDISK_NAMES.firstOrNull { tryRun(TestCommand(nonEmpty = abs("$t/$it"))).exitCode == 0 }
             val format = ramdisk?.let {
-                val magic = run("xxd", "-p", "-l", "6", abs("$t/$it")).trim()
+                val magic = run(XxdCommand(plain = true, length = "6", file = abs("$t/$it"))).trim()
                 RamdiskCompression.of(FormatDetector.fromHex(magic)).kernelName
             }
-            tryRun("rm", "-rf", abs(t))
+            tryRun(RmCommand(recursiveForce = true, paths = listOf(abs(t))))
             // The kernel that unpacks it: the imported boot's own, else the workspace's boot image.
             val kernelImage = if (partition == KERNEL_IMAGE) image else abs(sourceOf(this, KERNEL_IMAGE))
-            val kernel = KernelFacts.parse(sh(KernelFacts.SCRIPT, kernelImage, toolPath("unpack_bootimg")))
+            val kernel = KernelFacts.parse(runStdout(Kernel.facts(ToolPath(kernelImage))))
             RamdiskCheck.unreadableRamdisk(partition, format, kernel?.ramdiskFormats)
                 ?.let { throw RefusalException(it) }
         }
@@ -368,31 +423,17 @@ class BootWorkbench(
                     Refusal("The kernel is already patched with APatch.", "$partition.img", "Nothing to do."),
                 )
             }
-            val kptools = toolPath("kptools")
             // kpimg is the kernel-side half of the same KernelPatch release; fetched once, checked by SHA-256.
-            sh(
-                "[ -f \"$1\" ] && echo \"$2  $1\" | sha256sum -c --status && exit 0; " +
-                    "mkdir -p \"$(dirname \"$1\")\" && curl -fsSL --retry 3 \"$3\" -o \"$1.partial\" && " +
-                    "echo \"$2  $1.partial\" | sha256sum -c --status && mv -f -T \"$1.partial\" \"$1\"",
-                abs(KPIMG),
-                KPIMG_SHA256,
-                KPIMG_URL,
-            )
+            run(BootOps.downloadKpimgIfNeeded(ToolPath(abs(KPIMG)), KPIMG_SHA256, KPIMG_URL))
             val keyFile = "${dir(partition)}/.skey"
-            sh("umask 077 && : > \"$1\"", abs(keyFile))
+            run(WorkbenchOps.createPrivateEmptyFile(ToolPath(abs(keyFile))))
             writeText(keyFile, superKey)
             try {
-                sh(
-                    "\"$3\" -p -i \"$1\" -k \"$4\" --skey-fd 3 -o \"$1.new\" 3< \"$2\" && mv -f -T \"$1.new\" \"$1\"",
-                    abs(kernel),
-                    abs(keyFile),
-                    kptools,
-                    abs(KPIMG),
-                )
+                run(BootOps.patchKernelWithKptools(ToolPath(abs(kernel)), ToolPath(abs(keyFile)), ToolPath(abs(KPIMG))))
             } finally {
-                withContext(NonCancellable) { tryRun("rm", "-f", abs(keyFile)) }
+                withContext(NonCancellable) { tryRun(RmCommand(force = true, paths = listOf(abs(keyFile)))) }
             }
-            run("stat", "-c", "%s", "--", abs(kernel)).trim().toLongOrNull()
+            run(StatCommand(format = "%s", endOfOptions = true, files = listOf(abs(kernel)))).trim().toLongOrNull()
         }
     }
 
@@ -415,14 +456,14 @@ class BootWorkbench(
         requireFolderInside(out, "out/toolkit")
         // Made and patched under a side name, then renamed over `out`: a link there is replaced, never written through.
         val partial = "$out.partial"
-        sh("mkdir -p \"$(dirname \"$2\")\" && rm -f \"$2\" && cp -f \"$1\" \"$2\"", abs(image), abs(partial))
+        run(WorkbenchOps.preparePartialCopy(ToolPath(abs(image)), ToolPath(abs(partial))))
         val bytes = (0..<INT_BYTES).joinToString("") { i ->
             "\\" + ((newFlags ushr (BITS_PER_BYTE * (INT_BYTES - 1 - i))) and BYTE_MASK).toString(
                 OCTAL,
             ).padStart(3, '0')
         }
-        sh("printf '$bytes' | dd of=\"$1\" bs=1 seek=$VBMETA_FLAGS_OFFSET conv=notrunc status=none", abs(partial))
-        run("mv", "-f", "-T", abs(partial), abs(out))
+        run(BootOps.patchVbmetaFlagsBytes(ToolPath(abs(partial)), bytes, VBMETA_FLAGS_OFFSET))
+        run(MvCommand(force = true, noTargetDirectory = true, paths = listOf(abs(partial), abs(out))))
         BootFlagDiff.compute(old, newFlags) to out
     }
 
@@ -457,13 +498,12 @@ class BootWorkbench(
         requireFolderInside(target, "")
         if (exists(target)) backup(TOOL, target)
         // Complete before it replaces the override: stopped midway, the old one is still whole.
-        sh(
-            "mkdir -p \"$(dirname \"$2\")\" && rm -f \"$2.partial\" && cp -f \"$1\" \"$2.partial\" && " +
-                "mv -f -T \"$2.partial\" \"$2\"",
-            abs(image),
-            abs(target),
+        run(WorkbenchOps.stageCopy(ToolPath(abs(image)), ToolPath(abs(target))))
+        SavedOverride(
+            partition,
+            run(Sha256sumCommand(files = listOf(abs(target)))).digestToken(),
+            RamdiskCheckResult(ok = true),
         )
-        SavedOverride(partition, run("sha256sum", abs(target)).digestToken(), RamdiskCheckResult(ok = true))
     }
 
     private suspend fun sourceOf(job: WorkbenchRunner.Job, partition: String): String =
@@ -479,7 +519,7 @@ class BootWorkbench(
             )
 
     private suspend fun footerOf(job: WorkbenchRunner.Job, image: String): AvbFooterInfo? {
-        val info = job.tryRun("avbtool", "info_image", "--image", job.abs(image))
+        val info = job.tryRun(AvbInfoImageCommand(image = job.abs(image)))
         if (info.exitCode != 0 || "Footer version" !in info.stdout) return null
         fun field(name: String) = Regex(
             """^\s*$name:\s*(.+)$""",
@@ -500,18 +540,17 @@ class BootWorkbench(
                 Refusal("No vbmeta image in the workspace.", image, "Run the build through Extract first."),
             )
         }
-        val magic = job.run("xxd", "-p", "-l", "4", job.abs(image)).trim()
+        val magic = job.run(XxdCommand(plain = true, length = "4", file = job.abs(image))).trim()
         if (magic != AVB_MAGIC_HEX) {
             throw RefusalException(Refusal("The file is not a vbmeta image.", image, "Pick the stock vbmeta.img."))
         }
         return job.run(
-            "xxd",
-            "-p",
-            "-s",
-            "$VBMETA_FLAGS_OFFSET",
-            "-l",
-            "$INT_BYTES",
-            job.abs(image),
+            XxdCommand(
+                plain = true,
+                seek = "$VBMETA_FLAGS_OFFSET",
+                length = "$INT_BYTES",
+                file = job.abs(image),
+            ),
         ).trim().toLong(HEX).toInt()
     }
 
@@ -527,46 +566,11 @@ class BootWorkbench(
         private const val STATE = "state.json"
         private const val FAKEROOT_STATE = "fakeroot.state"
 
-        /**
-         * `sh -c FINGERPRINT_SCRIPT sh <unpacked dir>`: one hash over the ramdisk folder (paths, modes, link targets,
-         * contents) and the device tree source, the parts a user edits.
-         */
-        internal const val FINGERPRINT_SCRIPT: String = """
-            cd "$1" && {
-              if [ -d ramdisk ]; then
-                (cd ramdisk && find . -printf '%p %m %l\n' | LC_ALL=C sort && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum)
-              fi
-              if [ -f dtb.dts ]; then sha256sum dtb.dts; fi
-              if [ -f unpacked/kernel ]; then sha256sum unpacked/kernel; fi
-            } | sha256sum | cut -c1-64
-        """
-
         private suspend fun fingerprintOf(job: WorkbenchRunner.Job, dir: String): String =
-            job.sh(FINGERPRINT_SCRIPT, job.abs(dir)).trim()
+            job.run(BootOps.fingerprint(ToolPath(job.abs(dir)))).trim()
 
-        /** The per-file list ([MANIFEST_SCRIPT]) of an unpacked image as it was unpacked or last repacked. */
+        /** The per-file list ([BootOps.manifest]) of an unpacked image as it was unpacked or last repacked. */
         private const val MANIFEST = "manifest.tsv"
-
-        /**
-         * `sh -c MANIFEST_SCRIPT sh <unpacked dir>`: per entry of the ramdisk folder, and for the device tree source
-         * and the kernel, `path, mode, link, sha256` tab-separated (`-` for what is not a regular file);
-         * [ManifestDiff] compares two.
-         */
-        internal const val MANIFEST_SCRIPT: String = """
-            cd "$1" || exit 0
-            if [ -d ramdisk ]; then
-              (cd ramdisk && find . -mindepth 1 | LC_ALL=C sort | while IFS= read -r f; do
-                h=-
-                if [ -f "${'$'}f" ] && [ ! -L "${'$'}f" ]; then h=${'$'}(sha256sum < "${'$'}f" | cut -c1-64); fi
-                m=${'$'}(stat -c %a "${'$'}f"); l=${'$'}(readlink "${'$'}f")
-                printf 'ramdisk/%s\t%s\t%s\t%s\n' "${'$'}{f#./}" "${'$'}m" "${'$'}l" "${'$'}h"
-              done)
-            fi
-            for f in dtb.dts unpacked/kernel; do
-              [ -f "${'$'}f" ] && printf '%s\t\t\t%s\n' "${'$'}f" "${'$'}(sha256sum < "${'$'}f" | cut -c1-64)"
-            done
-            exit 0
-        """
 
         /**
          * For each image [unbuiltEdits] names, the files that differ from when it was unpacked or last repacked; null
@@ -576,7 +580,7 @@ class BootWorkbench(
             unbuiltEdits(runner, workspaceId).associateWith { image ->
                 runner.read(workspaceId) {
                     val dir = "workbench/boot/$image"
-                    readText("$dir/$MANIFEST")?.let { ManifestDiff.of(it, sh(MANIFEST_SCRIPT, abs(dir))) }
+                    readText("$dir/$MANIFEST")?.let { ManifestDiff.of(it, run(BootOps.manifest(ToolPath(abs(dir))))) }
                 }
             }
 
@@ -594,12 +598,7 @@ class BootWorkbench(
          */
         suspend fun deviceTreeMounts(runner: WorkbenchRunner, workspaceId: String): MountTable.DeviceTree =
             runner.read(workspaceId) {
-                val dtbo = try {
-                    toolPath("mkdtboimg")
-                } catch (@Suppress("SwallowedException") e: RefusalException) {
-                    ""
-                }
-                MountTable.deviceTree(sh(MountTable.SCRIPT, root, toolPath("unpack_bootimg"), dtbo))
+                MountTable.deviceTree(runStdout(Mounts.table(ToolPath(root))))
             }
 
         /**
@@ -609,7 +608,14 @@ class BootWorkbench(
         suspend fun unbuiltEdits(runner: WorkbenchRunner, workspaceId: String): List<String> =
             runner.read(workspaceId) {
                 // Nothing unpacked yet: no folder, so find fails and finds nothing.
-                tryRun("find", abs("workbench/boot"), "-mindepth", "2", "-maxdepth", "2", "-name", STATE).stdout
+                tryRun(
+                    FindCommand(
+                        rootPath = abs("workbench/boot"),
+                        mindepth = "2",
+                        maxdepth = "2",
+                        name = STATE,
+                    ),
+                ).stdout
                     .lines().filter(String::isNotBlank).mapNotNull { path ->
                         val dir = path.removePrefix("$root/").substringBeforeLast('/')
                         val state = readText("$dir/$STATE")?.let { json.decodeFromString(BootState.serializer(), it) }
@@ -622,61 +628,6 @@ class BootWorkbench(
 
         /** `same` or `differs`: whether the unpacked first device tree compiles back to its own bytes. */
         const val DTB_ROUND_TRIP: String = "dtb.roundtrip"
-
-        /**
-         * `sh -c DTB_UNPACK_SCRIPT sh <unpacked dir> <dtc>`: keeps the dtb as found (`dtb.orig`; a vendor_boot dtb is
-         * often several device trees back to back), writes the first one as `dtb.dts` for editing, headed by how many
-         * there are, and records its hash so repack can tell whether it was edited. The dts is compiled back and
-         * compared with the first tree byte for byte ([DTB_ROUND_TRIP]: `same` or `differs`), and its header says
-         * which: when it differs, an edit rewrites the whole tree in dtc's own layout.
-         */
-        const val DTB_UNPACK_SCRIPT: String = """
-            set -e
-            cd "$1"
-            cp -f unpacked/dtb dtb.orig
-            size=${'$'}(stat -c %s dtb.orig); off=0; n=0
-            while [ ${'$'}off -lt ${'$'}size ] && [ "${'$'}(xxd -p -s ${'$'}off -l 4 dtb.orig)" = d00dfeed ]; do
-              sz=${'$'}((0x${'$'}(xxd -p -s ${'$'}((off + 4)) -l 4 dtb.orig)))
-              [ ${'$'}sz -gt 0 ] && [ ${'$'}((off + sz)) -le ${'$'}size ] || break
-              off=${'$'}((off + sz)); n=${'$'}((n + 1))
-            done
-            "$2" -q -I dtb -O dts -o dtb.first.dts dtb.orig
-            "$2" -q -I dts -O dtb -o dtb.check dtb.first.dts
-            first=${'$'}((0x${'$'}(xxd -p -s 4 -l 4 dtb.orig)))
-            if head -c ${'$'}first dtb.orig | cmp -s - dtb.check; then rt=same; else rt=differs; fi
-            echo ${'$'}rt > dtb.roundtrip
-            {
-              if [ ${'$'}n -gt 1 ]; then
-                echo "// This dtb holds ${'$'}n device trees; this is the first. Repack keeps the others as they are."
-              fi
-              if [ ${'$'}rt = same ]; then
-                echo "// Compiled back, this tree gives the same bytes: an edit changes only what you change."
-              else
-                echo "// Compiled back, this tree does not give the same bytes (dtc lays it out its own way): an edit rewrites the whole tree. Leave it unedited to keep the original bytes."
-              fi
-              cat dtb.first.dts
-            } > dtb.dts
-            rm -f dtb.first.dts dtb.check
-            sha256sum dtb.dts > dtb.dts.sha
-        """
-
-        /**
-         * `sh -c DTB_REPACK_SCRIPT sh <unpacked dir> <dtc>`: the dtb as found when `dtb.dts` was not edited; otherwise
-         * the edited first device tree followed by the others byte for byte (dtc reads only the first).
-         */
-        const val DTB_REPACK_SCRIPT: String = """
-            set -e
-            cd "$1"
-            if [ ! -f dtb.orig ] || { [ -f dtb.dts.sha ] && sha256sum -c --status dtb.dts.sha; }; then
-              [ -f dtb.orig ] && cp -f dtb.orig unpacked/dtb
-              exit 0
-            fi
-            "$2" -q -I dts -O dtb -o dtb.first dtb.dts
-            first=${'$'}((0x${'$'}(xxd -p -s 4 -l 4 dtb.orig)))
-            { cat dtb.first; tail -c +${'$'}((first + 1)) dtb.orig; } > unpacked/dtb
-            rm -f dtb.first
-            if [ "${'$'}(cat dtb.roundtrip 2>/dev/null)" = differs ]; then echo rewritten; fi
-        """
         internal const val RAMDISK_DIR = "ramdisk"
         private val RAMDISK_NAMES = listOf("ramdisk", "vendor_ramdisk00", "vendor_ramdisk")
         private const val BOOT_MAGIC_HEX = "414e44524f494421" // ANDROID!
@@ -726,7 +677,7 @@ class BootWorkbench(
 
         /** kptools' listing of [kernel]'s KernelPatch parts, or null when it has none. */
         private suspend fun kpatchInfo(job: WorkbenchRunner.Job, kernel: String): String? =
-            job.tryRun("kptools", "-l", "-i", job.abs(kernel)).takeIf { it.exitCode == 0 }?.stdout
+            job.tryRun(KptoolsCommand(list = true, image = job.abs(kernel))).takeIf { it.exitCode == 0 }?.stdout
 
         /**
          * `cpio -itv --numeric-uid-gid` lines: mode, links, uid, gid, size, three date fields, name (`a -> b` for a
@@ -809,17 +760,24 @@ data class ManifestDiff(val changed: Int, val added: Int, val removed: Int) {
 /** A ramdisk's compression, from its first bytes; the scripts take the input as `$1` and the output as `$2`. */
 @Serializable
 enum class RamdiskCompression(
-    val decompress: String,
-    val compress: String,
     /** The kernel's name for its decoder (`CONFIG_RD_<name>`, `KernelFacts.ramdiskFormats`); null needs none. */
     val kernelName: String?,
 ) {
-    GZIP("gzip -dc \"$1\" > \"$2\"", "gzip -9nc \"$1\" > \"$2\"", "gzip"),
-    LZ4_LEGACY("lz4 -dc \"$1\" > \"$2\"", "lz4 -l -12 --favor-decSpeed -c \"$1\" > \"$2\"", "lz4"),
-    LZ4_FRAME("lz4 -dc \"$1\" > \"$2\"", "lz4 -12 -c \"$1\" > \"$2\"", "lz4"),
-    XZ("xz -dc \"$1\" > \"$2\"", "xz --check=crc32 -c \"$1\" > \"$2\"", "xz"),
-    NONE("cp -f \"$1\" \"$2\"", "cp -f \"$1\" \"$2\"", null),
+    GZIP("gzip"),
+    LZ4_LEGACY("lz4"),
+    LZ4_FRAME("lz4"),
+    XZ("xz"),
+    NONE(null),
     ;
+
+    val opKind: RamdiskCompressionKind
+        get() = when (this) {
+            GZIP -> RamdiskCompressionKind.GZIP
+            LZ4_LEGACY -> RamdiskCompressionKind.LZ4_LEGACY
+            LZ4_FRAME -> RamdiskCompressionKind.LZ4_FRAME
+            XZ -> RamdiskCompressionKind.XZ
+            NONE -> RamdiskCompressionKind.NONE
+        }
 
     companion object {
         fun of(head: ByteArray): RamdiskCompression {

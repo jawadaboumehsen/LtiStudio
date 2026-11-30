@@ -48,16 +48,14 @@ class LiveSwitchConcurrencyTest {
         val base = "/tmp/ltirom-switch-race"
         val scripts = groups.map { group ->
             val dir = "$base/bin/${group.id.value}"
-            KotlinStoreLayout.buildSwitchScript(
-                qTargetVerDir = "'$dir/v1'",
-                groupDir = dir,
-                qVersionId = "'v1'",
-                checkOuts = "true",
-                groupDef = group,
-                toolsDDir = "'$base/tools.d'",
-            )
+            switchScript("$dir/v1", dir, "v1", group, "'$base/tools.d'")
         }
-        val setup = groups.joinToString("\n") { "mkdir -p $base/bin/${it.id.value}/v1" }
+        // The switch checks its outputs are there (non-empty, executable) before it makes the version current.
+        val setup = groups.joinToString("\n") { g ->
+            val v1 = "$base/bin/${g.id.value}/v1"
+            "mkdir -p $v1 && for f in ${g.outputs.joinToString(" ") { it.file }}; do echo x > $v1/\$f; " +
+                "chmod +x $v1/\$f; done"
+        }
         val expected = groups.flatMap { g -> g.outputs.map { "${it.toolId}.json" } }
         val rounds = ROUNDS
         val driver = buildString {

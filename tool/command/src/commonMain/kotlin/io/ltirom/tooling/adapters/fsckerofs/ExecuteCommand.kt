@@ -46,8 +46,7 @@ data class ExecuteCommand(
             args.add(it)
         }
         extract?.let {
-            args.add("--extract")
-            args.add(it)
+            args.add("--extract$it")
         }
         if (force) args.add("--force")
         if (help) args.add("--help")

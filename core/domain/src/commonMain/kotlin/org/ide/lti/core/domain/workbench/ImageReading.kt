@@ -9,6 +9,9 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.F2fs
+import io.ltirom.tooling.operations.ImageBrowserOps
 import org.ide.lti.core.domain.pipeline.text.SidecarNormalizer
 import org.ide.lti.core.domain.pipeline.toolkit.F2fsImage
 import org.ide.lti.core.domain.pipeline.toolkit.FormatDetector
@@ -18,6 +21,14 @@ import org.ide.lti.core.domain.pipeline.toolkit.ImageTreeEntry
 import org.ide.lti.core.domain.pipeline.toolkit.Refusal
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalException
 import org.ide.lti.core.domain.pipeline.toolkit.Superblock
+import io.ltirom.tooling.adapters.df.ExecuteCommand as DfCommand
+import io.ltirom.tooling.adapters.dumpe2fs.ExecuteCommand as Dumpe2fsCommand
+import io.ltirom.tooling.adapters.dumperofs.ExecuteCommand as DumperofsCommand
+import io.ltirom.tooling.adapters.dumpf2fs.ExecuteCommand as Dumpf2fsCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /** What an image in the workspace holds, as its first bytes say. */
 enum class ImageKind { Erofs, Ext4, F2fs, Super, Sparse }
@@ -41,83 +52,6 @@ private const val HEX = 16
 private const val OCTAL = 8
 internal const val NO_LABEL = "(no label)"
 
-/**
- * `sh -c LIST_SCRIPT sh <workspace>`: per image, `path \t size \t first 4 bytes \t 64 bytes at 1024 \t 4 at 4096`
- * (hex), for the regular files (not links) where the workspace keeps images.
- */
-private const val LIST_SCRIPT = """
-    cd "$1" || exit 0
-    for f in firmware/extracted/*.img firmware/raw/*.img firmware/replacements/*.img out/images/*.img out/extra/*.img; do
-      [ -f "${'$'}f" ] && [ ! -L "${'$'}f" ] || continue
-      printf '%s\t%s\t%s\t%s\t%s\n' "${'$'}f" "$(stat -c %s "${'$'}f")" "$(xxd -p -l 4 "${'$'}f")" \
-        "$(xxd -p -s 1024 -l 64 "${'$'}f" | tr -d '\n')" "$(xxd -p -s 4096 -l 4 "${'$'}f")"
-    done
-"""
-
-/**
- * `sh -c READ_SCRIPT sh <erofsfuse|fuse2fs> <image> <mount> <erofs|ext4> <find -printf format>`: mounts the image
- * read-only, prints the listing in that format, `#--`, Extract's stat dump, `#--` and the getfattr labels and
- * capabilities, then unmounts. Nothing is copied.
- */
-private const val READ_SCRIPT = """
-    set -e
-    m="$1"; img="$2"; mnt="$3"
-    mkdir -p "${'$'}mnt"
-    if [ "$4" = ext4 ]; then "${'$'}m" "${'$'}img" "${'$'}mnt" -o ro,fakeroot >&2; else "${'$'}m" "${'$'}img" "${'$'}mnt" >&2; fi
-    trap 'fusermount3 -u "${'$'}mnt" 2>/dev/null; rmdir "${'$'}mnt" 2>/dev/null' EXIT
-    find "${'$'}mnt" -mindepth 1 -printf "$5"
-    echo '#--'
-    find "${'$'}mnt" -exec stat -c '%u %g %a %n' {} +
-    echo '#--'
-    getfattr -R -h -n security.selinux --absolute-names "${'$'}mnt"
-    getfattr -R -h -n security.capability -e hex --absolute-names "${'$'}mnt" 2>/dev/null || true
-"""
-
-/**
- * `sh -c COPY_SCRIPT sh <erofsfuse|fuse2fs> <image> <mount> <erofs|ext4> <dest dir> <path>...`: mounts the image
- * read-only and copies each path (contents, links, times) to `<dest dir>/<path>`, replacing an earlier copy.
- */
-private const val COPY_SCRIPT = """
-    set -e
-    m="$1"; img="$2"; mnt="$3"; fs="$4"; dest="$5"; INSIDE="$6"; shift 6
-    mkdir -p "${'$'}mnt"
-    if [ "${'$'}fs" = ext4 ]; then "${'$'}m" "${'$'}img" "${'$'}mnt" -o ro,fakeroot >&2; else "${'$'}m" "${'$'}img" "${'$'}mnt" >&2; fi
-    trap 'fusermount3 -u "${'$'}mnt" 2>/dev/null; rmdir "${'$'}mnt" 2>/dev/null' EXIT
-    for p; do sh -c "${'$'}INSIDE" sh "${'$'}mnt" "${'$'}dest" "${'$'}p"; done
-"""
-
-/**
- * `sh -c COPY_ONE sh <tree> <dest dir> <path>`: copies `<tree>/<path>` to `<dest dir>/<path>`, replacing an earlier
- * copy, when no link on the way (in the tree or in the destination) leads out of either; exit 3 otherwise.
- */
-internal const val COPY_ONE: String = """
-    set -e
-    root=${'$'}(realpath -m "$1"); out=${'$'}(realpath -m "$2"); p="$3"
-    from=${'$'}(realpath -m "${'$'}(dirname "$1/${'$'}p")"); to=${'$'}(realpath -m "${'$'}(dirname "$2/${'$'}p")")
-    case "${'$'}from/" in "${'$'}root"/*) ;; *) echo "${'$'}p: a link on its way leaves the image" >&2; exit 3 ;; esac
-    case "${'$'}to/" in "${'$'}out"/*) ;; *) echo "${'$'}p: a link on its way leaves the export folder" >&2; exit 3 ;; esac
-    mkdir -p "${'$'}(dirname "$2/${'$'}p")"; rm -rf "$2/${'$'}p"
-    cp -a -T "$1/${'$'}p" "$2/${'$'}p"
-"""
-
-/**
- * `sh -c HASH_SCRIPT sh <erofsfuse|fuse2fs> <image> <mount> <erofs|ext4> <list file>`: mounts the image read-only and
- * prints sha256sum's lines for the paths listed (one per line) in the file, relative to the image root. The shell
- * leaves the mount before unmounting it.
- */
-private const val HASH_SCRIPT = """
-    set -e
-    m="$1"; img="$2"; mnt="$3"
-    mkdir -p "${'$'}mnt"
-    if [ "$4" = ext4 ]; then "${'$'}m" "${'$'}img" "${'$'}mnt" -o ro,fakeroot >&2; else "${'$'}m" "${'$'}img" "${'$'}mnt" >&2; fi
-    trap 'cd /; fusermount3 -u "${'$'}mnt" 2>/dev/null; rmdir "${'$'}mnt" 2>/dev/null' EXIT
-    cd "${'$'}mnt"
-    tr '\n' '\000' < "$5" | xargs -0 -r sha256sum --
-"""
-
-/** `sh -c TREE_HASH_SCRIPT sh <folder> <list file>`: sha256sum's lines for the listed paths of the folder. */
-internal const val TREE_HASH_SCRIPT: String = "cd \"\$1\" && tr '\\n' '\\000' < \"\$2\" | xargs -0 -r sha256sum --"
-
 /** The listing the browser reads: `type \t size \t link \t path`. */
 private const val BROWSER_LISTING = "%y\\t%s\\t%l\\t%P\\n"
 
@@ -132,7 +66,7 @@ fun imageOrigin(path: String): String = when (path.substringBeforeLast('/')) {
 
 /** The images of the workspace the browser can open, by folder then name. */
 internal suspend fun WorkbenchRunner.Job.workspaceImages(): List<WorkspaceImage> =
-    sh(LIST_SCRIPT, root).lineSequence().mapNotNull { line ->
+    run(ImageBrowserOps.listWorkspaceImages(ToolPath(root))).lineSequence().mapNotNull { line ->
         val f = line.split('\t').takeIf { it.size == 5 } ?: return@mapNotNull null
         val kind = when {
             f[2] == SPARSE_MAGIC_LE -> ImageKind.Sparse
@@ -159,34 +93,17 @@ private fun cacheName(image: String) = image.replace('/', '_').removeSuffix(".im
 internal suspend fun WorkbenchRunner.Job.readableImage(image: String, member: String?): String {
     require(".." !in image.split('/') && !image.startsWith("/")) { "Pick an image inside the workspace." }
     requireFolderInside("$BROWSE_CACHE/x", "workbench")
-    run("mkdir", "-p", abs(BROWSE_CACHE))
+    run(MkdirCommand(parents = true, directories = listOf(abs(BROWSE_CACHE))))
     var raw = image
-    if (run("xxd", "-p", "-l", "4", abs(image)).trim() == SPARSE_MAGIC_LE) {
+    if (run(XxdCommand(plain = true, length = "4", file = abs(image))).trim() == SPARSE_MAGIC_LE) {
         raw = "$BROWSE_CACHE/${cacheName(image)}.raw.img"
         requireRoomToExpand(image, raw)
-        sh(
-            "s=$(stat -c '%s %y %z %i' \"$1\"); [ -f \"$2\" ] && " +
-                "[ \"$(cat \"$2.src\" 2>/dev/null)\" = \"${'$'}s\" ] && exit 0; rm -f \"$2.partial\" \"$2.src\"; " +
-                "\"$3\" \"$1\" \"$2.partial\" >&2 && " +
-                "mv -f -T \"$2.partial\" \"$2\" && printf '%s' \"${'$'}s\" > \"$2.src\"",
-            abs(image),
-            abs(raw),
-            toolPath("simg2img"),
-        )
+        run(ImageBrowserOps.expandSparseIfStale(ToolPath(abs(image)), ToolPath(abs(raw))))
     }
     if (member == null) return raw
     require(member.matches(PARTITION_NAME)) { "'$member' is not a partition name." }
     val parts = "$BROWSE_CACHE/${cacheName(image)}.parts"
-    sh(
-        "s=$(stat -c '%s %y %z %i' \"$1\"); [ -f \"$2/$4.img\" ] && " +
-            "[ \"$(cat \"$2/$4.img.src\" 2>/dev/null)\" = \"${'$'}s\" ] && exit 0; mkdir -p \"$2\"; " +
-            "rm -f \"$2/$4.img\" \"$2/$4.img.src\"; \"$3\" -p \"$4\" \"$1\" \"$2\" >&2 && " +
-            "printf '%s' \"${'$'}s\" > \"$2/$4.img.src\"",
-        abs(raw),
-        abs(parts),
-        toolPath("lpunpack"),
-        member,
-    )
+    run(ImageBrowserOps.unpackSuperMemberIfStale(ToolPath(abs(raw)), ToolPath(abs(parts)), member))
     return "$parts/$member.img"
 }
 
@@ -199,10 +116,11 @@ private val PARTITION_NAME = Regex("[A-Za-z0-9_]{1,64}")
 private suspend fun WorkbenchRunner.Job.requireRoomToExpand(image: String, raw: String) {
     if (exists(raw)) return
     // Sparse header: block size (u32 at 12) and block count (u32 at 16), little-endian.
-    val header = FormatDetector.fromHex(run("xxd", "-p", "-s", "12", "-l", "8", abs(image)))
+    val header = FormatDetector.fromHex(run(XxdCommand(plain = true, seek = "12", length = "8", file = abs(image))))
     fun u32(at: Int) = (0..<4).fold(0L) { acc, i -> acc or ((header[at + i].toLong() and 0xFF) shl (8 * i)) }
     val rawBytes = u32(0) * u32(4)
-    val free = run("df", "--output=avail", "-B1", abs(BROWSE_CACHE)).lines().last { it.isNotBlank() }.trim().toLong()
+    val free = run(DfCommand(output = "avail", bytesBlockSize = true, paths = listOf(abs(BROWSE_CACHE))))
+        .lines().last { it.isNotBlank() }.trim().toLong()
     if (rawBytes > free) {
         throw RefusalException(
             Refusal(
@@ -219,7 +137,7 @@ private const val GIB = 1L shl 30
 
 /** Whether the raw image [img] is a super image (its LP geometry at 4096). */
 internal suspend fun WorkbenchRunner.Job.isSuperImage(img: String): Boolean =
-    run("xxd", "-p", "-s", "4096", "-l", "4", abs(img)).trim() == LP_GEOMETRY_MAGIC_LE
+    run(XxdCommand(plain = true, seek = "4096", length = "4", file = abs(img))).trim() == LP_GEOMETRY_MAGIC_LE
 
 /** The partition an image is of: [member], else its file name without `.img` and a slot suffix. */
 internal fun partitionOf(image: String, member: String?): String =
@@ -243,8 +161,15 @@ internal suspend fun WorkbenchRunner.Job.listImage(
 ): Pair<String, SidecarNormalizer.NormalizedSidecars> = when (fs) {
     FsType.Erofs, FsType.Ext4 -> {
         val mnt = abs("$BROWSE_CACHE/mnt")
-        val mounter = toolPath(if (fs == FsType.Ext4) "fuse2fs" else "erofsfuse")
-        val sections = sh(READ_SCRIPT, mounter, abs(img), mnt, fs.name.lowercase(), format).split(SECTION)
+        val sections = run(
+            ImageBrowserOps.readMountedImage(
+                useFuse2fs = fs == FsType.Ext4,
+                image = ToolPath(abs(img)),
+                mountPoint = ToolPath(mnt),
+                fsName = fs.name.lowercase(),
+                findPrintfFormat = format,
+            ),
+        ).split(SECTION)
         sections[0] to SidecarNormalizer.fromDumps(
             partition,
             mnt,
@@ -256,10 +181,9 @@ internal suspend fun WorkbenchRunner.Job.listImage(
     FsType.F2fs -> {
         // No F2FS driver to mount with: dump.f2fs copies it into the cache, in one fakeroot session.
         val tree = f2fsTree(img)
-        val dump = toolPath("dump.f2fs")
-        val out = run("fakeroot", "sh", "-c", F2fsImage.READBACK_SCRIPT, "sh", dump, abs(img), tree, "keep")
+        val out = run(F2fs.readback(ToolPath(abs(img)), ToolPath(tree), keepTree = true))
         val (stat, labels) = F2fsImage.splitReadback(out, partition, tree, expectedFsConfig = "")
-        run("find", tree, "-mindepth", "1", "-printf", format) to
+        run(FindCommand(rootPath = tree, mindepth = "1", printfFormat = format)) to
             SidecarNormalizer.fromDumps(partition, tree, stat, labels)
     }
 
@@ -285,16 +209,17 @@ internal suspend fun WorkbenchRunner.Job.hashInImage(
     val list = "$BROWSE_CACHE/hash-list.txt"
     writeText(list, paths.joinToString("\n", postfix = "\n"))
     val out = when (fs) {
-        FsType.Erofs, FsType.Ext4 -> sh(
-            HASH_SCRIPT,
-            toolPath(if (fs == FsType.Ext4) "fuse2fs" else "erofsfuse"),
-            abs(img),
-            abs("$BROWSE_CACHE/mnt"),
-            fs.name.lowercase(),
-            abs(list),
+        FsType.Erofs, FsType.Ext4 -> run(
+            ImageBrowserOps.hashInMountedImage(
+                useFuse2fs = fs == FsType.Ext4,
+                image = ToolPath(abs(img)),
+                mountPoint = ToolPath(abs("$BROWSE_CACHE/mnt")),
+                fsName = fs.name.lowercase(),
+                listFile = ToolPath(abs(list)),
+            ),
         )
 
-        else -> sh(TREE_HASH_SCRIPT, f2fsTree(img), abs(list))
+        else -> run(ImageBrowserOps.hashInTreeFromList(ToolPath(f2fsTree(img)), ToolPath(abs(list))))
     }
     return out.lineSequence().mapNotNull(CompareWorkbench::checksumLine).toMap()
 }
@@ -302,7 +227,14 @@ internal suspend fun WorkbenchRunner.Job.hashInImage(
 /** The filesystem of the raw image [rel], from its superblock. */
 internal suspend fun WorkbenchRunner.Job.fsOfImage(rel: String): FsType = FsTypes.fromSuperblock(
     FormatDetector.fromHex(
-        run("xxd", "-p", "-s", "${FsTypes.SUPERBLOCK_OFFSET}", "-l", "${FsTypes.SUPERBLOCK_BYTES}", abs(rel)),
+        run(
+            XxdCommand(
+                plain = true,
+                seek = "${FsTypes.SUPERBLOCK_OFFSET}",
+                length = "${FsTypes.SUPERBLOCK_BYTES}",
+                file = abs(rel),
+            ),
+        ),
     ),
 )
 
@@ -311,12 +243,13 @@ internal suspend fun WorkbenchRunner.Job.superblockOf(rel: String): Superblock? 
     if (!exists(rel)) return null
     val fs = fsOfImage(rel)
     val dump = when (fs) {
-        FsType.Erofs -> tryRun("dump.erofs", abs(rel)).stdout
-        FsType.Ext4 -> tryRun("dumpe2fs", "-h", abs(rel)).stdout
-        FsType.F2fs -> tryRun("dump.f2fs", abs(rel)).stdout
+        FsType.Erofs -> tryRun(DumperofsCommand(positionalArgs = listOf(abs(rel)))).stdout
+        FsType.Ext4 -> tryRun(Dumpe2fsCommand(headerOnly = true, device = abs(rel))).stdout
+        FsType.F2fs -> tryRun(Dumpf2fsCommand(image = abs(rel))).stdout
         else -> ""
     }
-    return Superblock(fs, run("stat", "-c", "%s", abs(rel)).trim().toLong(), Superblock.fields(fs, dump))
+    val sizeBytes = run(StatCommand(format = "%s", files = listOf(abs(rel)))).trim().toLong()
+    return Superblock(fs, sizeBytes, Superblock.fields(fs, dump))
 }
 
 /**
@@ -340,18 +273,20 @@ internal suspend fun WorkbenchRunner.Job.copyFromImage(
     }
     requireFolderInside("$dest/x", base)
     when (fs) {
-        FsType.Erofs, FsType.Ext4 -> sh(
-            COPY_SCRIPT,
-            toolPath(if (fs == FsType.Ext4) "fuse2fs" else "erofsfuse"),
-            abs(img),
-            abs("$BROWSE_CACHE/mnt"),
-            fs.name.lowercase(),
-            abs(dest),
-            COPY_ONE,
-            *paths.toTypedArray(),
+        FsType.Erofs, FsType.Ext4 -> run(
+            ImageBrowserOps.copyFromMountedImage(
+                useFuse2fs = fs == FsType.Ext4,
+                image = ToolPath(abs(img)),
+                mountPoint = ToolPath(abs("$BROWSE_CACHE/mnt")),
+                fsName = fs.name.lowercase(),
+                destDir = ToolPath(abs(dest)),
+                paths = paths,
+            ),
         )
 
-        else -> paths.forEach { rel -> sh(COPY_ONE, f2fsTree(img), abs(dest), rel) }
+        else -> paths.forEach { rel ->
+            run(ImageBrowserOps.copyOneFromTree(ToolPath(f2fsTree(img)), ToolPath(abs(dest)), rel))
+        }
     }
 }
 

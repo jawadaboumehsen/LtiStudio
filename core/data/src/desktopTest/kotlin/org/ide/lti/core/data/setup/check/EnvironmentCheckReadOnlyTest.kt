@@ -22,6 +22,7 @@ import java.nio.charset.Charset
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 class EnvironmentCheckReadOnlyTest {
     private class RecordingInspectionCli : WslCliExecutor() {
@@ -89,7 +90,7 @@ class EnvironmentCheckReadOnlyTest {
                 override val stage: SetupStepStage = SetupStepStage.WSL_DETECTION
 
                 override suspend fun run(ctx: CheckContext, scope: CheckScope): StageOutcome {
-                    ctx.readOnlyCommands.execute("Ubuntu", listOf("test", "-d", "/"))
+                    ctx.readOnlyCommands.execute("Ubuntu", TestCommand(directory = "/"))
                     return StageOutcome.Success("ok")
                 }
             }

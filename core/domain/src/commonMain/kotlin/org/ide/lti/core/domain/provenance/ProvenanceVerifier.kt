@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.provenance
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ProvenanceOps
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.workbench.WorkbenchRunner
 import org.ide.lti.core.domain.workspace.RunRecord
@@ -26,19 +28,20 @@ object ProvenanceVerifier {
     ): Result<Pair<BuildProvenance, ProvenanceVerificationResult>> = runCatchingCancellable {
         val relPath = runId?.let { "${RunRecord.dir(it)}/${BuildProvenance.RECORD_FILE_NAME}" }
             ?: BuildProvenance.WORKSPACE_PATH
-        val raw = runner.read(workspaceId) { sh(READ_MANIFEST_SCRIPT, abs("."), relPath) }
+        val raw = runner.read(workspaceId) { run(ProvenanceOps.readManifest(ToolPath(abs(".")), relPath)) }
         check(raw.isNotBlank()) { "Provenance manifest not found at $relPath" }
         val manifest = BuildProvenance.fromJson(raw)
         val targets = manifest.outputs.map { it.relPath }
         val measured = parseMeasured(
             runner.read(workspaceId) {
-                sh(
-                    VERIFY_FILES_SCRIPT,
-                    abs("."),
-                    "${manifest.signing.platformKeyRef}.x509.pem",
-                    manifest.signing.avbKeyRef,
-                    manifest.firmwareInput.archiveRelPath,
-                    *targets.toTypedArray(),
+                run(
+                    ProvenanceOps.verifyFiles(
+                        workspaceRoot = ToolPath(abs(".")),
+                        certPath = "${manifest.signing.platformKeyRef}.x509.pem",
+                        avbKeyPath = manifest.signing.avbKeyRef.orEmpty(),
+                        firmwarePath = manifest.firmwareInput.archiveRelPath.orEmpty(),
+                        outputRelPaths = targets,
+                    ),
                 )
             },
         )
@@ -183,34 +186,4 @@ object ProvenanceVerifier {
         }
         return MeasuredWorkspace(cert, avb, firmware, outputs)
     }
-
-    private const val READ_MANIFEST_SCRIPT = """cd "$1" || exit 1
-p="$2"
-[ -f "${'$'}p" ] && [ ! -L "${'$'}p" ] || exit 0
-cat -- "${'$'}p""""
-
-    private const val VERIFY_FILES_SCRIPT = """cd "$1" || exit 1
-cert="$2"; avb="$3"; fw="$4"; shift 4
-if [ -n "${'$'}cert" ] && [ -f "${'$'}cert" ] && [ ! -L "${'$'}cert" ]; then
-  f=${'$'}(openssl x509 -in "${'$'}cert" -noout -fingerprint -sha256 2>/dev/null) &&
-    printf 'cert\t%s\n' "${'$'}{f#*=}"
-fi
-t=${'$'}(mktemp -d) || exit 1; trap 'rm -rf "${'$'}t"' EXIT
-if [ -n "${'$'}avb" ] && [ -f "${'$'}avb" ] && [ ! -L "${'$'}avb" ] &&
-   openssl pkey -in "${'$'}avb" -pubout -outform DER -out "${'$'}t/avb.der" 2>/dev/null; then
-  printf 'avb\t%s\n' "${'$'}(sha256sum "${'$'}t/avb.der" | cut -d' ' -f1)"
-fi
-if [ -n "${'$'}fw" ] && [ -f "${'$'}fw" ] && [ ! -L "${'$'}fw" ]; then
-  printf 'firmware\t%s\n' "${'$'}(sha256sum -- "${'$'}fw" | cut -d' ' -f1)"
-fi
-for rel in "${'$'}@"; do
-  if [ -f "${'$'}rel" ] && [ ! -L "${'$'}rel" ]; then
-    sz=${'$'}(stat -c %s "${'$'}rel")
-    hs=${'$'}(sha256sum -- "${'$'}rel" | cut -d' ' -f1)
-    printf 'file\t%s\t%s\t%s\n' "${'$'}rel" "${'$'}sz" "${'$'}hs"
-  else
-    printf 'file\t%s\t-\t-\n' "${'$'}rel"
-  fi
-done
-exit 0"""
 }

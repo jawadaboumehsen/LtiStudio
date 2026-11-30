@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ToolStoreOps
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -37,16 +39,10 @@ class KotlinStoreLayoutTest {
             val dir = "$home/LtiRomTools/bin/erofs-utils"
             val target = File(root, "LtiRomTools/bin/erofs-utils/v1").apply { mkdirs() }
             File(target, "version.json").writeText("{}")
-            group.outputs.forEach { File(target, it.file).writeText("output") }
+            group.outputs.forEach { File(target, it.file).apply { writeText("output") }.setExecutable(true) }
             File(root, ".ltirom").mkdirs()
-            val script =
-                KotlinStoreLayout.buildSwitchScript(
-                    qTargetVerDir = KotlinStoreLayout.shellQuote("$dir/v1"),
-                    groupDir = dir,
-                    qVersionId = KotlinStoreLayout.shellQuote("v1"),
-                    checkOuts = "true",
-                    groupDef = group,
-                ).replace("~/.ltirom", KotlinStoreLayout.shellQuote("$home/.ltirom"))
+            val toolsD = KotlinStoreLayout.shellQuote("$home/.ltirom/tools.d")
+            val script = switchScript("$dir/v1", dir, "v1", group, toolsD)
             val process = ProcessBuilder(shell, "-c", script).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()
             assertEquals(0, process.waitFor(), output)
@@ -88,9 +84,9 @@ class KotlinStoreLayoutTest {
                 catalog = ToolGroupCatalog,
                 json = json,
                 probeVersion = probeVersion,
-                exec = { command ->
-                    scripts += command.last()
-                    if (passes) Result.success("") else Result.failure(IllegalStateException("probe failed"))
+                exec = { op ->
+                    scripts += op.getArguments().last()
+                    if (passes) Result.success(true) else Result.failure(IllegalStateException("probe failed"))
                 },
             ).single().intact
         }
@@ -113,15 +109,7 @@ class KotlinStoreLayoutTest {
     @Test
     fun `a switch puts the previous link back if anything fails after the swap`() {
         val group = ToolGroupCatalog.allGroups.first { it.id.value == "erofs-utils" }
-        val script =
-            KotlinStoreLayout.buildSwitchScript(
-                qTargetVerDir = "'/g/v2'",
-                groupDir = "/g",
-                qVersionId = "'v2'",
-                checkOuts = "true",
-                groupDef = group,
-                toolsDDir = "'/h/tools.d'",
-            )
+        val script = switchScript("/g/v2", "/g", "v2", group, "'/h/tools.d'")
         val lines = script.lines()
         val remembered = lines.indexOfFirst { it.startsWith("prev=") }
         val trapped = lines.indexOfFirst { it.startsWith("trap restore EXIT") }
@@ -142,20 +130,23 @@ class KotlinStoreLayoutTest {
 
     @Test
     fun `publication never overwrites an immutable destination`() {
-        val script = KotlinStoreLayout.buildPublishScript("/home/a b/bin", "/home/a b/bin/v1", "/home/a b/work/out")
+        val script = ToolStoreOps.publish(
+            ToolPath("/home/a b/bin"),
+            ToolPath("/home/a b/bin/v1"),
+            ToolPath("/home/a b/work/out"),
+        ).script()
         assertTrue(script.contains("mv -T -n '/home/a b/work/out' '/home/a b/bin/v1'"))
         assertTrue(script.contains("if [ -e '/home/a b/work/out' ]; then exit 3; fi"))
     }
 
     @Test
     fun `publication with workDir swaps existing destination to old`() {
-        val script =
-            KotlinStoreLayout.buildPublishScript(
-                groupDir = "/home/a b/bin",
-                targetDir = "/home/a b/bin/v1",
-                outDir = "/home/a b/work/out",
-                workDir = "/home/a b/work",
-            )
+        val script = ToolStoreOps.publish(
+            groupDir = ToolPath("/home/a b/bin"),
+            targetDir = ToolPath("/home/a b/bin/v1"),
+            outDir = ToolPath("/home/a b/work/out"),
+            workDir = ToolPath("/home/a b/work"),
+        ).script()
         assertTrue(script.contains("mv -T '/home/a b/work/out' '/home/a b/bin/v1.tmp'"))
         assertTrue(script.contains("mv -T '/home/a b/bin/v1' '/home/a b/work/old'"))
         assertTrue(script.contains("mv -T '/home/a b/bin/v1.tmp' '/home/a b/bin/v1'"))

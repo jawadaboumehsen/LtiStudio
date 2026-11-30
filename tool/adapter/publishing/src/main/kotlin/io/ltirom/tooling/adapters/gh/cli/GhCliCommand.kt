@@ -111,6 +111,9 @@ import io.ltirom.tooling.adapters.gh.ProjectMarkTemplateUseCase
 import io.ltirom.tooling.adapters.gh.ProjectUnlinkUseCase
 import io.ltirom.tooling.adapters.gh.ProjectViewUseCase
 import io.ltirom.tooling.adapters.gh.ReleaseUseCase
+import io.ltirom.tooling.adapters.gh.ReleaseCreateUseCase
+import io.ltirom.tooling.adapters.gh.ReleaseUploadUseCase
+import io.ltirom.tooling.adapters.gh.ReleaseViewUseCase
 import io.ltirom.tooling.adapters.gh.RepoUseCase
 import io.ltirom.tooling.adapters.gh.RulesetUseCase
 import io.ltirom.tooling.adapters.gh.RulesetCheckUseCase
@@ -271,6 +274,9 @@ class GhCliCommand(
             ProjectUnlinkCliCommand(ProjectUnlinkUseCase(repository), context),
             ProjectViewCliCommand(ProjectViewUseCase(repository), context),
             ReleaseCliCommand(ReleaseUseCase(repository), context),
+            ReleaseCreateCliCommand(ReleaseCreateUseCase(repository), context),
+            ReleaseUploadCliCommand(ReleaseUploadUseCase(repository), context),
+            ReleaseViewCliCommand(ReleaseViewUseCase(repository), context),
             RepoCliCommand(RepoUseCase(repository), context),
             RulesetCliCommand(RulesetUseCase(repository), context),
             RulesetCheckCliCommand(RulesetCheckUseCase(repository), context),

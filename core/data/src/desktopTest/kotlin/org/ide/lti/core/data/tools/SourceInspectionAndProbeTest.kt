@@ -60,10 +60,9 @@ class SourceInspectionAndProbeTest {
     private val commit = "c".repeat(40)
 
     private fun resolver(lsTree: (ToolExecutionRequest) -> ToolExecutionResponse) = Transport { request ->
-        val script = request.arguments.lastOrNull().orEmpty()
         when {
             "rev-parse" in request.arguments -> ToolExecutionResponse(0, "$commit\n", "", 1L)
-            "ls-tree -r" in script -> lsTree(request)
+            "ls-tree" in request.arguments -> lsTree(request)
             else -> ToolExecutionResponse(0, "", "", 1L) // mirror, layout checks
         }
     }

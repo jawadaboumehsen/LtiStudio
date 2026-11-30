@@ -9,10 +9,11 @@
  */
 package org.ide.lti.core.data.remote
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunStatusValue
-import io.ltirom.tooling.core.remote.StartRunRequest
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.ide.lti.core.common.utils.runCatchingCancellable
@@ -25,9 +26,14 @@ import org.ide.lti.core.domain.ports.StepEvent
 import org.ide.lti.core.domain.ports.StepStatus
 import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.workspace.Workspace
+import io.ltirom.tooling.adapters.df.ExecuteCommand as DfCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 import io.ltirom.tooling.core.remote.StreamEvent as CoreStreamEvent
 
-class StepExecutionAdapter(private val transport: RemoteTransportPort) : PipelineExecutionPort {
+class StepExecutionAdapter(
+    private val transport: RemoteTransportPort,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
+) : PipelineExecutionPort {
     private companion object {
         val TERMINAL =
             setOf(
@@ -40,21 +46,11 @@ class StepExecutionAdapter(private val transport: RemoteTransportPort) : Pipelin
 
     override suspend fun startStep(ws: Workspace, step: StepCommand, idempotencyKey: String): RunHandle {
         val workingDir = step.workingDir ?: ws.linuxPath ?: ws.path
-        val toolRequest =
-            ToolExecutionRequest(
-                toolId = step.toolId,
-                arguments = step.args,
-                workingDirectory = workingDir,
-                timeoutMs = step.timeoutMs,
-                streamOutput = true,
-            )
-        val startReq =
-            StartRunRequest(
-                request = toolRequest,
-                idempotencyKey = idempotencyKey,
-                workspaceLock = workingDir.takeIf { step.exclusive },
-            )
-        val handle = transport.startRun(startReq)
+        val handle = toolRun.startRun(
+            step = step.copy(workingDir = workingDir),
+            idempotencyKey = idempotencyKey,
+            workspaceLock = workingDir.takeIf { step.exclusive },
+        )
         return RunHandle(
             runId = handle.runId,
             status = handle.status.name,
@@ -138,14 +134,10 @@ class StepExecutionAdapter(private val transport: RemoteTransportPort) : Pipelin
     override suspend fun stat(ws: Workspace, relPath: String): FileStat {
         val wsPath = ws.linuxPath ?: ws.path
         val fullPath = "$wsPath/$relPath"
-        val response =
-            transport.execute(
-                ToolExecutionRequest(
-                    toolId = "stat",
-                    arguments = listOf("-c", "%s", fullPath),
-                    workingDirectory = wsPath,
-                ),
-            )
+        val response = toolRun.executeRaw(
+            StatCommand(format = "%s", files = listOf(fullPath)),
+            CommandRunOptions(workingDirectory = wsPath),
+        )
         return if (response.exitCode == 0) {
             val size = response.stdout.trim().toLongOrNull() ?: 0L
             FileStat(path = fullPath, exists = true, sizeBytes = size)
@@ -155,28 +147,18 @@ class StepExecutionAdapter(private val transport: RemoteTransportPort) : Pipelin
     }
 
     override suspend fun execute(ws: Workspace, command: StepCommand): ToolResult {
-        val response =
-            transport.execute(
-                ToolExecutionRequest(
-                    toolId = command.toolId,
-                    arguments = command.args,
-                    workingDirectory = command.workingDir ?: ws.linuxPath ?: ws.path,
-                    timeoutMs = command.timeoutMs,
-                ),
-            )
+        val response = toolRun.executeStep(
+            step = command.copy(workingDir = command.workingDir ?: ws.linuxPath ?: ws.path),
+        )
         return ToolResult(exitCode = response.exitCode, stdout = response.stdout, stderr = response.stderr)
     }
 
     override suspend fun checkAvailableDiskSpace(ws: Workspace): Long? {
         val wsPath = ws.linuxPath ?: ws.path
-        val response =
-            transport.execute(
-                ToolExecutionRequest(
-                    toolId = "df",
-                    arguments = listOf("-B1", "--output=avail", wsPath),
-                    workingDirectory = wsPath,
-                ),
-            )
+        val response = toolRun.executeRaw(
+            DfCommand(bytesBlockSize = true, output = "avail", paths = listOf(wsPath)),
+            CommandRunOptions(workingDirectory = wsPath),
+        )
         if (response.exitCode != 0) return null
         return response.stdout.trim().lines().lastOrNull()?.trim()?.toLongOrNull()
     }

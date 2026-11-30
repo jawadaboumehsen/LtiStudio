@@ -13,6 +13,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.Apk
+import io.ltirom.tooling.operations.Package
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -218,23 +221,26 @@ class DebloatViewModel(
             // Apps the last build removed are no longer in work/; their backups (same layout) still have manifests.
             val manifests = runner.read(workspaceId) {
                 val backups = DebloatStage.BACKUP_DIR.takeIf { exists(it) }
-                    ?.let { AppManifests.parse(sh(AppManifests.SCRIPT, abs(it))) }.orEmpty()
-                backups + AppManifests.parse(sh(AppManifests.SCRIPT, abs("work")))
+                    ?.let { AppManifests.parse(runStdout(Apk.manifests(ToolPath(abs(it))))) }.orEmpty()
+                backups + AppManifests.parse(runStdout(Apk.manifests(ToolPath(abs("work")))))
             }
             // Signers take under a second (only each APK's end is read); without them the apps still show.
             val signers = try {
-                runner.read(workspaceId) { AppManifests.parse(sh(AppManifests.SIGNERS_SCRIPT, abs("work"))) }
+                runner.read(workspaceId) { AppManifests.parse(runStdout(Apk.signers(ToolPath(abs("work"))))) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("SwallowedException") e: Exception) {
                 emptyMap()
             }
             val apks = manifests.mapValues { (apk, facts) -> signers[apk]?.let(facts::plus) ?: facts }
-            val mentions = runner.read(workspaceId) { PackageMentions.parse(sh(PackageMentions.SCRIPT, abs("work"))) }
+            val mentions = runner.read(workspaceId) {
+                PackageMentions.parse(runStdout(Package.mentions(ToolPath(abs("work")))))
+            }
             _facts.update { it.copy(apps = DebloatRisk.byApp(inventory, apks), mentions = mentions) }
             // Names and icons come second: the risks matter more, and badging takes as long again.
             val (labels, icons) = runner.read(workspaceId) {
-                AppManifests.parse(sh(AppManifests.LABELS_SCRIPT, abs("work"), abs(ICON_DIR))) to hostPath(ICON_DIR)
+                val labelText = runStdout(Apk.labels(ToolPath(abs("work")), ToolPath(abs(ICON_DIR))))
+                AppManifests.parse(labelText) to hostPath(ICON_DIR)
             }
             val named = apks.mapValues { (apk, facts) -> labels[apk]?.let(facts::plus) ?: facts }
             _facts.update { it.copy(apps = DebloatRisk.byApp(inventory, named), iconFolder = icons) }

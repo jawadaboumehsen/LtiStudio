@@ -9,14 +9,17 @@
  */
 package org.ide.lti.core.domain.workspace
 
+import io.ltirom.tooling.core.toStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.ide.lti.core.domain.ports.FileStat
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
 import org.ide.lti.core.domain.repository.run.RunRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
-import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.workspace.Workspace
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.unzip.ExecuteCommand as UnzipCommand
 
 /** A file in the workspace folder, [path] relative to the directory it was listed from. */
 data class WorkspaceFile(val path: String, val sizeBytes: Long)
@@ -57,9 +60,16 @@ class WorkspaceFacts(
         val ws = workspace(workspaceId)
         val base = ws.linuxPath ?: ws.path
         val root = "$base/$relDir"
-        val args = listOf(root, "-mindepth", "1", "-maxdepth", maxDepth.toString(), "-type", "f") +
-            (name?.let { listOf("-name", it) } ?: emptyList()) + listOf("-printf", "%s\\t%P\\n")
-        val result = files.execute(ws, StepCommand("find", args, base, LIST_TIMEOUT_MS))
+        val expr = listOf("-mindepth", "1", "-maxdepth", maxDepth.toString(), "-type", "f") +
+            name?.let { listOf("-name", it) }.orEmpty()
+        val result = files.execute(
+            ws,
+            FindCommand(
+                rootPath = root,
+                expression = expr,
+                printfFormat = "%s\\t%P\\n",
+            ).toStep(base, LIST_TIMEOUT_MS),
+        )
         if (result.exitCode != 0) return@attempt emptyList()
         result.stdout.lines().mapNotNull { line ->
             val (size, path) = line.split('\t', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -71,7 +81,10 @@ class WorkspaceFacts(
     suspend fun sha256(workspaceId: String, relPath: String): String? = attempt {
         val ws = workspace(workspaceId)
         val base = ws.linuxPath ?: ws.path
-        val result = files.execute(ws, StepCommand("sha256sum", listOf("$base/$relPath"), base, HASH_TIMEOUT_MS))
+        val result = files.execute(
+            ws,
+            Sha256sumCommand(files = listOf("$base/$relPath")).toStep(base, HASH_TIMEOUT_MS),
+        )
         result.stdout.trim().substringBefore(' ').takeIf { result.exitCode == 0 && it.length == SHA256_HEX }
     }
 
@@ -79,7 +92,10 @@ class WorkspaceFacts(
     suspend fun zipMembers(workspaceId: String, relPath: String): List<String> = attempt {
         val ws = workspace(workspaceId)
         val base = ws.linuxPath ?: ws.path
-        val result = files.execute(ws, StepCommand("unzip", listOf("-Z1", "$base/$relPath"), base, LIST_TIMEOUT_MS))
+        val result = files.execute(
+            ws,
+            UnzipCommand(zipinfoNames = true, archive = "$base/$relPath").toStep(base, LIST_TIMEOUT_MS),
+        )
         if (result.exitCode == 0) result.stdout.lines().filter { it.isNotBlank() } else emptyList()
     }.orEmpty()
 

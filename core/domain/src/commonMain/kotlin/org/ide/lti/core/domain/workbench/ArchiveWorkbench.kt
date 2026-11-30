@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ArchiveBrowseOps
 import org.ide.lti.core.domain.pipeline.toolkit.ArchiveBrowser
 import org.ide.lti.core.domain.pipeline.toolkit.ArchiveListing
 
@@ -25,15 +27,7 @@ class ArchiveWorkbench(
     suspend fun list(workspaceId: String, archive: String, chain: List<String>): ArchiveListing =
         runner.read(workspaceId) {
             requireFolderInside("$CACHE/member", CACHE)
-            val output = sh(
-                ArchiveBrowser.SCRIPT,
-                "list",
-                toolPath(SEVEN_ZIP),
-                abs(CACHE),
-                "-",
-                where(archive),
-                *chain.toTypedArray(),
-            )
+            val output = run(ArchiveBrowseOps.list(ToolPath(abs(CACHE)), ToolPath(where(archive)), chain))
             ArchiveBrowser.parse(output, chain.lastOrNull() ?: archive)
         }
 
@@ -43,16 +37,14 @@ class ArchiveWorkbench(
             // The script keeps members inside the folder; this keeps the folder inside the workspace.
             requireFolderInside("$OUT/member", OUT)
             requireFolderInside("$CACHE/member", CACHE)
-            sh(
-                ArchiveBrowser.SCRIPT,
-                "extract",
-                toolPath(SEVEN_ZIP),
-                abs(CACHE),
-                abs(OUT),
-                where(archive),
-                *chain.toTypedArray(),
-                "--",
-                *members.toTypedArray(),
+            run(
+                ArchiveBrowseOps.extract(
+                    ToolPath(abs(CACHE)),
+                    ToolPath(abs(OUT)),
+                    ToolPath(where(archive)),
+                    chain,
+                    members,
+                ),
             )
             hostPath(OUT) ?: abs(OUT)
         }
@@ -64,6 +56,5 @@ class ArchiveWorkbench(
     companion object {
         const val OUT: String = "out/toolkit/archive"
         private const val CACHE = "out/toolkit/archive-cache"
-        private const val SEVEN_ZIP = "7zz"
     }
 }

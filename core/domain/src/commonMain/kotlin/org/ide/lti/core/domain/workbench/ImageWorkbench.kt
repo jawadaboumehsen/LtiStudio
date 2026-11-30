@@ -9,6 +9,11 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.F2fs
+import io.ltirom.tooling.operations.ImageBrowserOps
+import io.ltirom.tooling.operations.Links
+import io.ltirom.tooling.operations.WorkbenchOps
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage
 import org.ide.lti.core.domain.pipeline.text.EntryKind
 import org.ide.lti.core.domain.pipeline.text.SidecarNormalizer
@@ -23,6 +28,18 @@ import org.ide.lti.core.domain.pipeline.toolkit.Refusal
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalException
 import org.ide.lti.core.domain.pipeline.toolkit.SuperLayout
 import org.ide.lti.core.domain.pipeline.toolkit.SuperTool
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.img2simg.ExecuteCommand as Img2simgCommand
+import io.ltirom.tooling.adapters.lpdump.ExecuteCommand as LpdumpCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.simg2img.ExecuteCommand as Simg2imgCommand
+import io.ltirom.tooling.adapters.split.ExecuteCommand as SplitCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /** A browsed partition: its entries and where its files are, as Windows sees them (to open in Explorer). */
 data class PartitionTree(val tree: ImageTree, val source: String, val hostFolder: String?)
@@ -68,14 +85,18 @@ class ImageWorkbench(
             val dest = FirmwareExtractionStage.replacementPath(partition)
             val partial = "$dest.partial"
             requireFolderInside(dest, "")
-            run("mkdir", "-p", abs(FirmwareExtractionStage.REPLACEMENTS))
+            run(MkdirCommand(parents = true, directories = listOf(abs(FirmwareExtractionStage.REPLACEMENTS))))
             // A leftover (or a link) under the side name is removed, never written through.
-            run("rm", "-f", abs(partial))
-            val sparse = run("xxd", "-p", "-l", "4", source).trim() == SPARSE_MAGIC_LE
-            if (sparse) run("simg2img", source, abs(partial)) else run("cp", "-f", source, abs(partial))
+            run(RmCommand(force = true, paths = listOf(abs(partial))))
+            val sparse = run(XxdCommand(plain = true, length = "4", file = source)).trim() == SPARSE_MAGIC_LE
+            if (sparse) {
+                run(Simg2imgCommand(positionalArgs = listOf(source, abs(partial))))
+            } else {
+                run(CpCommand(force = true, paths = listOf(source, abs(partial))))
+            }
             val fs = fsOfImage(partial)
             if (fs !in listOf(FsType.Erofs, FsType.Ext4, FsType.F2fs)) {
-                run("rm", "-f", abs(partial))
+                run(RmCommand(force = true, paths = listOf(abs(partial))))
                 throw RefusalException(
                     Refusal(
                         "Only an EROFS, ext4 or F2FS image can replace a partition; this one is " +
@@ -85,8 +106,8 @@ class ImageWorkbench(
                     ),
                 )
             }
-            run("mv", "-f", "-T", abs(partial), abs(dest))
-            run("sha256sum", abs(dest)).trim().substringBefore(' ')
+            run(MvCommand(force = true, noTargetDirectory = true, paths = listOf(abs(partial), abs(dest))))
+            run(Sha256sumCommand(files = listOf(abs(dest)))).trim().substringBefore(' ')
         }
 
     suspend fun tree(workspaceId: String, partition: String): PartitionTree = runner.read(workspaceId) {
@@ -100,7 +121,7 @@ class ImageWorkbench(
                 Refusal("The $partition tree is not unpacked yet.", "$partition.img", "Run the build through Extract."),
             )
         }
-        val listing = run("find", abs(dir), "-mindepth", "1", "-printf", "%y\\t%s\\t%l\\t%P\\n")
+        val listing = run(FindCommand(rootPath = abs(dir), mindepth = "1", printfFormat = "%y\\t%s\\t%l\\t%P\\n"))
         val entries = treeEntries(
             partition,
             listing,
@@ -145,12 +166,7 @@ class ImageWorkbench(
                 val export = "out/toolkit/$partition/$rel"
                 require(".." !in rel.split('/')) { "This path leaves the export folder: $rel" }
                 requireFolderInside(export, "out/toolkit/$partition")
-                sh(
-                    // A second export replaces the first: files removed since do not linger in the copy.
-                    "mkdir -p \"$(dirname \"$2\")\" && rm -rf \"$2\" && cp -a -T \"$1\" \"$2\"",
-                    abs("$source/$rel"),
-                    abs(export),
-                )
+                run(WorkbenchOps.exportCopy(ToolPath(abs("$source/$rel")), ToolPath(abs(export))))
             }
             val dest = "out/toolkit/$partition" + (rels.singleOrNull()?.let { "/$it" } ?: "")
             hostPath(dest) ?: abs(dest)
@@ -167,18 +183,19 @@ class ImageWorkbench(
             requireFolderInside(image, "")
             replacementSha256?.let { expected ->
                 val own = FirmwareExtractionStage.replacementPath(partition)
-                val actual = run("sha256sum", abs(own)).trim().substringBefore(' ')
+                val actual = run(Sha256sumCommand(files = listOf(abs(own)))).trim().substringBefore(' ')
                 if (actual != expected) {
                     throw RefusalException(
                         Refusal("$own is not the image imported for $partition.", own, "Import it again in Extract."),
                     )
                 }
-                run("cp", "-f", "--remove-destination", abs(own), abs(image))
+                run(CpCommand(force = true, removeDestination = true, paths = listOf(abs(own), abs(image))))
             }
             // The user's own image was copied over the stock one; only a run of Extract brings the stock one back.
             val own = FirmwareExtractionStage.replacementPath(partition)
             if (replacementSha256 == null && exists(image) && exists(own) &&
-                run("sha256sum", abs(image)).substringBefore(' ') == run("sha256sum", abs(own)).substringBefore(' ')
+                run(Sha256sumCommand(files = listOf(abs(image)))).substringBefore(' ') ==
+                run(Sha256sumCommand(files = listOf(abs(own)))).substringBefore(' ')
             ) {
                 throw RefusalException(
                     Refusal(
@@ -196,16 +213,20 @@ class ImageWorkbench(
             val tree = abs("$extracted/$partition")
             val (prefix, stat, labels) = when (val fs = fsOfImage(image)) {
                 FsType.F2fs -> {
-                    val dump = toolPath("dump.f2fs")
-                    val script = F2fsImage.READBACK_SCRIPT
-                    val out = run("fakeroot", "sh", "-c", script, "sh", dump, abs(image), tree, "keep")
+                    val out = run(F2fs.readback(ToolPath(abs(image)), ToolPath(tree), keepTree = true))
                     val (s, l) = F2fsImage.splitReadback(out, partition, tree, expectedFsConfig = "")
                     Triple(tree, s, l)
                 }
 
                 FsType.Erofs, FsType.Ext4 -> {
-                    val mounter = if (fs == FsType.Ext4) "fuse2fs" else "erofsfuse"
-                    val out = sh(UNPACK_SCRIPT, toolPath(mounter), abs(image), tree, fs.name.lowercase())
+                    val out = run(
+                        ImageBrowserOps.unpackMountedTree(
+                            useFuse2fs = fs == FsType.Ext4,
+                            image = ToolPath(abs(image)),
+                            treeDir = ToolPath(tree),
+                            fsName = fs.name.lowercase(),
+                        ),
+                    )
                     Triple("$tree.mnt", out.substringBefore("\n#--"), out.substringAfter("#--\n", ""))
                 }
 
@@ -236,11 +257,16 @@ class ImageWorkbench(
             val name = image.substringAfterLast('/').removeSuffix(".img")
             val dest = "out/toolkit/$name.${if (toSparse) "sparse" else "raw"}.img"
             requireFolderInside(dest, "out/toolkit")
-            run("mkdir", "-p", abs("out/toolkit"))
+            run(MkdirCommand(parents = true, directories = listOf(abs("out/toolkit"))))
             // A side name until it is complete: a cancelled conversion never leaves an image that looks whole.
-            run("rm", "-f", abs("$dest.partial"))
-            run(if (toSparse) "img2simg" else "simg2img", abs(image), abs("$dest.partial"))
-            run("mv", "-f", "-T", abs("$dest.partial"), abs(dest))
+            run(RmCommand(force = true, paths = listOf(abs("$dest.partial"))))
+            val convertCmd = if (toSparse) {
+                Img2simgCommand(positionalArgs = listOf(abs(image), abs("$dest.partial")))
+            } else {
+                Simg2imgCommand(positionalArgs = listOf(abs(image), abs("$dest.partial")))
+            }
+            run(convertCmd)
+            run(MvCommand(force = true, noTargetDirectory = true, paths = listOf(abs("$dest.partial"), abs(dest))))
             dest
         }
 
@@ -257,15 +283,24 @@ class ImageWorkbench(
             requireFolderInside(partial, "out/toolkit")
             requireFolderInside(folder, "out/toolkit")
             // Parts are made in a side folder that becomes the set in one rename: never a partial or mixed one.
-            sh("rm -rf \"$1\" && mkdir -p \"$1\"", abs(partial))
+            run(WorkbenchOps.cleanMkdir(ToolPath(abs(partial))))
             // Enough suffix digits for any part count (split stops at 100 with two).
-            val bytes = run("stat", "-c", "%s", abs(image)).trim().toLong()
+            val bytes = run(StatCommand(format = "%s", files = listOf(abs(image)))).trim().toLong()
             val count = (bytes + maxMegabytes * MIB - 1) / (maxMegabytes * MIB)
             val digits = maxOf(2, count.toString().length)
-            run("split", "-b", "${maxMegabytes}M", "-d", "-a", "$digits", abs(image), abs("$partial/$name"))
-            val parts = run("find", abs(partial), "-maxdepth", "1", "-name", "$name*", "-printf", "%P\\n")
-                .lines().filter { it.isNotBlank() }.sorted()
-            sh("rm -rf \"$2\" && mv -T \"$1\" \"$2\"", abs(partial), abs(folder))
+            run(
+                SplitCommand(
+                    bytes = "${maxMegabytes}M",
+                    numericSuffixes = true,
+                    suffixLength = "$digits",
+                    inputFile = abs(image),
+                    prefix = abs("$partial/$name"),
+                ),
+            )
+            val parts = run(
+                FindCommand(rootPath = abs(partial), maxdepth = "1", name = "$name*", printfFormat = "%P\\n"),
+            ).lines().filter { it.isNotBlank() }.sorted()
+            run(WorkbenchOps.replaceDir(ToolPath(abs(partial)), ToolPath(abs(folder))))
             parts.map { "$folder/$it" }
         }
 
@@ -282,7 +317,8 @@ class ImageWorkbench(
         runner.job(workspaceId, "Read ${image.substringAfterLast('/')}") {
             val img = readableImage(image, member = null)
             if (isSuperImage(img)) {
-                OpenedImage.Super(SuperTool.parseLpdumpOutput(run("lpdump", abs(img))))
+                val dumped = runStdout(LpdumpCommand(positionalArgs = listOf(abs(img))))
+                OpenedImage.Super(SuperTool.parseLpdumpOutput(dumped))
             } else {
                 val entries = readImage(img, partitionOf(image, null), fsOfImage(img))
                 OpenedImage.Files(PartitionTree(ImageTree(entries), "$image (read-only)", null))
@@ -358,9 +394,17 @@ class ImageWorkbench(
     /** Where the link [path] of [partition] ends, as the phone resolves it across the partitions of [tree]. */
     private suspend fun resolution(job: WorkbenchRunner.Job, tree: String, partition: String, path: String): String =
         with(job) {
-            val parts = run("find", abs(tree), "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-printf", "%f\\n")
-                .lines().filter { it.isNotBlank() && it != "configs" && it != "kernel" }
-            val listing = LinkCheck.parse(sh(LinkCheck.LISTING_SCRIPT, abs(tree), *parts.toTypedArray()))
+            val parts = run(
+                FindCommand(
+                    rootPath = abs(tree),
+                    mindepth = "1",
+                    maxdepth = "1",
+                    entryType = "d",
+                    printfFormat = "%f\\n",
+                ),
+            ).lines().filter { it.isNotBlank() && it != "configs" && it != "kernel" }
+            val scan = run(Links.list(ToolPath(abs(tree)), parts))
+            val listing = LinkCheck.Listing(scan.links, scan.runtimeRoots, scan.partitions)
             val device = if (partition == "system") "/$path" else "/$partition/$path"
             when (val end = LinkCheck.resolve(listing)[device]) {
                 null -> "unknown (not a link of this tree)"
@@ -370,7 +414,7 @@ class ImageWorkbench(
                 LinkCheck.Ending.Runtime -> "provided at boot, not on disk"
 
                 is LinkCheck.Ending.InTree -> {
-                    val missing = sh(LinkCheck.EXISTS_SCRIPT, abs(tree), end.treePath).isNotBlank()
+                    val missing = run(Links.exists(ToolPath(abs(tree)), listOf(end.treePath))).isNotEmpty()
                     // On the phone: system's tree is the root, every other partition is mounted on /<name>.
                     val onDevice = "/" + end.treePath.removePrefix("system/")
                     if (missing) "no: $onDevice is not in the tree" else "yes: $onDevice"
@@ -386,44 +430,18 @@ class ImageWorkbench(
                 Refusal("No super image in the workspace.", "super.img", "Run the build through Extract or Build."),
             )
         // lpdump reads raw images only: a sparse one (Build's sparse output) is expanded for the read and dropped.
-        val sparse = run("xxd", "-p", "-l", "4", abs(image)).trim() == SPARSE_MAGIC_LE
+        val sparse = run(XxdCommand(plain = true, length = "4", file = abs(image))).trim() == SPARSE_MAGIC_LE
         SuperTool.parseLpdumpOutput(
             if (sparse) {
-                sh(
-                    "t=$(mktemp) && trap 'rm -f \"\$t\"' EXIT && \"$1\" \"$3\" \"\$t\" >&2 && \"$2\" \"\$t\"",
-                    toolPath("simg2img"),
-                    toolPath("lpdump"),
-                    abs(image),
-                )
+                run(ImageBrowserOps.lpdumpSparse(ToolPath(abs(image))))
             } else {
-                run("lpdump", abs(image))
+                runStdout(LpdumpCommand(positionalArgs = listOf(abs(image))))
             },
         )
     }
 
     private companion object {
         const val MIB = 1024L * 1024L
-
-        /**
-         * `sh -c UNPACK_SCRIPT sh <erofsfuse|fuse2fs> <image> <tree> <erofs|ext4>`: mounts the image on `<tree>.mnt`,
-         * prints Extract's stat dump, `#--` and the getfattr labels, then copies it to `<tree>` (as Extract does:
-         * content, links and times; owners and labels live in the sidecars) and unmounts.
-         */
-        const val UNPACK_SCRIPT = """
-            set -e
-            m="$1"; img="$2"; tree="$3"; mnt="$3.mnt"
-            mkdir -p "${'$'}mnt"
-            # The mounter's own output (erofsfuse prints its version) goes to stderr: stdout is the dump.
-            if [ "$4" = ext4 ]; then "${'$'}m" "${'$'}img" "${'$'}mnt" -o ro,fakeroot >&2; else "${'$'}m" "${'$'}img" "${'$'}mnt" >&2; fi
-            trap 'fusermount3 -u "${'$'}mnt" 2>/dev/null; rmdir "${'$'}mnt" 2>/dev/null' EXIT
-            find "${'$'}mnt" -exec stat -c '%u %g %a %n' {} +
-            echo '#--'
-            getfattr -R -h -n security.selinux --absolute-names "${'$'}mnt"
-            getfattr -R -h -n security.capability -e hex --absolute-names "${'$'}mnt" 2>/dev/null || true
-            rm -rf "${'$'}tree"
-            cp -r --no-dereference --preserve=links,timestamps -T "${'$'}mnt" "${'$'}tree"
-            rm -rf "${'$'}tree/lost+found"
-        """
         const val SEARCH_LIMIT = 2000
         const val SPARSE_MAGIC_LE = "3aff26ed"
         val STOCK_SUPER_CANDIDATES = listOf("firmware/raw/super.raw.img", "firmware/raw/super.img")

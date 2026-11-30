@@ -9,10 +9,17 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolId
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.WorkbenchOps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
+import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.pipeline.ToolResult
 import org.ide.lti.core.domain.pipeline.toolkit.AckStore
 import org.ide.lti.core.domain.pipeline.toolkit.JobLock
@@ -27,7 +34,9 @@ import org.ide.lti.core.domain.ports.linkInWorkspace
 import org.ide.lti.core.domain.ports.runToEnd
 import org.ide.lti.core.domain.repository.run.RunRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
+import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.workspace.Workspace
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
 
 /**
  * Runs the interactive ROM tools (boot, images, content, restore) in a workspace's WSL folder through the
@@ -113,25 +122,67 @@ class WorkbenchRunner(
             log.add(level, text)
         }
 
-        /** Runs [tool] to the end (cancelling the job stops it); refuses with its error output on failure. */
-        suspend fun run(tool: String, vararg args: String): String {
-            val result = tryRun(tool, *args)
-            if (result.exitCode != 0) {
-                throw RefusalException(
-                    Refusal(
-                        cause = "$tool failed (exit ${result.exitCode}).",
-                        item = args.lastOrNull { it.startsWith("/") }?.removePrefix("$root/") ?: tool,
-                        nextStep = "Check the details, fix the input and try again.",
-                        details = result.stderr.ifBlank { result.stdout }.trim().takeLast(DETAILS_LIMIT),
-                    ),
-                )
-            }
-            return result.stdout
+        /** Runs typed [command] to the end (cancelling the job stops it); refuses with its error output on failure. */
+        suspend fun <R> run(command: PureToolCommand<R>): R {
+            val result = runChecked(command)
+            return command.parseResult(
+                CommandExecutionResult(
+                    exitCode = result.exitCode,
+                    stdout = result.stdout,
+                    stderr = result.stderr,
+                    durationMs = 0L,
+                ),
+            )
         }
 
-        suspend fun tryRun(tool: String, vararg args: String): ToolResult {
+        /** Runs typed [command] and returns its checked raw stdout text. */
+        suspend fun runStdout(command: PureToolCommand<*>): String = runChecked(command).stdout
+
+        /** Runs typed [operation] to the end (cancelling stops it); refuses with its error output on failure. */
+        suspend fun <R> run(operation: PureToolOperation<R>): R {
+            val result = runChecked(operation)
+            return operation.parseResult(
+                CommandExecutionResult(
+                    exitCode = result.exitCode,
+                    stdout = result.stdout,
+                    stderr = result.stderr,
+                    durationMs = 0L,
+                ),
+            )
+        }
+
+        /** Runs typed [operation] and returns its checked raw stdout text. */
+        suspend fun runStdout(operation: PureToolOperation<*>): String = runChecked(operation).stdout
+
+        suspend fun tryRun(command: PureToolCommand<*>): ToolResult {
             if (!exclusive) refuseDuringBuild(ws.id)
-            return port.runToEnd(ws, tool, args.toList(), exclusive)
+            return port.runToEnd(ws, command, exclusive = exclusive)
+        }
+
+        suspend fun tryRun(operation: PureToolOperation<*>): ToolResult {
+            if (!exclusive) refuseDuringBuild(ws.id)
+            val pinned = resolvePinnedTools(operation)
+            return port.runToEnd(ws, operation, exclusive = exclusive, pinnedTools = pinned)
+        }
+
+        suspend fun tryRun(step: StepCommand): ToolResult {
+            if (!exclusive) refuseDuringBuild(ws.id)
+            return port.runToEnd(ws, step.copy(exclusive = exclusive))
+        }
+
+        private suspend fun resolvePinnedTools(operation: PureToolOperation<*>): Map<String, String> {
+            val ids = operation.pinnedToolArguments.values.distinct()
+            if (ids.isEmpty()) return emptyMap()
+            return buildMap {
+                for (id in ids) {
+                    val resolved = if (id == ToolId.MKDTBOIMG) {
+                        runCatchingCancellable { toolPath(id.logicalName) }.getOrNull().orEmpty()
+                    } else {
+                        toolPath(id.logicalName)
+                    }
+                    put(id.logicalName, resolved)
+                }
+            }
         }
 
         /**
@@ -142,15 +193,11 @@ class WorkbenchRunner(
          * judged by the part that does.
          */
         suspend fun folderResolvesInside(rel: String, base: String): Boolean = tryRun(
-            "sh",
-            "-c",
-            "r=$(realpath -m -- \"$(dirname -- \"$1\")\") && w=$(realpath -m -- \"$2\") && " +
-                "g=$(realpath -m -- \"$3\") && case \"\$w/\" in \"\$g\"/*) ;; *) exit 1;; esac && " +
-                "case \"\$r/\" in \"\$w\"/*) ;; *) exit 1;; esac",
-            "sh",
-            abs(rel),
-            abs(base).trimEnd('/'),
-            root,
+            WorkbenchOps.folderResolvesInside(
+                target = ToolPath(abs(rel)),
+                base = ToolPath(abs(base).trimEnd('/')),
+                root = ToolPath(root),
+            ),
         ).exitCode == 0
 
         /**
@@ -160,7 +207,7 @@ class WorkbenchRunner(
          * as files (`find -type f`), never written through. The rest of the workspace is [linkInWorkspace]'s.
          */
         internal suspend fun requireNoLinks() {
-            val link = scratchLink() ?: port.linkInWorkspace(ws) ?: return
+            val link = scratchLink(this) ?: port.linkInWorkspace(ws) ?: return
             throw RefusalException(
                 Refusal(
                     "The workspace holds a link where the tools work, which could lead them out of it.",
@@ -168,31 +215,6 @@ class WorkbenchRunner(
                     "Remove it, or free the folder in Workspace > Disk usage; nothing was changed.",
                 ),
             )
-        }
-
-        private suspend fun scratchLink(): String? {
-            if (!exists(SCRATCH)) return null
-            val scan = tryRun(
-                "find",
-                abs(SCRATCH),
-                "(",
-                "-path",
-                "*/$SCRATCH/boot/*/ramdisk/*",
-                "-o",
-                "-path",
-                "*/$SCRATCH/apex/*/*",
-                "-o",
-                "-path",
-                "*/$SCRATCH/browse/*.f2fs/*",
-                ")",
-                "-prune",
-                "-o",
-                "-type",
-                "l",
-                "-print",
-            )
-            check(scan.exitCode == 0) { "The scratch folder could not be checked for links: ${scan.stderr.trim()}" }
-            return scan.stdout.lineSequence().firstOrNull(String::isNotBlank)
         }
 
         /** Refuses a write to [rel] unless [folderResolvesInside]. */
@@ -208,9 +230,6 @@ class WorkbenchRunner(
             }
         }
 
-        /** Runs a POSIX shell [script] whose inputs are passed as `$1..$n` ([args]), never spliced into it. */
-        suspend fun sh(script: String, vararg args: String): String = run("sh", "-c", script, "sh", *args)
-
         /** [rel] as Windows sees it (`\\wsl.localhost\<distro>\…`), for opening in Explorer; null without a distro. */
         fun hostPath(rel: String): String? = (ws.environmentId?.distro ?: distro())?.let { name ->
             "\\\\wsl.localhost\\$name\\" + abs(rel).trim('/').replace('/', '\\')
@@ -218,10 +237,10 @@ class WorkbenchRunner(
 
         /**
          * The executable the build service runs for [toolId] (its `~/.ltirom/tools.d/<id>.json` manifest), for a
-         * shell script that needs the tool or a file shipped beside it.
+         * script that needs the tool or a file shipped beside it.
          */
         suspend fun toolPath(toolId: String): String =
-            sh(TOOL_PATH_SCRIPT, toolId).trim().ifEmpty { throw RefusalException(RefusalCatalog.toolMissing(toolId)) }
+            run(WorkbenchOps.toolPath(toolId)).ifEmpty { throw RefusalException(RefusalCatalog.toolMissing(toolId)) }
 
         suspend fun exists(rel: String): Boolean = port.stat(ws, rel).exists
 
@@ -241,7 +260,7 @@ class WorkbenchRunner(
             // An item the tool is about to create has nothing to copy: its point records that it was added.
             val added = !exists(itemRel)
             if (!added) {
-                sh("mkdir -p \"$(dirname \"$2\")\" && cp -a -T \"$1\" \"$2\"", abs(itemRel), abs(backupRel))
+                run(WorkbenchOps.backupCopy(ToolPath(abs(itemRel)), ToolPath(abs(backupRel))))
             }
             val point = RestorePoint(
                 id = "$tool:${now.toEpochMilliseconds()}:$itemRel",
@@ -255,13 +274,73 @@ class WorkbenchRunner(
             return point
         }
     }
+}
 
-    private companion object {
-        const val DETAILS_LIMIT = 4_000
-        const val SCRATCH = "workbench"
-        const val TOOL_PATH_SCRIPT =
-            """f="${'$'}HOME/.ltirom/tools.d/${'$'}1.json"; [ -f "${'$'}f" ] && sed -n 's/.*"executable" *: *"\([^"]*\)".*/\1/p' "${'$'}f" || true"""
+private const val DETAILS_LIMIT = 4_000
+private const val SCRATCH = "workbench"
+
+private suspend fun WorkbenchRunner.Job.runChecked(operation: PureToolOperation<*>): ToolResult = requireAccepted(
+    root = root,
+    result = tryRun(operation),
+    accepted = operation.acceptedExitCodes,
+    name = operation::class.simpleName ?: "operation",
+    args = operation.getArguments(),
+)
+
+private suspend fun WorkbenchRunner.Job.runChecked(command: PureToolCommand<*>): ToolResult = requireAccepted(
+    root = root,
+    result = tryRun(command),
+    accepted = command.acceptedExitCodes,
+    name = command.toolId.logicalName,
+    args = command.getArguments(),
+)
+
+private suspend fun scratchLink(job: WorkbenchRunner.Job): String? {
+    if (!job.exists(SCRATCH)) return null
+    val scan = job.tryRun(
+        FindCommand(
+            rootPath = job.abs(SCRATCH),
+            expression = listOf(
+                "(",
+                "-path",
+                "*/$SCRATCH/boot/*/ramdisk/*",
+                "-o",
+                "-path",
+                "*/$SCRATCH/apex/*/*",
+                "-o",
+                "-path",
+                "*/$SCRATCH/browse/*.f2fs/*",
+                ")",
+                "-prune",
+                "-o",
+                "-type",
+                "l",
+                "-print",
+            ),
+        ),
+    )
+    check(scan.exitCode == 0) { "The scratch folder could not be checked for links: ${scan.stderr.trim()}" }
+    return scan.stdout.lineSequence().firstOrNull(String::isNotBlank)
+}
+
+private fun requireAccepted(
+    root: String,
+    result: ToolResult,
+    accepted: Set<Int>,
+    name: String,
+    args: List<String>,
+): ToolResult {
+    if (result.exitCode !in accepted) {
+        throw RefusalException(
+            Refusal(
+                cause = "$name failed (exit ${result.exitCode}).",
+                item = args.lastOrNull { it.startsWith("/") }?.removePrefix("$root/") ?: name,
+                nextStep = "Check the details, fix the input and try again.",
+                details = result.stderr.ifBlank { result.stdout }.trim().takeLast(DETAILS_LIMIT),
+            ),
+        )
     }
+    return result
 }
 
 /** Features that change what the device boots and so are acknowledged before their first use in a workspace. */

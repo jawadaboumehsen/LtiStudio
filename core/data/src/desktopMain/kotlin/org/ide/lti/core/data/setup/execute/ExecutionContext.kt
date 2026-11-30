@@ -9,7 +9,6 @@
  */
 package org.ide.lti.core.data.setup.execute
 
-import io.ltirom.tooling.client.wsl.WslCliExecutor
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import org.ide.lti.core.data.setup.SetupJournalContext
 import org.ide.lti.core.data.setup.state.InstalledScope
@@ -32,7 +31,6 @@ data class ExecutionContext(
     val installedScope: InstalledScope? = null,
     val journal: SetupJournalContext? = null,
     val actionsToSkip: Set<String> = emptySet(),
-    val serviceCli: WslCliExecutor? = null,
     val repository: ToolchainSetupRepository? = null,
     val transport: RemoteTransportPort? = null,
     val recordRunStarted: (SetupStepStage, String) -> Unit = { _, _ -> },

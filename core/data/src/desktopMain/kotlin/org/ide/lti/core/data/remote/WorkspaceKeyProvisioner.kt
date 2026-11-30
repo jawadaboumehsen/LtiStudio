@@ -9,18 +9,31 @@
  */
 package org.ide.lti.core.data.remote
 
+import io.ltirom.tooling.adapters.avbtool.ExtractPublicKeyCommand
+import io.ltirom.tooling.adapters.openssl.GenpkeyCommand
+import io.ltirom.tooling.adapters.openssl.GenrsaCommand
+import io.ltirom.tooling.adapters.openssl.Pkcs8Command
+import io.ltirom.tooling.adapters.openssl.PkeyCommand
+import io.ltirom.tooling.adapters.openssl.ReqCommand
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
-import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import org.ide.lti.core.domain.ports.KeySource
 import org.ide.lti.core.model.workspace.WorkspaceKeys
+import io.ltirom.tooling.adapters.chmod.ExecuteCommand as ChmodCommand
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.sha1sum.ExecuteCommand as Sha1sumCommand
 
 /**
  * Provisions per-workspace cryptographic keys (AVB 2.0 RSA-4096 and platform RSA-2048 x509+pk8)
- * strictly via [RemoteTransportPort] tool execution requests.
+ * strictly via [ToolRunPort].
  */
 class WorkspaceKeyProvisioner(
-    private val transport: RemoteTransportPort,
+    transport: RemoteTransportPort,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) {
     suspend fun provisionKeys(
         workspaceRoot: String,
@@ -55,27 +68,27 @@ class WorkspaceKeyProvisioner(
     }
 
     private suspend fun copyGlobalAvbKey(workspaceRoot: String, sourceKey: String, avbPem: String) {
-        val cpRes = run(workspaceRoot, "cp", sourceKey, avbPem)
+        val cpRes = run(workspaceRoot, CpCommand(paths = listOf(sourceKey, avbPem)))
         check(cpRes.exitCode == 0) { "Failed to copy global AVB key: ${cpRes.stderr}" }
-        run(workspaceRoot, "chmod", "600", avbPem)
+        run(workspaceRoot, ChmodCommand(mode = "600", files = listOf(avbPem)))
     }
 
     private suspend fun generateAvbKey(workspaceRoot: String, avbPem: String) {
         val genRes = run(
-            workspaceRoot, "openssl",
-            "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:4096", "-out", avbPem,
+            workspaceRoot,
+            GenpkeyCommand(algorithm = "RSA", pkeyopt = listOf("rsa_keygen_bits:4096"), outFile = avbPem),
         )
         check(genRes.exitCode == 0) { "Failed to generate AVB RSA-4096 key: ${genRes.stderr}" }
-        run(workspaceRoot, "chmod", "600", avbPem)
+        run(workspaceRoot, ChmodCommand(mode = "600", files = listOf(avbPem)))
 
-        val checkRes = run(workspaceRoot, "openssl", "pkey", "-text", "-noout", "-in", avbPem)
+        val checkRes = run(workspaceRoot, PkeyCommand(inFile = avbPem, text = true, noout = true))
         check(checkRes.exitCode == 0) { "Failed to verify generated AVB key: ${checkRes.stderr}" }
     }
 
     private suspend fun extractAvbPublicKey(workspaceRoot: String, avbPem: String, avbPub: String) {
-        val extractRes = run(workspaceRoot, "avbtool", "extract_public_key", "--key", avbPem, "--output", avbPub)
+        val extractRes = run(workspaceRoot, ExtractPublicKeyCommand(key = avbPem, output = avbPub))
         check(extractRes.exitCode == 0) { "Failed to extract AVB public key: ${extractRes.stderr}" }
-        run(workspaceRoot, "chmod", "644", avbPub)
+        run(workspaceRoot, ChmodCommand(mode = "644", files = listOf(avbPub)))
     }
 
     private suspend fun generatePlatformKeyPair(
@@ -84,37 +97,43 @@ class WorkspaceKeyProvisioner(
         platformCertPem: String,
         platformPk8: String,
     ) {
-        val rsaRes = run(workspaceRoot, "openssl", "genrsa", "-out", platformKeyPem, "2048")
+        val rsaRes = run(workspaceRoot, GenrsaCommand(outFile = platformKeyPem, numbits = "2048"))
         check(rsaRes.exitCode == 0) { "Failed to generate platform RSA-2048 key: ${rsaRes.stderr}" }
 
         val certRes = run(
-            workspaceRoot, "openssl",
-            "req", "-new", "-x509", "-key", platformKeyPem, "-out", platformCertPem, "-days", "10000",
-            "-subj", PLATFORM_CERT_SUBJECT,
+            workspaceRoot,
+            ReqCommand(
+                newReq = true,
+                x509 = true,
+                key = platformKeyPem,
+                outFile = platformCertPem,
+                days = "10000",
+                subj = PLATFORM_CERT_SUBJECT,
+            ),
         )
         check(certRes.exitCode == 0) { "Failed to generate platform certificate: ${certRes.stderr}" }
 
         val pk8Res = run(
-            workspaceRoot, "openssl",
-            "pkcs8", "-in", platformKeyPem, "-topk8", "-outform", "DER", "-out", platformPk8, "-nocrypt",
+            workspaceRoot,
+            Pkcs8Command(
+                inFile = platformKeyPem,
+                topk8 = true,
+                outform = "DER",
+                outFile = platformPk8,
+                nocrypt = true,
+            ),
         )
         check(pk8Res.exitCode == 0) { "Failed to convert platform key to PK8: ${pk8Res.stderr}" }
 
-        run(workspaceRoot, "chmod", "600", platformKeyPem, platformPk8)
-        run(workspaceRoot, "chmod", "644", platformCertPem)
+        run(workspaceRoot, ChmodCommand(mode = "600", files = listOf(platformKeyPem, platformPk8)))
+        run(workspaceRoot, ChmodCommand(mode = "644", files = listOf(platformCertPem)))
     }
 
     private suspend fun sha1Of(workspaceRoot: String, path: String): String? =
-        run(workspaceRoot, "sha1sum", path).stdout.trim().split(Regex("\\s+")).firstOrNull()
+        run(workspaceRoot, Sha1sumCommand(files = listOf(path))).stdout.trim().split(Regex("\\s+")).firstOrNull()
 
-    private suspend fun run(workingDirectory: String, toolId: String, vararg arguments: String): ToolExecutionResponse =
-        transport.execute(
-            ToolExecutionRequest(
-                toolId = toolId,
-                arguments = arguments.toList(),
-                workingDirectory = workingDirectory,
-            ),
-        )
+    private suspend fun run(workingDirectory: String, command: PureToolCommand<*>): CommandExecutionResult =
+        toolRun.executeRaw(command, CommandRunOptions(workingDirectory = workingDirectory))
 
     private companion object {
         const val PLATFORM_CERT_SUBJECT =

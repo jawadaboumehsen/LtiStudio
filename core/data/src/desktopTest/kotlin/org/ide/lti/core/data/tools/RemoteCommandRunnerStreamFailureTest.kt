@@ -10,6 +10,7 @@
 package org.ide.lti.core.data.tools
 
 import io.ltirom.tooling.core.RemoteCancellationUnconfirmedException
+import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunCancelResponse
 import io.ltirom.tooling.core.remote.RunHandle
@@ -22,6 +23,7 @@ import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import io.ltirom.tooling.core.remote.ToolListResult
 import io.ltirom.tooling.core.remote.WslServerInfo
+import io.ltirom.tooling.operations.ToolBuild
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -36,7 +38,9 @@ class RemoteCommandRunnerStreamFailureTest {
     fun aStreamThatFailsStopsTheToolRun() = runTest {
         val port = Port(status = { FINISHED })
 
-        assertFailsWith<IOException> { RemoteCommandRunner(port).stream("tool-command").toList() }
+        assertFailsWith<IOException> {
+            RemoteCommandRunner(port).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
+        }
 
         assertTrue(port.cancelled, "the remote command must not outlive the read of its output")
     }
@@ -44,7 +48,7 @@ class RemoteCommandRunnerStreamFailureTest {
     @Test
     fun aStopThatIsNotConfirmedIsWhatTheCallerHears() = runTest {
         val failure = assertFailsWith<RemoteCancellationUnconfirmedException> {
-            RemoteCommandRunner(Port(stops = false)).stream("tool-command").toList()
+            RemoteCommandRunner(Port(stops = false)).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
         }
 
         assertTrue(failure.suppressed.any { it is IOException }, "the stream's own failure is not lost")
@@ -65,11 +69,11 @@ class RemoteCommandRunnerStreamFailureTest {
     fun aPlainCancelCannotConfirmARunThatHasARecord() = runTest {
         val running = FINISHED.copy(status = RunStatusValue.RUNNING)
         assertFailsWith<RemoteCancellationUnconfirmedException> {
-            RemoteCommandRunner(Port(status = { running })).stream("tool-command").toList()
+            RemoteCommandRunner(Port(status = { running })).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
         }
         // No answer about the run at all: the plain cancel's yes still confirms nothing.
         assertFailsWith<RemoteCancellationUnconfirmedException> {
-            RemoteCommandRunner(Port()).stream("tool-command").toList()
+            RemoteCommandRunner(Port()).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
         }
     }
 
@@ -77,16 +81,20 @@ class RemoteCommandRunnerStreamFailureTest {
     fun aRunThatHadAlreadyFinishedIsNoFalseAlarmWhenItsStopIsRefused() = runTest {
         val port = Port(stops = false, status = { FINISHED })
 
-        assertFailsWith<IOException> { RemoteCommandRunner(port).stream("tool-command").toList() }
+        assertFailsWith<IOException> {
+            RemoteCommandRunner(port).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
+        }
     }
 
     @Test
     fun aPlainStreamHasOnlyItsCancelToGoBy() = runTest {
         assertFailsWith<IOException> {
-            RemoteCommandRunner(Port(durable = false)).stream("tool-command").toList()
+            RemoteCommandRunner(Port(durable = false)).stream(ToolBuild.cmakeBuild(ToolPath("out"))).toList()
         }
         assertFailsWith<RemoteCancellationUnconfirmedException> {
-            RemoteCommandRunner(Port(durable = false, stops = false)).stream("tool-command").toList()
+            RemoteCommandRunner(Port(durable = false, stops = false))
+                .stream(ToolBuild.cmakeBuild(ToolPath("out")))
+                .toList()
         }
     }
 
@@ -107,7 +115,9 @@ class RemoteCommandRunnerStreamFailureTest {
 
     /** A run whose stream fails, whose stop the service accepts, and whose status is [status]. */
     private suspend fun streamWith(status: () -> RunStatus?) {
-        RemoteCommandRunner(Port(accepts = true, status = status)).stream("tool-command").toList()
+        RemoteCommandRunner(Port(accepts = true, status = status))
+            .stream(ToolBuild.cmakeBuild(ToolPath("out")))
+            .toList()
     }
 
     private companion object {

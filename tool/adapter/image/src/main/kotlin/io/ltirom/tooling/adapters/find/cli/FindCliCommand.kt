@@ -28,6 +28,7 @@ class FindCliCommand(
     val name: String? by option("--name", help = "Filter by filename glob pattern")
     val printMatches: Boolean by option("--print-matches", help = "Print matched paths").flag()
     val printfFormat: String? by option("--printf-format", help = "Print formatted metadata to stdout")
+    val quit: Boolean by option("--quit", help = "Exit immediately after matching").flag()
     val expression: List<String> by argument(name = "expression", help = "Additional find expression tokens (predicates, -o, -exec)").multiple()
     val rootPath: String by argument(name = "rootPath", help = "Starting directory path")
 
@@ -42,6 +43,7 @@ class FindCliCommand(
                 name = name,
                 printMatches = printMatches,
                 printfFormat = printfFormat,
+                quit = quit,
                 expression = expression,
                 rootPath = rootPath
             )

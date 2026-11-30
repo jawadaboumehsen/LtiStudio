@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ToolStoreOps
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
@@ -92,7 +94,14 @@ class MirrorIsolationTest {
             "each repository gets its own mirror",
         )
         for (url in listOf(upstream, fork)) {
-            val result = sh(KotlinStoreLayout.buildMirrorScript(base, "erofs-utils", url, lenientFetch = false))
+            val result = sh(
+                ToolStoreOps.mirrorGitRepo(
+                    ToolPath(base),
+                    ToolPath(KotlinStoreLayout.mirrorPath(base, "erofs-utils", url)),
+                    url,
+                    lenientFetch = false,
+                ).script(),
+            )
             assertEquals(0, result.first, result.second)
         }
         val upstreamMirror = KotlinStoreLayout.mirrorPath(base, "erofs-utils", upstream)
@@ -119,7 +128,7 @@ class MirrorIsolationTest {
     @Test
     fun `the git prep script reads and writes only its own repository's mirror and cache`() {
         val script =
-            KotlinStoreLayout.buildGitPrepScript("/h/T", "g", "https://x/y.git", "a".repeat(40), "/h/T/work/o/src")
+            gitPrepScript("/h/T", "g", "https://x/y.git", "a".repeat(40), "/h/T/work/o/src")
 
         assertTrue(KotlinStoreLayout.mirrorPath("/h/T", "g", "https://x/y.git") in script)
         assertTrue(KotlinStoreLayout.submoduleCachePath("/h/T", "g", "https://x/y.git") in script)
@@ -138,7 +147,7 @@ class MirrorIsolationTest {
 
         val result =
             sh(
-                KotlinStoreLayout.buildGitPrepScript(
+                gitPrepScript(
                     "$r/store",
                     "g",
                     "$r/plain",
@@ -178,7 +187,7 @@ class MirrorIsolationTest {
         val base = "$r/store"
 
         fun prep(commit: String, work: String) = sh(
-            KotlinStoreLayout.buildGitPrepScript(
+            gitPrepScript(
                 base,
                 "g",
                 "$r/up",

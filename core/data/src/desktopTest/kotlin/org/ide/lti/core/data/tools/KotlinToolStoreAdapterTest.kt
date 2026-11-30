@@ -421,9 +421,11 @@ class KotlinToolStoreAdapterTest {
         val transport = FakeTransport()
         createAdapter(transport).use(ToolGroupCatalog.ANDROID_TOOLS.id, "v1", ChoiceUpdate.Keep)
 
-        val precheck =
-            transport.requests.map { it.arguments.lastOrNull().orEmpty() }
-                .first { "realpath -m" in it && "timeout 10" in it }
+        val scripts = transport.requests.map { it.arguments.lastOrNull().orEmpty() }
+        val containmentIndex = scripts.indexOfFirst { "realpath -m" in it }
+        val precheckIndex = scripts.indexOfFirst { "timeout 10" in it }
+        assertTrue(containmentIndex >= 0 && precheckIndex > containmentIndex, "containment must precede precheck")
+        val precheck = scripts[precheckIndex]
         assertTrue("[ -e '/home/testuser/LtiRomTools/bin/android-tools/v1/gki/' ]" in precheck, precheck)
         assertTrue("grep -Eiq" in precheck, "probes must check what the tool prints, not only its exit code")
     }

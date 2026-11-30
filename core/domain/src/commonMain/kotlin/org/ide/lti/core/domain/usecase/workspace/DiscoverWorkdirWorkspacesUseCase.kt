@@ -9,6 +9,7 @@
  */
 package org.ide.lti.core.domain.usecase.workspace
 
+import io.ltirom.tooling.core.toStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Clock
@@ -19,12 +20,12 @@ import org.ide.lti.core.domain.ports.EnvironmentReadinessPort
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
 import org.ide.lti.core.domain.repository.target.WorkspaceDeviceRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
-import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.setup.EnvironmentReadinessState
 import org.ide.lti.core.model.workspace.RecentProject
 import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.model.workspace.WorkspaceManifest
 import org.ide.lti.core.model.workspace.WorkspaceType
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
 
 /**
  * Finds the workspaces in the service's `~/LtiRomWorkDir/workspaces/` and makes each one openable. A workspace
@@ -62,9 +63,16 @@ class DiscoverWorkdirWorkspacesUseCase(
 
     /** Paths of `workspaces/<dir>/workspace.json`; none while the workspaces folder does not exist yet. */
     private suspend fun manifests(files: PipelineExecutionPort, workDir: String): List<String> {
-        val args = listOf("$workDir/workspaces", "-mindepth", "2", "-maxdepth", "2", "-name", MANIFEST)
         val root = Workspace(id = "", name = "", path = workDir, linuxPath = workDir)
-        val listing = files.execute(root, StepCommand("find", args, workDir, TIMEOUT_MS))
+        val listing = files.execute(
+            root,
+            FindCommand(
+                mindepth = "2",
+                maxdepth = "2",
+                name = MANIFEST,
+                rootPath = "$workDir/workspaces",
+            ).toStep(workDir, TIMEOUT_MS),
+        )
         return if (listing.exitCode == 0) listing.stdout.lines().filter { it.isNotBlank() } else emptyList()
     }
 

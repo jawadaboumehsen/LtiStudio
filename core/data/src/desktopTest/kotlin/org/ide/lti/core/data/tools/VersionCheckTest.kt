@@ -51,7 +51,7 @@ class VersionCheckTest {
     private fun check(outputs: List<ToolOutput>, support: List<String> = emptyList(), probe: Boolean = true): Int {
         val script = File.createTempFile("check", ".sh").apply {
             deleteOnExit()
-            writeText(KotlinStoreLayout.versionCheck(posix(dir), outputs, support, probe) + "\n")
+            writeText(versionCheckScript(posix(dir), outputs, support, probe) + "\n")
         }
         val process = ProcessBuilder("sh", script.absolutePath).redirectErrorStream(true).start()
         process.inputStream.readBytes()

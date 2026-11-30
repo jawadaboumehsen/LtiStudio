@@ -15,6 +15,7 @@ data class ExecuteCommand(
     val name: String? = null,
     val printMatches: Boolean = false,
     val printfFormat: String? = null,
+    val quit: Boolean = false,
     val expression: List<String> = emptyList(),
     val rootPath: String
 ) : PureToolCommand<String> {
@@ -58,6 +59,7 @@ data class ExecuteCommand(
             args.add(it)
         }
         if (printMatches) args.add("-print")
+        if (quit) args.add("-quit")
         if (delete) args.add("-delete")
         return args
     }

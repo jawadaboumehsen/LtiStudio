@@ -9,8 +9,12 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ErofsTrialOps
+import io.ltirom.tooling.operations.ErofsTrialRequest
 import org.ide.lti.core.domain.pipeline.toolkit.BuildFilesystems
 import org.ide.lti.core.model.workspace.BuildSettings
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
 
 /** One way to build an EROFS image: what `mkfs.erofs` is given. */
 data class TrialOption(val label: String, val compression: String, val dedupe: Boolean, val clusterKib: Int?) {
@@ -41,28 +45,22 @@ class SizeAdvisor(private val runner: WorkbenchRunner) {
         blockSize: Int = BLOCK,
     ): List<TrialResult> = runner.job(workspaceId, "Size trial $p") {
         val out = "workbench/trial/$p.img"
-        run("mkdir", "-p", abs("workbench/trial"))
+        run(MkdirCommand(parents = true, directories = listOf(abs("workbench/trial"))))
         options.map { option ->
-            val compress = option.compression.takeIf { it != BuildFilesystems.NO_COMPRESSION }
-            val args = listOf("--quiet") +
-                compress?.let { listOf("-z", it) }.orEmpty() +
-                listOf("-Ededupe,fragments").takeIf { option.dedupe }.orEmpty() +
-                option.clusterKib?.let { listOf("-C", (it * KIB).toString()) }.orEmpty() +
-                listOf(
-                    "-b", blockSize.toString(),
-                    "--mount-point", if (p == "system") "/" else p,
-                    "--fs-config-file", abs("work/configs/fs_config-$p"),
-                    "--file-contexts", abs("work/configs/file_context-$p"),
-                    abs(out), abs("work/$p"),
-                )
             val printed = tryRun(
-                "sh",
-                "-c",
-                TIMED_SCRIPT,
-                "sh",
-                toolPath("mkfs.erofs"),
-                abs(out),
-                *args.toTypedArray(),
+                ErofsTrialOps.timedMkfs(
+                    ErofsTrialRequest(
+                        outImage = ToolPath(abs(out)),
+                        sourceTree = ToolPath(abs("work/$p")),
+                        mountPoint = if (p == "system") "/" else p,
+                        blockSize = blockSize,
+                        compression = option.compression.takeIf { it != BuildFilesystems.NO_COMPRESSION },
+                        dedupe = option.dedupe,
+                        clusterKib = option.clusterKib,
+                        fsConfig = ToolPath(abs("work/configs/fs_config-$p")),
+                        fileContexts = ToolPath(abs("work/configs/file_context-$p")),
+                    ),
+                ),
             )
             val (size, seconds) = printed.stdout.trim().lines().lastOrNull().orEmpty().split(' ') + listOf("", "")
             val result = TrialResult(
@@ -140,19 +138,5 @@ class SizeAdvisor(private val runner: WorkbenchRunner) {
             val fitting = built.filter { room == null || signedBytes(it.bytes!!) <= room }
             return fitting.minByOrNull { it.seconds ?: Double.MAX_VALUE } ?: built.minByOrNull { it.bytes!! }
         }
-
-        /**
-         * `$1` mkfs.erofs, `$2` the image, then its arguments: prints the image size and the seconds it took. The image
-         * is removed however the script ends, a stop (TERM, as the build service sends a cancelled job) included.
-         */
-        private const val TIMED_SCRIPT = """
-tool=$1; img=$2; shift 2
-trap 'rm -f "${'$'}img"' EXIT
-trap 'exit 143' TERM INT HUP
-rm -f "${'$'}img"
-start=${'$'}(date +%s.%N)
-"${'$'}tool" "${'$'}@" || exit ${'$'}?
-end=${'$'}(date +%s.%N)
-printf '%s %s\n' "${'$'}(stat -c %s "${'$'}img")" "${'$'}(echo "${'$'}end - ${'$'}start" | bc 2>/dev/null || awk "BEGIN{print ${'$'}end-${'$'}start}")""""
     }
 }

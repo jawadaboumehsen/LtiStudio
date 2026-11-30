@@ -11,11 +11,26 @@ package org.ide.lti.core.data.setup.check
 
 import io.ltirom.tooling.client.wsl.CliExecutionResult
 import io.ltirom.tooling.client.wsl.WslCliExecutor
+import io.ltirom.tooling.operations.ToolBinaryProbeCommand
 import kotlinx.coroutines.test.runTest
 import java.nio.charset.Charset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import io.ltirom.tooling.adapters.adb.VersionCommand as AdbVersionCommand
+import io.ltirom.tooling.adapters.df.ExecuteCommand as DfCommand
+import io.ltirom.tooling.adapters.dpkgquery.ExecuteCommand as DpkgQueryCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.git.LsRemoteCommand as GitLsRemoteCommand
+import io.ltirom.tooling.adapters.git.LsTreeCommand as GitLsTreeCommand
+import io.ltirom.tooling.adapters.git.RevParseCommand as GitRevParseCommand
+import io.ltirom.tooling.adapters.java.ExecuteCommand as JavaCommand
+import io.ltirom.tooling.adapters.mke2fs.ExecuteCommand as Mke2fsCommand
+import io.ltirom.tooling.adapters.python3.ExecuteCommand as Python3Command
+import io.ltirom.tooling.adapters.readlink.ExecuteCommand as ReadlinkCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 class ReadOnlyCommandsTest {
 
@@ -39,11 +54,11 @@ class ReadOnlyCommandsTest {
         val cli = RecordingCli()
         val runner = ReadOnlyCommands(cli)
 
-        runner.run("Ubuntu", listOf("test", "-f", "/path/to/file"))
-        runner.run("Ubuntu", listOf("stat", "/path/to/file"))
-        runner.run("Ubuntu", listOf("readlink", "-f", "/path/to/link"))
-        runner.run("Ubuntu", listOf("sha256sum", "/path/to/file"))
-        runner.run("Ubuntu", listOf("df", "-P", "/path"))
+        runner.run("Ubuntu", TestCommand(regularFile = "/path/to/file"))
+        runner.run("Ubuntu", StatCommand(files = listOf("/path/to/file")))
+        runner.run("Ubuntu", ReadlinkCommand(canonicalize = true, files = listOf("/path/to/link")))
+        runner.run("Ubuntu", Sha256sumCommand(files = listOf("/path/to/file")))
+        runner.run("Ubuntu", DfCommand(posixKilobytes = true, paths = listOf("/path")))
 
         assertEquals(5, cli.executed.size)
     }
@@ -53,13 +68,20 @@ class ReadOnlyCommandsTest {
         val cli = RecordingCli()
         val runner = ReadOnlyCommands(cli)
 
-        runner.run("Ubuntu", listOf("find", "/path", "-maxdepth", "1", "-type", "f", "-name", "*.txt"))
+        runner.run("Ubuntu", FindCommand(rootPath = "/path", maxdepth = "1", entryType = "f", name = "*.txt"))
         assertEquals(1, cli.executed.size)
     }
 
     @Test
     fun forbiddenFindOptionsThrow() = runTest {
         val runner = ReadOnlyCommands(RecordingCli())
+
+        assertFailsWith<IllegalArgumentException> {
+            runner.run("Ubuntu", FindCommand(rootPath = "/path", delete = true))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            runner.run("Ubuntu", FindCommand(rootPath = "/path", expression = listOf("-exec", "rm", "{}", ";")))
+        }
 
         val forbidden = listOf(
             listOf("find", "/path", "-exec", "rm", "{}", ";"),
@@ -75,7 +97,7 @@ class ReadOnlyCommandsTest {
 
         for (cmd in forbidden) {
             assertFailsWith<IllegalArgumentException>("Expected $cmd to throw") {
-                runner.run("Ubuntu", cmd)
+                runner.validate(cmd)
             }
         }
     }
@@ -86,15 +108,18 @@ class ReadOnlyCommandsTest {
 
         // -W passes
         val cli = RecordingCli()
-        ReadOnlyCommands(cli).run("Ubuntu", listOf("dpkg-query", "-W", "-f=\${Status}", "cmake"))
+        ReadOnlyCommands(cli).run(
+            "Ubuntu",
+            DpkgQueryCommand(show = true, showFormat = "\${Status}", packages = listOf("cmake")),
+        )
         assertEquals(1, cli.executed.size)
 
         // Without -W throws
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", listOf("dpkg-query", "-s", "cmake"))
+            runner.validate(listOf("dpkg-query", "-s", "cmake"))
         }
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", listOf("dpkg-query", "-l", "cmake"))
+            runner.validate(listOf("dpkg-query", "-l", "cmake"))
         }
     }
 
@@ -103,18 +128,22 @@ class ReadOnlyCommandsTest {
         val cli = RecordingCli()
         val runner = ReadOnlyCommands(cli)
 
-        runner.run("Ubuntu", listOf("git", "-C", "/repo", "rev-parse", "HEAD"))
-        runner.run("Ubuntu", listOf("git", "-C", "/repo", "ls-tree", "HEAD"))
-        runner.run("Ubuntu", listOf("git", "ls-remote", "https://github.com/foo/bar.git"))
-        runner.run("Ubuntu", listOf("git", "-C", "/repo", "remote", "get-url", "origin"))
-        runner.run("Ubuntu", listOf("git", "-C", "/repo", "status", "--porcelain"))
+        runner.run("Ubuntu", GitRevParseCommand(changeDir = "/repo", revs = listOf("HEAD")))
+        runner.run("Ubuntu", GitLsTreeCommand(changeDir = "/repo", treeIsh = "HEAD"))
+        runner.run("Ubuntu", GitLsRemoteCommand(repoUrl = "https://github.com/foo/bar.git"))
+        runner.validate(listOf("git", "-C", "/repo", "remote", "get-url", "origin"))
+        runner.validate(listOf("git", "-C", "/repo", "status", "--porcelain"))
 
-        assertEquals(5, cli.executed.size)
+        assertEquals(3, cli.executed.size)
     }
 
     @Test
     fun gitForbiddenSubcommandsAndFlagsThrow() = runTest {
         val runner = ReadOnlyCommands(RecordingCli())
+
+        assertFailsWith<IllegalArgumentException> {
+            runner.run("Ubuntu", GitRevParseCommand(config = listOf("core.editor=echo"), revs = listOf("HEAD")))
+        }
 
         val forbidden = listOf(
             listOf("git", "-c", "core.editor=echo", "status"),
@@ -129,7 +158,7 @@ class ReadOnlyCommandsTest {
 
         for (cmd in forbidden) {
             assertFailsWith<IllegalArgumentException>("Expected $cmd to throw") {
-                runner.run("Ubuntu", cmd)
+                runner.validate(cmd)
             }
         }
     }
@@ -139,9 +168,9 @@ class ReadOnlyCommandsTest {
         val cli = RecordingCli()
         val runner = ReadOnlyCommands(cli)
 
-        runner.run("Ubuntu", listOf("/bin/adb", "version"))
-        runner.run("Ubuntu", listOf("/bin/fastboot", "--version"))
-        runner.run("Ubuntu", listOf("/bin/mke2fs", "-V"))
+        runner.run("Ubuntu", AdbVersionCommand(), binaryPath = "/bin/adb")
+        runner.run("Ubuntu", ToolBinaryProbeCommand(listOf("--version")), binaryPath = "/bin/fastboot")
+        runner.run("Ubuntu", Mke2fsCommand(positionalArgs = listOf("-V")), binaryPath = "/bin/mke2fs")
 
         assertEquals(3, cli.executed.size)
     }
@@ -151,10 +180,14 @@ class ReadOnlyCommandsTest {
         val runner = ReadOnlyCommands(RecordingCli())
 
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", listOf("/bin/adb", "shell", "rm", "-rf", "/"))
+            runner.run("Ubuntu", ToolBinaryProbeCommand(listOf("shell", "rm", "-rf", "/")), binaryPath = "/bin/adb")
         }
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", listOf("/bin/fastboot", "flash", "boot", "boot.img"))
+            runner.run(
+                "Ubuntu",
+                ToolBinaryProbeCommand(listOf("flash", "boot", "boot.img")),
+                binaryPath = "/bin/fastboot",
+            )
         }
     }
 
@@ -163,16 +196,16 @@ class ReadOnlyCommandsTest {
         val cli = RecordingCli()
         val runner = ReadOnlyCommands(cli)
 
-        runner.run("Ubuntu", listOf("java", "-version"))
-        runner.run("Ubuntu", listOf("python3", "-c", "import sys; print(sys.version)"))
+        runner.run("Ubuntu", JavaCommand(appArgs = listOf("-version")))
+        runner.run("Ubuntu", Python3Command(command = "import sys; print(sys.version)"))
 
         assertEquals(2, cli.executed.size)
 
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", listOf("java", "-jar", "malicious.jar"))
+            runner.run("Ubuntu", JavaCommand(jar = "malicious.jar"))
         }
         assertFailsWith<IllegalArgumentException> {
-            runner.run("Ubuntu", listOf("python3", "-m", "http.server"))
+            runner.run("Ubuntu", Python3Command(module = "http.server"))
         }
     }
 }

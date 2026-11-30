@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ToolStoreOps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -17,7 +19,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.ide.lti.core.data.tools.KotlinStoreLayout.shellQuote
 import org.ide.lti.core.domain.setup.ToolGroupId
 import org.ide.lti.core.domain.tools.ChoiceUpdate
 import org.ide.lti.core.domain.tools.ResolvedSource
@@ -88,8 +89,7 @@ class ToolSettingsFile(
      */
     @Suppress("ReturnCount")
     suspend fun readSettings(): Result<Settings> {
-        val script = "if [ -f ${shellQuote(settingsPath)} ]; then cat ${shellQuote(settingsPath)}; else exit 44; fi"
-        val res = runner.execute(script, CommandCategory.SHORT)
+        val res = runner.execute(ToolStoreOps.readFileOrMissing(ToolPath(settingsPath)), CommandCategory.SHORT)
         if (res.isFailure) {
             val ex = res.exceptionOrNull()
             return Result.failure(ex ?: ToolErrorException(ToolError.Internal("$settingsPath can't be read")))
@@ -208,13 +208,13 @@ class ToolSettingsFile(
             )
         val jsonStr = json.encodeToString(dto)
         val b64 = Base64.getEncoder().encodeToString(jsonStr.toByteArray(Charsets.UTF_8))
-        val script =
-            """
-            mkdir -p ${shellQuote(baseDir)} && \
-            echo '$b64' | base64 -d > ${shellQuote(tmpPath)}${'$'}${'$'} && \
-            mv -T ${shellQuote(tmpPath)}${'$'}${'$'} ${shellQuote(settingsPath)}
-            """.trimIndent()
-        val res = runner.execute(script, CommandCategory.SHORT)
+        val op = ToolStoreOps.writeBase64Atomic(
+            baseDir = ToolPath(baseDir),
+            tmpPrefix = ToolPath(tmpPath),
+            targetFile = ToolPath(settingsPath),
+            base64Content = b64,
+        )
+        val res = runner.execute(op, CommandCategory.SHORT)
         return if (res.isSuccess && res.getOrThrow().exitCode == 0) {
             Result.success(Unit)
         } else {

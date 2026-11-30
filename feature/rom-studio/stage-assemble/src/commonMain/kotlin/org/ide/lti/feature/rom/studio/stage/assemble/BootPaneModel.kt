@@ -42,6 +42,7 @@ import org.ide.lti.core.domain.workbench.editFstabs
 import org.ide.lti.core.domain.workbench.ramdiskFstabs
 import org.ide.lti.core.domain.workbench.workFstabs
 import org.ide.lti.core.model.workspace.SigningPolicy
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 /** The boot-chain workbench as the pane shows it (FR-020..FR-026). */
 @Immutable
@@ -354,7 +355,7 @@ class BootPaneModel(
                 runner?.job(
                     workspaceId,
                     "Use the stock $image",
-                ) { sh("rm -f \"$1\"", abs(KernelOverrides.path(image))) }
+                ) { run(RmCommand(force = true, paths = listOf(abs(KernelOverrides.path(image))))) }
                 setOverrides(overrides() - image)
                 // What is on screen was unpacked from the dropped image.
                 mutableState.update {

@@ -61,6 +61,13 @@
                     "afterArguments": true
                 },
                 {
+                    "name": "quit",
+                    "spelling": "-quit",
+                    "description": "Exit immediately after matching",
+                    "type": "BOOLEAN",
+                    "afterArguments": true
+                },
+                {
                     "name": "delete",
                     "spelling": "-delete",
                     "description": "Delete matched files or empty directories",

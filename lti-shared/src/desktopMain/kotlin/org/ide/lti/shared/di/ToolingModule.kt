@@ -9,6 +9,8 @@
  */
 package org.ide.lti.shared.di
 
+import io.ltirom.tooling.client.LocalWslToolRepository
+import io.ltirom.tooling.client.RemoteToolRunAdapter
 import io.ltirom.tooling.client.RemoteWslToolRepository
 import io.ltirom.tooling.client.SmartToolRepository
 import io.ltirom.tooling.client.WslDaemonManager
@@ -23,6 +25,7 @@ import io.ltirom.tooling.core.Redactor
 import io.ltirom.tooling.core.StreamingToolRepository
 import io.ltirom.tooling.core.ToolMetadataRegistry
 import io.ltirom.tooling.core.ToolRepository
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ToolSafetyPolicy
 import io.ltirom.tooling.core.events.DefaultToolEventBus
 import io.ltirom.tooling.core.events.ToolEventBus
@@ -76,6 +79,8 @@ val toolingModule =
             KtorRemoteTransportAdapter(dm, dm.httpClient)
         }
         single { TransportCliExecutor(transport = get()) }
+        single<ToolRunPort> { RemoteToolRunAdapter(transport = get<RemoteTransportPort>()) }
+        factory { LocalWslToolRepository() }
 
         // 009 ToolStorePort: component-based tool manager store adapter
         single<ToolStorePort> {
@@ -84,6 +89,7 @@ val toolingModule =
                 transport = get<RemoteTransportPort>(),
                 heartbeatMonitor = get(),
                 serverDirProvider = { dm.resolveActiveHome() + "/.ltirom/server/current" },
+                toolRun = get<ToolRunPort>(),
             )
         }
 
@@ -149,6 +155,7 @@ val toolingModule =
                 planExecutor = get<PlanExecutor>(),
                 toolManager = get<ToolManager>(),
                 heartbeatMonitor = get<io.ltirom.tooling.client.resilience.DaemonHeartbeatMonitor>(),
+                toolRun = get<ToolRunPort>(),
             )
         }
         single<TerminalLauncherPort> { DesktopTerminalLauncher() }

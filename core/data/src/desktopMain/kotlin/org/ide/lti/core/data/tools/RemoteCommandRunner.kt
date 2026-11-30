@@ -9,13 +9,17 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
 import io.ltirom.tooling.core.RemoteCancellationUnconfirmedException
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunHandle
 import io.ltirom.tooling.core.remote.RunPurpose
 import io.ltirom.tooling.core.remote.StreamEvent
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
-import io.ltirom.tooling.core.remote.ToolExecutionResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -42,42 +46,66 @@ enum class CommandCategory(val defaultTimeoutSeconds: Long) {
 
 /**
  * Single class used by KotlinToolStoreAdapter and KotlinRecipeRunner to execute commands
- * through RemoteTransportPort with categorized timeouts, streaming, cancellation, and network retries.
+ * through [ToolRunPort] with categorized timeouts, streaming, cancellation, and network retries.
  */
+@Suppress("TooManyFunctions")
 class RemoteCommandRunner(
-    private val transport: RemoteTransportPort,
+    transport: RemoteTransportPort,
     private val networkBackoffMs: List<Long> = listOf(1000L, 2000L, 4000L),
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) {
     private val activeExecutions = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    @Suppress("ReturnCount")
     suspend fun execute(
-        script: String,
+        command: PureToolCommand<*>,
         category: CommandCategory = CommandCategory.SHORT,
         timeoutSeconds: Long = category.defaultTimeoutSeconds,
         cwd: String? = null,
         env: Map<String, String> = emptyMap(),
-    ): Result<ToolExecutionResponse> {
+        executablePath: String? = null,
+    ): Result<CommandExecutionResult> = executeInternal(category, timeoutSeconds) { effectiveTimeout ->
+        val options = CommandRunOptions(
+            workingDirectory = effectiveCwd(cwd),
+            environment = env,
+            executablePath = executablePath,
+            timeoutMs = effectiveTimeout * 1000L,
+            purpose = RunPurpose.WORKSPACE,
+        )
+        toolRun.executeRaw(command, options)
+    }
+
+    suspend fun execute(
+        operation: PureToolOperation<*>,
+        category: CommandCategory = CommandCategory.SHORT,
+        timeoutSeconds: Long = category.defaultTimeoutSeconds,
+        cwd: String? = null,
+        env: Map<String, String> = emptyMap(),
+    ): Result<CommandExecutionResult> = executeInternal(category, timeoutSeconds) { effectiveTimeout ->
+        val options = CommandRunOptions(
+            workingDirectory = effectiveCwd(cwd),
+            environment = env,
+            timeoutMs = effectiveTimeout * 1000L,
+            purpose = RunPurpose.WORKSPACE,
+        )
+        toolRun.executeRaw(operation, options)
+    }
+
+    @Suppress("ReturnCount")
+    private suspend fun executeInternal(
+        category: CommandCategory,
+        timeoutSeconds: Long,
+        invoke: suspend (timeoutSeconds: Long) -> CommandExecutionResult,
+    ): Result<CommandExecutionResult> {
         val maxAttempts = if (category == CommandCategory.NETWORK) 3 else 1
-        var lastResponse: ToolExecutionResponse? = null
+        var lastResponse: CommandExecutionResult? = null
         var lastError: Throwable? = null
 
         for (attempt in 0..<maxAttempts) {
             try {
-                val effectiveCwd = cwd?.takeIf { it.isNotBlank() && it.startsWith("/") } ?: "/tmp"
-                val req =
-                    ToolExecutionRequest(
-                        toolId = "sh",
-                        arguments = listOf("-c", script),
-                        workingDirectory = effectiveCwd,
-                        environment = env,
-                        timeoutMs = timeoutSeconds * 1000L,
-                        purpose = RunPurpose.WORKSPACE,
-                    )
                 val resp =
                     withContext(Dispatchers.IO) {
                         withTimeout(timeoutSeconds.seconds + 15.seconds) {
-                            transport.execute(req)
+                            invoke(timeoutSeconds)
                         }
                     }
                 if (resp.exitCode == 0) {
@@ -134,14 +162,51 @@ class RemoteCommandRunner(
         const val MAX_DIAGNOSTIC_CHARS: Int = 64 * 1024
     }
 
-    @Suppress("ReturnCount")
     suspend fun streamCollect(
-        script: String,
+        command: PureToolCommand<*>,
         category: CommandCategory = CommandCategory.SHORT,
         timeoutSeconds: Long = category.defaultTimeoutSeconds,
         cwd: String? = null,
         env: Map<String, String> = emptyMap(),
         maxOutputChars: Int = DEFAULT_MAX_OUTPUT_CHARS,
+    ): Result<String> = streamCollectInternal(category, maxOutputChars) { onFinished, onSummary ->
+        stream(
+            command = command,
+            category = category,
+            timeoutSeconds = timeoutSeconds,
+            cwd = cwd,
+            env = env,
+            onFinished = onFinished,
+            onSummary = onSummary,
+            raw = true,
+        )
+    }
+
+    suspend fun streamCollect(
+        operation: PureToolOperation<*>,
+        category: CommandCategory = CommandCategory.SHORT,
+        timeoutSeconds: Long = category.defaultTimeoutSeconds,
+        cwd: String? = null,
+        env: Map<String, String> = emptyMap(),
+        maxOutputChars: Int = DEFAULT_MAX_OUTPUT_CHARS,
+    ): Result<String> = streamCollectInternal(category, maxOutputChars) { onFinished, onSummary ->
+        stream(
+            operation = operation,
+            category = category,
+            timeoutSeconds = timeoutSeconds,
+            cwd = cwd,
+            env = env,
+            onFinished = onFinished,
+            onSummary = onSummary,
+            raw = true,
+        )
+    }
+
+    @Suppress("ReturnCount")
+    private suspend fun streamCollectInternal(
+        category: CommandCategory,
+        maxOutputChars: Int,
+        openStream: (onFinished: (Int) -> Unit, onSummary: (String?) -> Unit) -> Flow<String>,
     ): Result<String> {
         val maxAttempts = if (category == CommandCategory.NETWORK) 3 else 1
         var lastError: Throwable? = null
@@ -154,16 +219,7 @@ class RemoteCommandRunner(
                 val diagnosticTail = StringBuilder()
                 var exitCode = -1
                 var summary: String? = null
-                stream(
-                    script = script,
-                    category = category,
-                    timeoutSeconds = timeoutSeconds,
-                    cwd = cwd,
-                    env = env,
-                    onFinished = { exitCode = it },
-                    onSummary = { summary = it },
-                    raw = true,
-                ).collect { chunk ->
+                openStream({ exitCode = it }, { summary = it }).collect { chunk ->
                     val line = if (chunk.endsWith("\n")) chunk else "$chunk\n"
                     if (outputBuffer.length + line.length <= maxOutputChars) outputBuffer.append(line) else cut = true
                     diagnosticTail.append(line)
@@ -204,9 +260,8 @@ class RemoteCommandRunner(
         return Result.failure(ToolErrorException(ToolError.Network(errorMsg)))
     }
 
-    @Suppress("CyclomaticComplexMethod")
     fun stream(
-        script: String,
+        command: PureToolCommand<*>,
         category: CommandCategory = CommandCategory.BUILD,
         timeoutSeconds: Long = category.defaultTimeoutSeconds,
         cwd: String? = null,
@@ -215,6 +270,48 @@ class RemoteCommandRunner(
         onSummary: ((String?) -> Unit)? = null,
         /** Each output line whole; otherwise a long line is shortened for the log. */
         raw: Boolean = false,
+    ): Flow<String> = streamInternal(
+        timeoutSeconds = timeoutSeconds,
+        cwd = cwd,
+        env = env,
+        onFinished = onFinished,
+        onSummary = onSummary,
+        raw = raw,
+        start = { execId, options -> toolRun.startRun(command, idempotencyKey = execId, options = options) },
+        fallbackStream = { options -> toolRun.stream(command, options) },
+    )
+
+    fun stream(
+        operation: PureToolOperation<*>,
+        category: CommandCategory = CommandCategory.BUILD,
+        timeoutSeconds: Long = category.defaultTimeoutSeconds,
+        cwd: String? = null,
+        env: Map<String, String> = emptyMap(),
+        onFinished: ((Int) -> Unit)? = null,
+        onSummary: ((String?) -> Unit)? = null,
+        /** Each output line whole; otherwise a long line is shortened for the log. */
+        raw: Boolean = false,
+    ): Flow<String> = streamInternal(
+        timeoutSeconds = timeoutSeconds,
+        cwd = cwd,
+        env = env,
+        onFinished = onFinished,
+        onSummary = onSummary,
+        raw = raw,
+        start = { execId, options -> toolRun.startRun(operation, idempotencyKey = execId, options = options) },
+        fallbackStream = { options -> toolRun.stream(operation, options) },
+    )
+
+    @Suppress("CyclomaticComplexMethod", "LongParameterList")
+    private fun streamInternal(
+        timeoutSeconds: Long,
+        cwd: String?,
+        env: Map<String, String>,
+        onFinished: ((Int) -> Unit)?,
+        onSummary: ((String?) -> Unit)?,
+        raw: Boolean,
+        start: suspend (execId: String, options: CommandRunOptions) -> RunHandle,
+        fallbackStream: (options: CommandRunOptions) -> Flow<StreamEvent>,
     ): Flow<String> = channelFlow {
         val execId = UUID.randomUUID().toString()
         val key = env["LTI_TOOL_GROUP"] ?: execId
@@ -222,34 +319,20 @@ class RemoteCommandRunner(
         var finished = false
 
         try {
-            val effectiveCwd = cwd?.takeIf { it.isNotBlank() && it.startsWith("/") } ?: "/tmp"
-            val envWithTrace = env + ("LTI_TRACE_ID" to execId)
-            val req =
-                ToolExecutionRequest(
-                    toolId = "sh",
-                    arguments = listOf("-c", script),
-                    workingDirectory = effectiveCwd,
-                    environment = envWithTrace,
-                    timeoutMs = timeoutSeconds * 1000L,
-                    streamOutput = true,
-                    purpose = RunPurpose.WORKSPACE,
-                )
+            val options = CommandRunOptions(
+                workingDirectory = effectiveCwd(cwd),
+                environment = env + ("LTI_TRACE_ID" to execId),
+                timeoutMs = timeoutSeconds * 1000L,
+                purpose = RunPurpose.WORKSPACE,
+            )
 
-            val startReq =
-                io.ltirom.tooling.core.remote.StartRunRequest(
-                    request = req,
-                    idempotencyKey = execId,
-                    workspaceLock = null,
-                    purpose = RunPurpose.WORKSPACE,
-                )
-
-            val runHandle = startRunRetrying(startReq)
+            val runHandle = startRunRetrying { start(execId, options) }
 
             if (runHandle != null) {
                 activeExecutions[key] = runHandle.runId
                 withContext(Dispatchers.IO) {
                     withTimeout(timeoutSeconds.seconds + 30.seconds) {
-                        transport.attachRun(runHandle.runId).collect { event ->
+                        toolRun.attachRun(runHandle.runId).collect { event ->
                             when (val ev = event.event) {
                                 is StreamEvent.OutputChunk -> send(if (raw) ev.text else ev.text.forLog())
 
@@ -270,7 +353,7 @@ class RemoteCommandRunner(
             } else {
                 withContext(Dispatchers.IO) {
                     withTimeout(timeoutSeconds.seconds + 30.seconds) {
-                        transport.stream(req).collect { event ->
+                        fallbackStream(options).collect { event ->
                             when (event) {
                                 is StreamEvent.OutputChunk -> send(if (raw) event.text else event.text.forLog())
 
@@ -296,7 +379,7 @@ class RemoteCommandRunner(
                 onSummary?.invoke(NO_RESULT)
                 onFinished?.invoke(-1)
             }
-        } catch (timeout: TimeoutCancellationException) {
+        } catch (_: TimeoutCancellationException) {
             // Our own deadline passed without a finish event: stop the run and report it as a timeout,
             // not as a user cancel.
             val currentId = activeExecutions[key] ?: execId
@@ -327,16 +410,18 @@ class RemoteCommandRunner(
         }
     }
 
+    private fun effectiveCwd(cwd: String?): String = cwd?.takeIf { it.isNotBlank() && it.startsWith("/") } ?: "/tmp"
+
     /**
      * Starts the durable run, retrying with the same idempotency key: a start whose answer was lost was
      * already accepted, and the service hands back that run instead of starting the script again. Falling
      * back to a plain stream on any error used to run the script twice, and even after a cancel. Null only
      * for a transport without durable runs.
      */
-    private suspend fun startRunRetrying(request: io.ltirom.tooling.core.remote.StartRunRequest): RunHandle? {
+    private suspend fun startRunRetrying(start: suspend () -> RunHandle): RunHandle? {
         var attempt = 1
         while (true) {
-            val started = runCatching { withContext(Dispatchers.IO) { transport.startRun(request) } }
+            val started = runCatching { withContext(Dispatchers.IO) { start() } }
             val error = started.exceptionOrNull()
             when {
                 error == null -> return started.getOrThrow()
@@ -359,8 +444,8 @@ class RemoteCommandRunner(
      * plain stream has none, and the answer to its cancel is all there is.
      */
     private suspend fun stopRemote(id: String, durable: Boolean): Boolean {
-        val accepted = runCatchingCancellable { transport.cancelRun(id) }.getOrNull()?.accepted == true
-        val asked = accepted || runCatchingCancellable { transport.cancel(id) }.getOrDefault(false)
+        val accepted = runCatchingCancellable { toolRun.cancelRun(id) }.getOrNull()?.accepted == true
+        val asked = accepted || runCatchingCancellable { toolRun.cancelExecution(id) }.getOrDefault(false)
         return if (durable) awaitFinished(id) else asked
     }
 
@@ -371,7 +456,7 @@ class RemoteCommandRunner(
      */
     private suspend fun awaitFinished(id: String): Boolean {
         while (true) {
-            val read = runCatching { transport.getRun(id) }
+            val read = runCatching { toolRun.getRun(id) }
             read.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val status = read.getOrNull()
             if (read.isSuccess && status == null) return false
@@ -379,17 +464,6 @@ class RemoteCommandRunner(
             delay(STOP_POLL_MS.milliseconds)
         }
     }
-
-    private fun String.forLog(): String = if (length <=
-        MAX_LOG_LINE_CHARS
-    ) {
-        this
-    } else {
-        take(MAX_LOG_LINE_CHARS) + " … (${length - MAX_LOG_LINE_CHARS} more chars)"
-    }
-
-    private fun finishedReason(exitCode: Int, summary: String?): String? =
-        summary?.takeIf { exitCode != 0 && it.isNotBlank() }?.let { "[run] exit $exitCode: $it" }
 
     /**
      * Asks every requested run to stop, even after one refuses. The handles stay until each run's own stream ends
@@ -401,7 +475,17 @@ class RemoteCommandRunner(
     }
 
     private suspend fun requestStop(id: String): Boolean {
-        val runResult = runCatchingCancellable { transport.cancelRun(id) }.getOrNull()
-        return runResult?.accepted == true || runCatchingCancellable { transport.cancel(id) }.getOrDefault(false)
+        val runResult = runCatchingCancellable { toolRun.cancelRun(id) }.getOrNull()
+        return runResult?.accepted == true || runCatchingCancellable { toolRun.cancelExecution(id) }.getOrDefault(false)
     }
 }
+
+private fun String.forLog(): String = if (length <= RemoteCommandRunner.MAX_LOG_LINE_CHARS) {
+    this
+} else {
+    take(RemoteCommandRunner.MAX_LOG_LINE_CHARS) +
+        " … (${length - RemoteCommandRunner.MAX_LOG_LINE_CHARS} more chars)"
+}
+
+private fun finishedReason(exitCode: Int, summary: String?): String? =
+    summary?.takeIf { exitCode != 0 && it.isNotBlank() }?.let { "[run] exit $exitCode: $it" }

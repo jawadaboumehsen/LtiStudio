@@ -577,4 +577,92 @@ class SetupAndWorkbenchToolsGoldenTest {
         assertEquals(ToolRisk.READ_ONLY, infoCmd.risk)
         assertEquals(listOf("i"), infoCmd.getArguments())
     }
+
+    @Test
+    fun ghFsckErofsAndFindQuitMatchUpdatedSpecCallSites() {
+        // GithubReleaseSteps.kt:114 — gh release view <tag> --repo <repo>
+        val viewCmd = io.ltirom.tooling.adapters.gh.ReleaseViewCommand(
+            repo = "owner/repo",
+            json = "assets",
+            tag = "v1.0",
+        )
+        assertEquals(ToolRisk.READ_ONLY, viewCmd.risk)
+        assertEquals(
+            listOf("release", "view", "--json", "assets", "--repo", "owner/repo", "v1.0"),
+            viewCmd.getArguments(),
+        )
+        val parsedView: String = viewCmd.parseResult(CommandExecutionResult(0, "{\"assets\":[]}", "", 1L))
+        assertEquals("{\"assets\":[]}", parsedView)
+
+        // GithubReleaseSteps.kt:115 — gh release create <tag> --repo <repo> --title <tag> --notes <notes>
+        val createCmd = io.ltirom.tooling.adapters.gh.ReleaseCreateCommand(
+            notes = "LtiRom rom.zip",
+            repo = "owner/repo",
+            title = "v1.0",
+            tag = "v1.0",
+        )
+        assertEquals(ToolRisk.HOST_WRITE, createCmd.risk)
+        assertEquals(
+            listOf("release", "create", "--notes", "LtiRom rom.zip", "--repo", "owner/repo", "--title", "v1.0", "v1.0"),
+            createCmd.getArguments(),
+        )
+
+        // GithubReleaseSteps.kt:135 — gh release upload <tag> <path> --repo <repo> --clobber
+        val uploadCmd = io.ltirom.tooling.adapters.gh.ReleaseUploadCommand(
+            clobber = true,
+            repo = "owner/repo",
+            files = listOf("/ws/out/package/rom.zip"),
+            tag = "v1.0",
+        )
+        assertEquals(
+            listOf("release", "upload", "--clobber", "--repo", "owner/repo", "v1.0", "/ws/out/package/rom.zip"),
+            uploadCmd.getArguments(),
+        )
+
+        // GithubReleaseSteps.kt:212 & 226 — gh api -X PUT <endpoint> -f message=...
+        val apiPut = io.ltirom.tooling.adapters.gh.ApiCommand(
+            field = listOf("message=OTA: rom.zip", "content=abc", "branch=main"),
+            method = "PUT",
+            endpoint = "repos/owner/repo/contents/ota.json",
+        )
+        assertEquals(ToolRisk.HOST_WRITE, apiPut.risk)
+        assertEquals(
+            listOf(
+                "api",
+                "--field",
+                "message=OTA: rom.zip",
+                "--field",
+                "content=abc",
+                "--field",
+                "branch=main",
+                "--method",
+                "PUT",
+                "repos/owner/repo/contents/ota.json",
+            ),
+            apiPut.getArguments(),
+        )
+
+        // ContentWorkbench.kt:226 — fsck.erofs --extract=/ws/tmp/payload /ws/tmp/apex_payload.img
+        val fsckExtract = io.ltirom.tooling.adapters.fsckerofs.ExecuteCommand(
+            extract = "=/ws/tmp/payload",
+            positionalArgs = listOf("/ws/tmp/apex_payload.img"),
+        )
+        assertEquals(
+            listOf("--extract=/ws/tmp/payload", "/ws/tmp/apex_payload.img"),
+            fsckExtract.getArguments(),
+        )
+
+        // ContentWorkbench.kt:292 — find /ws/work -name sales_code.dat -type f -print -quit
+        val findQuit = io.ltirom.tooling.adapters.find.ExecuteCommand(
+            entryType = "f",
+            name = "sales_code.dat",
+            printMatches = true,
+            quit = true,
+            rootPath = "/ws/work",
+        )
+        assertEquals(
+            listOf("/ws/work", "-type", "f", "-name", "sales_code.dat", "-print", "-quit"),
+            findQuit.getArguments(),
+        )
+    }
 }

@@ -9,6 +9,10 @@
  */
 package org.ide.lti.core.domain.usecase.publish
 
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.toCheckStep
+import io.ltirom.tooling.operations.ReleaseOps
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -18,7 +22,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import org.ide.lti.core.domain.pipeline.digestToken
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.text.OtaManifestWriter
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
 import org.ide.lti.core.domain.ports.runToEnd
@@ -26,6 +29,19 @@ import org.ide.lti.core.model.workspace.CollisionPolicy
 import org.ide.lti.core.model.workspace.PublishSettings
 import org.ide.lti.core.model.workspace.Workspace
 import java.util.Base64
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.gh.ApiCommand as GhApiCommand
+import io.ltirom.tooling.adapters.gh.AuthStatusCommand as GhAuthStatusCommand
+import io.ltirom.tooling.adapters.gh.ReleaseCreateCommand as GhReleaseCreateCommand
+import io.ltirom.tooling.adapters.gh.ReleaseUploadCommand as GhReleaseUploadCommand
+import io.ltirom.tooling.adapters.gh.ReleaseViewCommand as GhReleaseViewCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.pgrep.ExecuteCommand as PgrepCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.split.ExecuteCommand as SplitCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 
 /**
  * GitHub release publishing with `gh` in WSL (signed in with `gh auth login` there; no token is stored by the
@@ -51,7 +67,7 @@ internal class GithubReleaseSteps(
     private val ReleaseFiles.split: Boolean get() = size > settings.partSizeBytes
 
     suspend fun run(stepId: String): String = when (stepId) {
-        "check-auth" -> gh("auth", "status").let { "gh is signed in" }
+        "check-auth" -> runTool(GhAuthStatusCommand()).let { "gh is signed in" }
         "prepare-assets" -> prepareAssets()
         "create-release" -> createRelease()
         "upload-assets" -> uploadAssets()
@@ -63,21 +79,20 @@ internal class GithubReleaseSteps(
     /** A package larger than the part size goes up as `<zip>.00`, `.01`, … (GitHub's asset limit is 2 GiB). */
     private suspend fun prepareAssets(): String {
         if (!split) return if (packages.size == 1) "one asset, ${release.size} bytes" else "${packages.size} assets"
-        tool("rm", "-rf", "--", partsDir)
-        tool("mkdir", "-p", partsDir)
+        runTool(RmCommand(recursiveForce = true, endOfOptions = true, paths = listOf(partsDir)))
+        runTool(MkdirCommand(parents = true, directories = listOf(partsDir)))
         packages.filter { it.split }.forEach {
             // Enough suffix digits for the part count (split stops at 100 with two).
             val count = (it.size + settings.partSizeBytes - 1) / settings.partSizeBytes
             val digits = maxOf(2, count.toString().length).toString()
-            tool(
-                "split",
-                "-b",
-                settings.partSizeBytes.toString(),
-                "-d",
-                "-a",
-                digits,
-                pathOf(it),
-                "$partsDir/${it.zip}.",
+            runTool(
+                SplitCommand(
+                    bytes = settings.partSizeBytes.toString(),
+                    numericSuffixes = true,
+                    suffixLength = digits,
+                    inputFile = pathOf(it),
+                    prefix = "$partsDir/${it.zip}.",
+                ),
             )
         }
         // Counted here, not through assets(): that re-prepares parts that do not add up, which would loop.
@@ -96,13 +111,13 @@ internal class GithubReleaseSteps(
     private suspend fun partsIntact(p: ReleaseFiles): Boolean {
         val parts = partsOf(p)
         if (parts.size.toLong() != (p.size + settings.partSizeBytes - 1) / settings.partSizeBytes) return false
-        val joined = exec("sh", "-c", "cat -- \"$@\" | sha256sum", "sh", *parts.toTypedArray())
+        val joined = port.runToEnd(ws, ReleaseOps.concatSha256(parts.map(::ToolPath)))
         return joined.exitCode == 0 && joined.stdout.digestToken() == p.sha256
     }
 
     /** `<zip>.<digits>` files, matched literally (a name like `rom[1].zip` is not a find pattern). */
     private suspend fun partsOf(p: ReleaseFiles): List<String> =
-        exec("find", partsDir, "-maxdepth", "1", "-type", "f").stdout
+        port.runToEnd(ws, FindCommand(rootPath = partsDir, maxdepth = "1", entryType = "f")).stdout
             .lines().filter { path ->
                 val name = path.substringAfterLast('/')
                 val suffix = name.removePrefix("${p.zip}.")
@@ -111,8 +126,15 @@ internal class GithubReleaseSteps(
             .sorted()
 
     private suspend fun createRelease(): String {
-        if (exec("gh", "release", "view", tag, "--repo", repo).exitCode == 0) return "release $tag exists"
-        gh("release", "create", tag, "--repo", repo, "--title", tag, "--notes", "LtiRom ${release.zip}")
+        if (port.runToEnd(ws, GhReleaseViewCommand(repo = repo, tag = tag)).exitCode == 0) return "release $tag exists"
+        runTool(
+            GhReleaseCreateCommand(
+                notes = "LtiRom ${release.zip}",
+                repo = repo,
+                title = tag,
+                tag = tag,
+            ),
+        )
         return "created release $tag in $repo"
     }
 
@@ -126,17 +148,17 @@ internal class GithubReleaseSteps(
         val files = assets()
         // path -> clobber (replace the copy there); paths to keep are left out.
         val uploads = files.mapNotNull { path -> uploadMode(path, remote)?.let { path to it } }
-        val sizes = uploads.associate { (path, _) -> path to tool("stat", "-c", "%s", "--", path).trim().toLong() }
+        val sizes = uploads.associate { (path, _) ->
+            path to runTool(StatCommand(format = "%s", endOfOptions = true, files = listOf(path))).trim().toLong()
+        }
         val total = sizes.values.sum()
         var done = 0L
         report(done, total)
         for ((path, clobber) in uploads) {
             val size = sizes.getValue(path)
-            val args = listOf("release", "upload", tag, path, "--repo", repo) +
-                if (clobber) listOf("--clobber") else emptyList()
             val base = done
             sampling(sample = { readBy(path) }, report = { report(base + it.coerceAtMost(size), total) }) {
-                gh(*args.toTypedArray())
+                runTool(GhReleaseUploadCommand(clobber = clobber, repo = repo, files = listOf(path), tag = tag))
             }
             done += size
             report(done, total)
@@ -152,7 +174,9 @@ internal class GithubReleaseSteps(
             name !in remote -> false
 
             // The same bytes are already there (an earlier upload of this file): nothing to upload or refuse.
-            remote[name] == "sha256:" + tool("sha256sum", "--", path).digestToken() -> null
+            remote[name] == "sha256:" + runTool(
+                Sha256sumCommand(endOfOptions = true, files = listOf(path)),
+            ).digestToken() -> null
 
             settings.collisionPolicy == CollisionPolicy.FAIL ->
                 error("$name is already in release $tag (collision policy: fail).")
@@ -166,9 +190,12 @@ internal class GithubReleaseSteps(
     /** Bytes the running `gh release upload` of [path] has read (`rchar` in /proc/<pid>/io), or null. */
     private suspend fun readBy(path: String): Long? {
         val root = checkNotNull(ws.linuxPath)
-        val pid = port.execute(ws, stepCommand("pgrep", listOf("-n", "-f", "release upload $tag $path"), root))
-            .takeIf { it.exitCode == 0 }?.stdout?.trim()?.lines()?.firstOrNull() ?: return null
-        val io = port.execute(ws, stepCommand("cat", listOf("/proc/$pid/io"), root))
+        val pid = port.execute(
+            ws,
+            PgrepCommand(newest = true, full = true, pattern = "release upload.*$tag $path")
+                .toCheckStep(root).command,
+        ).takeIf { it.exitCode == 0 }?.stdout?.trim()?.lines()?.firstOrNull() ?: return null
+        val io = port.execute(ws, CatCommand(files = listOf("/proc/$pid/io")).toCheckStep(root).command)
         return io.stdout.lineSequence().firstOrNull { it.startsWith("rchar:") }
             ?.substringAfter(':')?.trim()?.toLongOrNull()
     }
@@ -178,7 +205,7 @@ internal class GithubReleaseSteps(
         val remote = remoteAssets()
         assets().forEach { path ->
             val name = path.substringAfterLast('/')
-            val local = tool("sha256sum", "--", path).digestToken()
+            val local = runTool(Sha256sumCommand(endOfOptions = true, files = listOf(path))).digestToken()
             val digest = checkNotNull(remote[name]) { "$name is not in release $tag." }
             check(digest == "sha256:$local") { "$name on GitHub has digest $digest, not sha256:$local." }
         }
@@ -187,7 +214,7 @@ internal class GithubReleaseSteps(
 
     /** name -> digest (`sha256:…`) of the release's assets; [UNFINISHED] for one whose upload was cut off. */
     private suspend fun remoteAssets(): Map<String, String> {
-        val out = gh("release", "view", tag, "--repo", repo, "--json", "assets")
+        val out = runTool(GhReleaseViewCommand(json = "assets", repo = repo, tag = tag))
         return Json.parseToJsonElement(out).jsonObject.getValue("assets").jsonArray.associate {
             val a = it.jsonObject
             val uploaded = a["state"]?.jsonPrimitive?.content.let { it == null || it == "uploaded" }
@@ -209,7 +236,7 @@ internal class GithubReleaseSteps(
         val branch = settings.manifestBranch?.takeIf { it.isNotBlank() } ?: "main"
         // Each path segment and the ref are encoded: a '#' or '?' in them must not change the request.
         val endpoint = "repos/$manifestRepo/contents/" + path.split('/').joinToString("/", transform = ::encoded)
-        val current = exec("gh", "api", "$endpoint?ref=${encoded(branch)}")
+        val current = port.runToEnd(ws, GhApiCommand(endpoint = "$endpoint?ref=${encoded(branch)}"))
         val (existing, sha) = if (current.exitCode == 0) {
             val o = Json.parseToJsonElement(current.stdout).jsonObject
             val text = String(Base64.getMimeDecoder().decode(o.getValue("content").jsonPrimitive.content))
@@ -222,14 +249,13 @@ internal class GithubReleaseSteps(
         // Asked again (a re-check of a finished publish): an entry already there is not committed a second time.
         val unchanged = existing != null && Json.parseToJsonElement(existing) == Json.parseToJsonElement(merged)
         if (!unchanged) {
-            val args = mutableListOf(
-                "api", "-X", "PUT", endpoint,
-                "-f", "message=OTA: ${release.zip}",
-                "-f", "content=" + Base64.getEncoder().encodeToString(merged.encodeToByteArray()),
-                "-f", "branch=$branch",
-            )
-            if (sha != null) args += listOf("-f", "sha=$sha")
-            gh(*args.toTypedArray())
+            val fields = buildList {
+                add("message=OTA: ${release.zip}")
+                add("content=" + Base64.getEncoder().encodeToString(merged.encodeToByteArray()))
+                add("branch=$branch")
+                if (sha != null) add("sha=$sha")
+            }
+            runTool(GhApiCommand(field = fields, method = "PUT", endpoint = endpoint))
         }
         val outcome = if (unchanged) "already lists this release" else "updated"
         return "manifest $manifestRepo/$path $outcome"
@@ -257,16 +283,14 @@ internal class GithubReleaseSteps(
 
     private fun encoded(segment: String) = OtaManifestWriter.urlSegment(segment)
 
-    private suspend fun gh(vararg args: String): String = tool("gh", *args)
-
-    private suspend fun tool(id: String, vararg args: String): String {
-        val result = exec(id, *args)
+    private suspend fun runTool(command: PureToolCommand<*>): String {
+        val result = port.runToEnd(ws, command)
         val why = result.stderr.trim().ifEmpty { "exit ${result.exitCode}" }
-        check(result.exitCode == 0) { "$id ${args.take(2).joinToString(" ")} failed: $why" }
+        check(result.exitCode == 0) {
+            "${command.toolId.logicalName} ${command.getArguments().take(2).joinToString(" ")} failed: $why"
+        }
         return result.stdout
     }
-
-    private suspend fun exec(id: String, vararg args: String) = port.runToEnd(ws, id, args.toList())
 
     companion object {
         val STEPS = listOf(

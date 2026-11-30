@@ -1,5 +1,8 @@
 package org.ide.lti.desktop.realhost
 
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolRisk
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -10,6 +13,13 @@ import org.ide.lti.core.domain.tools.ToolError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.ltirom.tooling.adapters.git.LsRemoteCommand
+
+private class TestShellOperation(private val script: String) : PureToolOperation<String> {
+    override val risk: ToolRisk = ToolRisk.HOST_WRITE
+    override fun getArguments(): List<String> = listOf("-c", script)
+    override fun parseResult(result: CommandExecutionResult): String = result.stdout
+}
 
 class RemoteCommandRunnerRealTest {
     @Test
@@ -18,7 +28,7 @@ class RemoteCommandRunnerRealTest {
         RealToolHost.create().use { host ->
             val runner = RemoteCommandRunner(host.transport)
             val script = "for i in 1 2 3; do echo out\$i; echo err\$i >&2; done"
-            val lines = runner.stream(script, CommandCategory.BUILD).toList()
+            val lines = runner.stream(TestShellOperation(script), CommandCategory.BUILD).toList()
             val text = lines.joinToString("")
             assertTrue(text.contains("out1") && text.contains("out2") && text.contains("out3"))
         }
@@ -28,11 +38,10 @@ class RemoteCommandRunnerRealTest {
     fun networkRetriesThreeTimesThenFailsWithNetworkError() = runBlocking {
         if (!RealToolHost.isAvailable()) return@runBlocking
         RealToolHost.create().use { host ->
-            var attempts = 0
             val runner = RemoteCommandRunner(host.transport, networkBackoffMs = listOf(50L, 150L, 450L))
             val res =
                 runner.execute(
-                    script = "git ls-remote http://127.0.0.1:54321/x.git",
+                    command = LsRemoteCommand(repoUrl = "http://127.0.0.1:54321/x.git"),
                     category = CommandCategory.NETWORK,
                     timeoutSeconds = 5L,
                 )
@@ -47,7 +56,7 @@ class RemoteCommandRunnerRealTest {
         if (!RealToolHost.isAvailable()) return@runBlocking
         RealToolHost.create().use { host ->
             val runner = RemoteCommandRunner(host.transport)
-            val res = runner.execute("sh -c 'exit 2'", category = CommandCategory.BUILD)
+            val res = runner.execute(TestShellOperation("exit 2"), category = CommandCategory.BUILD)
             assertTrue(res.isSuccess)
             assertEquals(2, res.getOrNull()?.exitCode)
         }
@@ -60,7 +69,7 @@ class RemoteCommandRunnerRealTest {
             val runner = RemoteCommandRunner(host.transport)
             val job =
                 launch {
-                    runner.stream("sleep 600", category = CommandCategory.BUILD).collect {}
+                    runner.stream(TestShellOperation("sleep 600"), category = CommandCategory.BUILD).collect {}
                 }
             kotlinx.coroutines.delay(200)
             runner.cancelActive()
@@ -75,13 +84,13 @@ class RemoteCommandRunnerRealTest {
             val runner = RemoteCommandRunner(host.transport)
             // Spawn a detached background process and print its PID
             val script = "sleep 60 >/dev/null 2>&1 & echo \$!"
-            val res = runner.execute(script, category = CommandCategory.SHORT)
+            val res = runner.execute(TestShellOperation(script), category = CommandCategory.SHORT)
             assertTrue(res.isSuccess, "Command execution failed: ${res.exceptionOrNull()?.message}")
             val pidStr = res.getOrNull()?.stdout?.trim()?.lines()?.lastOrNull()?.trim() ?: ""
             assertTrue(pidStr.isNotBlank(), "Should have captured sleep PID")
             val pid = pidStr.toLong()
             // Check if PID is still alive after the command has exited normally
-            val checkAlive = runner.execute("kill -0 $pid", category = CommandCategory.SHORT)
+            val checkAlive = runner.execute(TestShellOperation("kill -0 $pid"), category = CommandCategory.SHORT)
             try {
                 assertTrue(
                     checkAlive.isSuccess && checkAlive.getOrNull()?.exitCode == 0,
@@ -89,7 +98,7 @@ class RemoteCommandRunnerRealTest {
                 )
             } finally {
                 // Clean up the background process
-                runner.execute("kill -9 $pid", category = CommandCategory.SHORT)
+                runner.execute(TestShellOperation("kill -9 $pid"), category = CommandCategory.SHORT)
             }
         }
     }
@@ -104,7 +113,7 @@ class RemoteCommandRunnerRealTest {
             // Cap at 2048 chars
             val res =
                 runner.streamCollect(
-                    script = script,
+                    operation = TestShellOperation(script),
                     category = CommandCategory.SHORT,
                     maxOutputChars = 2048,
                 )

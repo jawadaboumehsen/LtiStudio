@@ -9,6 +9,7 @@
  */
 package org.ide.lti.core.data.toolkit
 
+import io.ltirom.tooling.core.toStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -25,11 +26,11 @@ import org.ide.lti.core.domain.pipeline.toolkit.RestorePoint
 import org.ide.lti.core.domain.pipeline.toolkit.RestorePointState
 import org.ide.lti.core.domain.pipeline.toolkit.RestorePointStore
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
-import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.workspace.Workspace
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 /**
  * Implements [RestorePointStore], [AckStore] and [JobLock]
@@ -191,7 +192,10 @@ class WorkspaceToolkitStores(
     private suspend fun deleteFile(workspace: Workspace, relPath: String): Boolean {
         if (execution != null) {
             val root = checkNotNull(workspace.linuxPath) { "workspace ${workspace.id} has no WSL folder" }
-            val result = execution.execute(workspace, StepCommand("rm", listOf("-f", "$root/$relPath"), root))
+            val result = execution.execute(
+                workspace,
+                RmCommand(force = true, paths = listOf("$root/$relPath")).toStep(root),
+            )
             return result.exitCode == 0
         }
         return withContext(ioDispatcher) {

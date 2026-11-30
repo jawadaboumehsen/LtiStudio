@@ -9,11 +9,20 @@
  */
 package org.ide.lti.core.data.tools
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
 import io.ltirom.tooling.client.resilience.DaemonHeartbeatMonitor
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
 import io.ltirom.tooling.core.RemoteCancellationUnconfirmedException
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
 import io.ltirom.tooling.core.remote.RunPurpose
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
+import io.ltirom.tooling.operations.ToolStore
+import io.ltirom.tooling.operations.ToolStoreOps
+import io.ltirom.tooling.operations.ToolStoreSwitchSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -26,9 +35,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.data.tools.KotlinStoreLayout.shellQuote
 import org.ide.lti.core.data.tools.KotlinStoreLayout.toDomain
@@ -60,6 +66,11 @@ import org.ide.lti.core.domain.tools.ToolStorePort
 import org.ide.lti.core.model.setup.ToolRef
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.git.LsRemoteCommand as GitLsRemoteCommand
+import io.ltirom.tooling.adapters.git.LsTreeCommand as GitLsTreeCommand
+import io.ltirom.tooling.adapters.git.RevParseCommand as GitRevParseCommand
+import io.ltirom.tooling.adapters.readlink.ExecuteCommand as ReadlinkCommand
 
 typealias ToolErrorException = org.ide.lti.core.domain.tools.ToolErrorException
 
@@ -79,8 +90,9 @@ class KotlinToolStoreAdapter(
         if (group.value == "android-tools") 8L * 1024 * 1024 else 2L * 1024 * 1024
     },
     private val commandRunner: RemoteCommandRunner = RemoteCommandRunner(transport),
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) : ToolStorePort {
-    private val recipeRunner = KotlinRecipeRunner(transport, commandRunner)
+    private val recipeRunner = KotlinRecipeRunner(transport, commandRunner, toolRun)
     private val activeOperations = ConcurrentHashMap<ToolGroupId, String>()
     private val activeJobs = ConcurrentHashMap<ToolGroupId, Job>()
     private val unconfirmedCancellations = UnconfirmedCancellations(transport)
@@ -113,8 +125,17 @@ class KotlinToolStoreAdapter(
 
             override suspend fun requiredFreeSpaceKb(group: ToolGroupId): Long = freeSpaceThresholdKbProvider(group)
 
-            override suspend fun exec(cmd: List<String>, workDir: String?, timeoutSeconds: Long): Result<String> =
-                this@KotlinToolStoreAdapter.exec(cmd, workDir, timeoutSeconds)
+            override suspend fun <R> exec(
+                command: PureToolCommand<R>,
+                workDir: String?,
+                timeoutSeconds: Long,
+            ): Result<R> = this@KotlinToolStoreAdapter.exec(command, workDir, timeoutSeconds)
+
+            override suspend fun <R> exec(
+                operation: PureToolOperation<R>,
+                workDir: String?,
+                timeoutSeconds: Long,
+            ): Result<R> = this@KotlinToolStoreAdapter.exec(operation, workDir, timeoutSeconds)
 
             override suspend fun withGroupLock(group: ToolGroupId, block: suspend () -> Unit) {
                 groupLock(group).withLock { block() }
@@ -157,26 +178,67 @@ class KotlinToolStoreAdapter(
         acknowledged
     } ?: true
 
-    private suspend fun exec(cmd: List<String>, workDir: String? = null, timeoutSeconds: Long = 30L): Result<String> {
+    private suspend fun <R> exec(
+        command: PureToolCommand<R>,
+        workDir: String? = null,
+        timeoutSeconds: Long = 30L,
+    ): Result<R> = execTyped(
+        toolLabel = command.toolId.logicalName,
+        args = command.getArguments(),
+        acceptedExitCodes = command.acceptedExitCodes,
+        workDir = workDir,
+        parse = command::parseResult,
+    ) { wd ->
+        toolRun.executeRaw(
+            command,
+            CommandRunOptions(
+                workingDirectory = wd,
+                timeoutMs = timeoutSeconds * 1_000L,
+                purpose = RunPurpose.SETUP,
+            ),
+        )
+    }
+
+    private suspend fun <R> exec(
+        operation: PureToolOperation<R>,
+        workDir: String? = null,
+        timeoutSeconds: Long = 30L,
+    ): Result<R> = execTyped(
+        toolLabel = operation.toolName,
+        args = operation.getArguments(),
+        acceptedExitCodes = operation.acceptedExitCodes,
+        workDir = workDir,
+        parse = operation::parseResult,
+    ) { wd ->
+        toolRun.executeRaw(
+            operation,
+            CommandRunOptions(
+                workingDirectory = wd,
+                timeoutMs = timeoutSeconds * 1_000L,
+                purpose = RunPurpose.SETUP,
+            ),
+        )
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun <R> execTyped(
+        toolLabel: String,
+        args: List<String>,
+        acceptedExitCodes: Set<Int>,
+        workDir: String?,
+        parse: (CommandExecutionResult) -> R,
+        invoke: suspend (String) -> CommandExecutionResult,
+    ): Result<R> {
         if (!hasCommandAdmission()) {
             val admissionErr = ToolError.AdmissionRequired("Build service did not acknowledge client heartbeat")
             return Result.failure(ToolErrorException(admissionErr))
         }
         val wd = workDir ?: homeDir()
-        val res =
-            transport.execute(
-                ToolExecutionRequest(
-                    toolId = cmd.first(),
-                    arguments = cmd.drop(1),
-                    workingDirectory = wd,
-                    timeoutMs = timeoutSeconds * 1_000L,
-                    purpose = RunPurpose.SETUP,
-                ),
-            )
-        return if (res.exitCode == 0) {
-            Result.success(res.stdout)
+        val res = invoke(wd)
+        return if (res.exitCode in acceptedExitCodes) {
+            Result.success(parse(res))
         } else {
-            val cmdStr = cmd.take(2).joinToString(" ")
+            val cmdStr = (listOf(toolLabel) + args).take(2).joinToString(" ")
             val errOutput = res.stderr.ifBlank { res.stdout }
             val failErr = ToolError.BuildFailed("Command '$cmdStr' failed with exit ${res.exitCode}: $errOutput")
             Result.failure(ToolErrorException(failErr))
@@ -185,49 +247,18 @@ class KotlinToolStoreAdapter(
 
     override suspend fun init(): Result<InitInfo> = try {
         val base = toolsBaseDir()
-        val qBase = shellQuote(base)
-        val script =
-            buildString {
-                appendLine("set -e")
-                appendLine("mkdir -p $qBase/src $qBase/work $qBase/results")
-                appendLine("for old in $qBase/bin.old-*; do")
-                appendLine("  if [ -e \"\$old\" ] || [ -L \"\$old\" ]; then")
-                appendLine("    rm -rf \"\$old\"")
-                appendLine("    echo \"DELETED=\$old\"")
-                appendLine("  fi")
-                appendLine("done")
-                appendLine("mkdir -p $qBase/bin")
-                // Mirrors used to be shared per group, whatever the repository: a fork then resolved against its
-                // upstream's tags and commits. They are rebuilt per repository on demand, so the old ones go.
-                for (groupId in ToolGroupCatalog.allGroups.map { it.id.value }) {
-                    appendLine(
-                        "rm -rf $qBase/src/${shellQuote(groupId)} $qBase/src/${shellQuote("$groupId-modules")}",
-                    )
-                }
-                val legacyOutputs =
-                    ToolGroupCatalog.allOutputs
-                        .flatMap { listOf(it.file, it.toolId) + it.aliases.keys }
-                        .toSet()
-                for (legacyName in legacyOutputs.sorted()) {
-                    val qName = shellQuote(legacyName)
-                    appendLine("if [ -f $qBase/bin/$qName ] || [ -L $qBase/bin/$qName ]; then")
-                    appendLine("  rm -f $qBase/bin/$qName")
-                    appendLine("  echo \"DELETED=$base/bin/$legacyName\"")
-                    appendLine("fi")
-                }
-            }
-        val stdout = exec(listOf("sh", "-c", script)).getOrThrow()
-        val deleted =
-            stdout.lines()
-                .filter { it.startsWith("DELETED=") }
-                .map { it.substringAfter("DELETED=").trim() }
-                .filter { it.isNotBlank() }
-        val moved =
-            stdout.lines().firstOrNull { it.startsWith("LEGACY_MOVED=") }
-                ?.substringAfter("LEGACY_MOVED=")
-                ?.trim()
-                ?.ifBlank { null }
-        Result.success(InitInfo(legacyBinMovedTo = moved, deletedPaths = deleted))
+        val legacyOutputs =
+            ToolGroupCatalog.allOutputs
+                .flatMap { listOf(it.file, it.toolId) + it.aliases.keys }
+                .toSet()
+        val out = exec(
+            ToolStoreOps.initWorkspace(
+                baseDir = ToolPath(base),
+                groupIds = ToolGroupCatalog.allGroups.map { it.id.value },
+                legacyOutputNames = legacyOutputs.sorted(),
+            ),
+        ).getOrThrow()
+        Result.success(InitInfo(legacyBinMovedTo = out.legacyBinMovedTo, deletedPaths = out.deletedPaths))
     } catch (e: Exception) {
         if (e is CancellationException) throw e
         Result.failure(e)
@@ -246,32 +277,18 @@ class KotlinToolStoreAdapter(
         val unreadablePicks = settingsRes.getOrThrow().unreadable
         val groupStates = mutableMapOf<ToolGroupId, GroupState>()
 
-        val interruptedScript =
-            buildString {
-                appendLine("if [ -d " + shellQuote("$base/work") + " ]; then")
-                appendLine("  for d in " + shellQuote("$base/work") + "/*; do")
-                appendLine("    if [ -d \"\$d\" ] && [ -f \"\$d/op.json\" ]; then")
-                appendLine("      opId=\$(basename \"\$d\")")
-                appendLine("      if [ ! -f " + shellQuote("$base/results") + "/\"\$opId.json\" ]; then")
-                appendLine("        echo \"INTERRUPTED_START=\$opId\"")
-                appendLine("        cat \"\$d/op.json\"")
-                appendLine("        echo 'INTERRUPTED_END'")
-                appendLine("      fi")
-                appendLine("    fi")
-                appendLine("  done")
-                appendLine("fi")
+        val interruptedByGroup = exec(ToolStore.interrupted(ToolPath(base)))
+            .getOrNull().orEmpty()
+            .entries.associate { (grp, op) ->
+                ToolGroupId(grp) to InterruptedOp(opId = op.opId, versionId = op.versionId, startedAt = op.startedAt)
             }
-        val interruptedRes = exec(listOf("sh", "-c", interruptedScript)).getOrNull() ?: ""
-        val interruptedByGroup = parseInterruptedOps(interruptedRes)
 
         for (group in catalog.allGroups) {
             val groupDir = "$base/bin/${group.id.value}"
-            val qGroupDir = shellQuote(groupDir)
-            val inspectScript = KotlinStoreLayout.buildInspectScript(qGroupDir)
-            val res = exec(listOf("sh", "-c", inspectScript)).getOrThrow()
+            val inspection = exec(ToolStore.inspect(ToolPath(groupDir))).getOrThrow()
             val groupSelection = selections[group.id]?.let { Selection(it.first, it.second) }
             val interruptedOp = if (!activeOperations.containsKey(group.id)) interruptedByGroup[group.id] else null
-            if (res.trim() == "ABSENT") {
+            if (inspection.absent) {
                 groupStates[group.id] =
                     GroupState(
                         group = group.id,
@@ -283,17 +300,11 @@ class KotlinToolStoreAdapter(
                 continue
             }
 
-            val lines = res.lines()
-            val rawCurrent =
-                lines.firstOrNull { it.startsWith("CURRENT=") }
-                    ?.substringAfter("CURRENT=")
-                    ?.trim()
-                    ?.ifBlank { null }
-
+            val rawCurrent = inspection.currentVersion
             val installedList =
-                KotlinStoreLayout.parseGroupInstalledVersions(
+                KotlinStoreLayout.verifyInstalledVersions(
                     groupDir = groupDir,
-                    lines = lines,
+                    blocks = inspection.versions,
                     groupId = group.id,
                     catalog = catalog,
                     json = json,
@@ -352,51 +363,13 @@ class KotlinToolStoreAdapter(
         Result.failure(e)
     }
 
-    private fun parseInterruptedOps(output: String): Map<ToolGroupId, InterruptedOp> {
-        val result = mutableMapOf<ToolGroupId, MutableList<InterruptedOp>>()
-        val lines = output.lines()
-        var idx = 0
-        while (idx < lines.size) {
-            val line = lines[idx]
-            if (line.startsWith("INTERRUPTED_START=")) {
-                val opId = line.substringAfter("INTERRUPTED_START=").trim()
-                idx++
-                val sb = StringBuilder()
-                while (idx < lines.size && lines[idx] != "INTERRUPTED_END") {
-                    sb.appendLine(lines[idx])
-                    idx++
-                }
-                val jsonStr = sb.toString().trim()
-                val parsed =
-                    runCatching {
-                        json.parseToJsonElement(jsonStr).jsonObject
-                    }.getOrNull()
-                if (parsed != null) {
-                    val grp = parsed["group"]?.jsonPrimitive?.contentOrNull
-                    val ver = parsed["versionId"]?.jsonPrimitive?.contentOrNull
-                    val startedAt = parsed["startedAt"]?.jsonPrimitive?.contentOrNull ?: ""
-                    if (!grp.isNullOrBlank() && !ver.isNullOrBlank()) {
-                        val op = InterruptedOp(opId = opId, versionId = ver, startedAt = startedAt)
-                        result.getOrPut(ToolGroupId(grp)) { mutableListOf() }.add(op)
-                    }
-                }
-            }
-            idx++
-        }
-        return result.mapValues { (_, ops) ->
-            ops.maxByOrNull { it.startedAt }!!
-        }
-    }
-
     @Suppress("NestedBlockDepth")
     override suspend fun refs(group: ToolGroupId, repoUrl: String): Result<RefListing> = try {
         validateGroupId(group)
         validateRepoUrl(repoUrl)
-        val qRepo = shellQuote(repoUrl)
-        val script = "git ls-remote --tags --heads $qRepo"
         val out =
             commandRunner.streamCollect(
-                script = script,
+                command = GitLsRemoteCommand(tags = true, heads = true, repoUrl = repoUrl),
                 category = CommandCategory.NETWORK,
                 timeoutSeconds = CommandCategory.NETWORK.defaultTimeoutSeconds,
                 cwd = homeDir(),
@@ -434,8 +407,6 @@ class KotlinToolStoreAdapter(
         validateRepoUrl(repoUrl)
         val base = toolsBaseDir()
         val mirrorDir = KotlinStoreLayout.mirrorPath(base, group.value, repoUrl)
-        val qMirror = shellQuote(mirrorDir)
-        val qRepo = shellQuote(repoUrl)
         val targetRef =
             when (ref) {
                 is ToolRef.Tag -> "refs/tags/${ref.name}^{commit}"
@@ -443,10 +414,14 @@ class KotlinToolStoreAdapter(
                 is ToolRef.Commit -> "${ref.sha}^{commit}"
                 is ToolRef.ReleaseVersion -> "refs/tags/${ref.version}^{commit}"
             }
-        val prepScript = KotlinStoreLayout.buildMirrorScript(base, group.value, repoUrl, lenientFetch = false)
         val prepRes =
             commandRunner.streamCollect(
-                script = prepScript,
+                operation = ToolStoreOps.mirrorGitRepo(
+                    baseDir = ToolPath(base),
+                    mirrorDir = ToolPath(mirrorDir),
+                    repoUrl = repoUrl,
+                    lenientFetch = false,
+                ),
                 category = CommandCategory.NETWORK,
                 timeoutSeconds = CommandCategory.NETWORK.defaultTimeoutSeconds,
                 cwd = homeDir(),
@@ -456,7 +431,7 @@ class KotlinToolStoreAdapter(
             return Result.failure(prepRes.exceptionOrNull()!!)
         }
 
-        val revParseRes = exec(listOf("git", "--git-dir=$mirrorDir", "rev-parse", targetRef))
+        val revParseRes = exec(GitRevParseCommand(gitDir = mirrorDir, revs = listOf(targetRef)))
         if (revParseRes.isFailure) {
             throw ToolErrorException(ToolError.RefNotFound("Could not resolve ref $ref in $repoUrl"))
         }
@@ -468,10 +443,7 @@ class KotlinToolStoreAdapter(
         // Layout check
         val missingPaths =
             findMissingLayoutPaths(catalog, group) { cp ->
-                val checkScript =
-                    "test -n \"\$(git --git-dir=$qMirror ls-tree " +
-                        shellQuote(commit) + " -- " + shellQuote(cp) + ")\""
-                exec(listOf("sh", "-c", checkScript)).isSuccess
+                exec(ToolStoreOps.gitLsTreePathExists(ToolPath(mirrorDir), commit, cp)).getOrDefault(false)
             }
         if (missingPaths.isNotEmpty()) {
             throw ToolErrorException(ToolError.UnsupportedLayout(missingPaths))
@@ -479,11 +451,10 @@ class KotlinToolStoreAdapter(
 
         // Submodules: resolve gitlink commit SHAs (mode 160000) from git tree
         val submodules = mutableMapOf<String, String>()
-        val lsTreeScript = "git --git-dir=$qMirror ls-tree -r " + shellQuote(commit)
         // Not "no submodules": if the tree cannot be read, the reviewed input was not captured, so the
         // resolution fails instead of reporting an empty (and wrong) submodule set.
         val lsTreeOut =
-            exec(listOf("sh", "-c", lsTreeScript)).getOrElse {
+            exec(GitLsTreeCommand(gitDir = mirrorDir, recursive = true, treeIsh = commit)).getOrElse {
                 throw ToolErrorException(
                     ToolError.Network("Could not read the submodules of $commit in $repoUrl: ${it.message}"),
                 )
@@ -527,21 +498,20 @@ class KotlinToolStoreAdapter(
                 if (error != null) append(""""message":${json.encodeToString(String.serializer(), error)},""")
                 append(""""reused":$reused}""")
             }
-        val resScript = KotlinStoreLayout.buildResultScript(base, opId, jsonPayload)
+        val writeOp = ToolStoreOps.writeResultFile(ToolPath(base), opId, jsonPayload)
         if (budgetMs == null) {
-            exec(listOf("sh", "-c", resScript)).getOrThrow()
+            exec(writeOp).getOrThrow()
         } else {
-            withTimeoutOrNull(budgetMs.milliseconds) { exec(listOf("sh", "-c", resScript)).getOrThrow() }
+            withTimeoutOrNull(budgetMs.milliseconds) { exec(writeOp).getOrThrow() }
         }
     }
 
     override suspend fun result(opId: String): Result<DurableOperationResult?> = try {
         validateOpId(opId)
         val base = toolsBaseDir()
-        val res = exec(listOf("cat", "$base/results/$opId.json"))
+        val res = exec(CatCommand(files = listOf("$base/results/$opId.json")))
         if (res.isFailure) {
-            val checkScript = "[ -f " + shellQuote("$base/results/$opId.json") + " ]"
-            val exists = exec(listOf("sh", "-c", checkScript)).isSuccess
+            val exists = exec(ToolStore.checkResultFile(ToolPath("$base/results/$opId.json"))).getOrDefault(false)
             if (!exists) {
                 Result.success(null)
             } else {
@@ -646,16 +616,21 @@ class KotlinToolStoreAdapter(
             val groupDir = "$base/bin/${group.value}"
             val targetVerDir = "$groupDir/$versionId"
             val groupDef = catalog.group(group)
-            val qTargetVerDir = shellQuote(targetVerDir)
-            val qVersionId = shellQuote(versionId)
 
             val outputsToCheck = groupDef?.outputs ?: emptyList()
             val supportToCheck = groupDef?.allSupportFiles().orEmpty()
-            val precheckScript =
-                KotlinStoreLayout.buildContainmentScript(qTargetVerDir, shellQuote(groupDir)) + "\n" +
-                    KotlinStoreLayout.versionCheck(targetVerDir, outputsToCheck, supportToCheck, probe = true)
-            val precheck = exec(listOf("sh", "-c", precheckScript))
-            if (precheck.isFailure) {
+            val outputSpecs = outputsToCheck.map { it.toSpec() }
+            val precheckOk =
+                exec(ToolStoreOps.checkContainment(ToolPath(targetVerDir), ToolPath(groupDir))).getOrDefault(false) &&
+                    exec(
+                        ToolStore.check(
+                            versionDir = ToolPath(targetVerDir),
+                            outputs = outputSpecs,
+                            supportFiles = supportToCheck,
+                            probe = true,
+                        ),
+                    ).getOrDefault(false)
+            if (!precheckOk) {
                 val msg = "Target version does not exist, has broken outputs, or escapes tree: $versionId"
                 val err = ToolError.UnsupportedLayout(listOf(msg))
                 return Result.failure(ToolErrorException(err))
@@ -668,7 +643,7 @@ class KotlinToolStoreAdapter(
                 if (choice == ChoiceUpdate.Keep) null else sFile.readSettings().getOrNull()?.picks?.get(group)
             val recordedSource =
                 if (choice == ChoiceUpdate.Record) {
-                    val vJson = exec(listOf("cat", "$groupDir/$versionId/version.json")).getOrNull()
+                    val vJson = exec(CatCommand(files = listOf("$groupDir/$versionId/version.json"))).getOrNull()
                     val vData = vJson?.let {
                         runCatchingCancellable {
                             json.decodeFromString<VersionData>(
@@ -683,18 +658,18 @@ class KotlinToolStoreAdapter(
             sFile.applyChoice(choice, group, versionId, recordedSource).onFailure { return Result.failure(it) }
 
             val toolsDDir = shellQuote("${homeDir()}/.ltirom/tools.d")
-            val filesCheck =
-                KotlinStoreLayout.versionCheck(targetVerDir, outputsToCheck, supportToCheck, probe = false)
-            val switchScript =
-                KotlinStoreLayout.buildSwitchScript(
-                    qTargetVerDir = qTargetVerDir,
-                    groupDir = groupDir,
-                    qVersionId = qVersionId,
-                    checkOuts = filesCheck,
-                    groupDef = groupDef,
+            val switchOp = ToolStoreOps.switchVersion(
+                ToolStoreSwitchSpec(
+                    targetVerDir = ToolPath(targetVerDir),
+                    groupDir = ToolPath(groupDir),
+                    versionId = versionId,
+                    outputs = outputSpecs,
+                    supportFiles = supportToCheck,
+                    hasGroupDef = groupDef != null,
                     toolsDDir = toolsDDir,
-                )
-            val res = exec(listOf("sh", "-c", switchScript))
+                ),
+            )
+            val res = exec(switchOp)
             if (res.isFailure) {
                 val restored =
                     if (choice != ChoiceUpdate.Keep) sFile.restore(group, previousPick) else Result.success(Unit)
@@ -740,13 +715,15 @@ class KotlinToolStoreAdapter(
 
             val groupDir = "$base/bin/${group.value}"
             val targetVerDir = "$groupDir/$versionId"
-            val qTarget = shellQuote(targetVerDir)
-            val qGroup = shellQuote(groupDir)
-            val qVersion = shellQuote(versionId)
 
-            val removeScript = KotlinStoreLayout.buildRemoveScript(qGroup, qTarget, qVersion)
-            val res = exec(listOf("sh", "-c", removeScript))
-            if (res.isFailure) {
+            val removed = exec(
+                ToolStoreOps.removeVersion(
+                    groupDir = ToolPath(groupDir),
+                    targetDir = ToolPath(targetVerDir),
+                    versionId = versionId,
+                ),
+            )
+            if (!removed.getOrDefault(false)) {
                 val err = ToolError.InUse("Cannot remove active version or invalid target $versionId")
                 Result.failure(ToolErrorException(err))
             } else {
@@ -764,7 +741,7 @@ class KotlinToolStoreAdapter(
         val verMap = mutableMapOf<String, String>()
         for (group in catalog.allGroups) {
             val groupDir = "$base/bin/${group.id.value}"
-            val readlinkRes = exec(listOf("readlink", "$groupDir/current"))
+            val readlinkRes = exec(ReadlinkCommand(files = listOf("$groupDir/current")))
             val currVer = readlinkRes.getOrNull()?.trim().orEmpty()
             if (currVer.isBlank()) {
                 throw ToolErrorException(ToolError.NotFound("No selected version for ${group.id.value}"))
@@ -772,19 +749,23 @@ class KotlinToolStoreAdapter(
             if (currVer.isNotBlank()) {
                 validateVersionId(currVer)
                 val targetDir = "$groupDir/$currVer"
-                val qTarget = shellQuote(targetDir)
-                val qGroup = shellQuote(groupDir)
-                val containmentCheck = KotlinStoreLayout.buildContainmentScript(qTarget, qGroup)
-                val contRes = exec(listOf("sh", "-c", containmentCheck))
-                if (contRes.isFailure) {
+                val contOk = exec(ToolStoreOps.checkContainment(ToolPath(targetDir), ToolPath(groupDir)))
+                    .getOrDefault(false)
+                if (!contOk) {
                     val msg = "Target version directory invalid or escapes layout: $targetDir"
                     throw ToolErrorException(ToolError.UnsupportedLayout(listOf(msg)))
                 }
                 // The same validator as activation and the setup check: outputs, support files and the probes, so a
                 // version damaged after setup passed (a deleted support directory) is not pinned into a new job.
-                val intact =
-                    KotlinStoreLayout.versionCheck(targetDir, group.outputs, group.allSupportFiles(), probe = true)
-                if (exec(listOf("sh", "-c", intact)).isFailure) {
+                val intact = exec(
+                    ToolStore.check(
+                        versionDir = ToolPath(targetDir),
+                        outputs = group.outputs.map { it.toSpec() },
+                        supportFiles = group.allSupportFiles(),
+                        probe = true,
+                    ),
+                ).getOrDefault(false)
+                if (!intact) {
                     val msg = "Installed ${group.id.value} $currVer is damaged (outputs, support files or probes)"
                     throw ToolErrorException(ToolError.UnsupportedLayout(listOf(msg)))
                 }

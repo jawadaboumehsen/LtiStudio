@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.WorkbenchOps
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -20,6 +22,7 @@ import org.ide.lti.core.domain.pipeline.toolkit.RestoreIndex
 import org.ide.lti.core.domain.pipeline.toolkit.RestorePoint
 import org.ide.lti.core.domain.pipeline.toolkit.RestorePointState
 import org.ide.lti.core.domain.pipeline.toolkit.RestorePointStore
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 private const val RESTORED_BUFFER = 16
 
@@ -97,20 +100,16 @@ class RestoreWorkbench(private val runner: WorkbenchRunner, private val store: R
         }
         if (point.added) {
             // Undoing an addition: the item goes (its sidecar lines name a missing path and are harmless).
-            run("rm", "-rf", "--", abs(target))
+            run(RmCommand(recursiveForce = true, endOfOptions = true, paths = listOf(abs(target))))
             store.updateRestorePointState(ws, point.id, RestorePointState.Restored)
             return@with point.copy(state = RestorePointState.Restored)
         }
-        sh(
-            "mkdir -p \"$(dirname \"$2\")\" \"$3\" && t=$(mktemp -d \"$3/restore.XXXXXX\") && " +
-                "cp -a -T \"$1\" \"\$t/new\" && " +
-                // Swapped, not deleted first: stopped midway, the old item is still in that folder. The folder is
-                // outside work/, where anything left beside the item would go into the image.
-                "{ [ ! -e \"$2\" ] && [ ! -L \"$2\" ] || mv \"$2\" \"\$t/old\"; } && " +
-                "mv \"\$t/new\" \"$2\" && rm -rf \"\$t\"",
-            abs(point.backupPath),
-            abs(target),
-            abs("workbench"),
+        run(
+            WorkbenchOps.restoreSwap(
+                ToolPath(abs(point.backupPath)),
+                ToolPath(abs(target)),
+                ToolPath(abs("workbench")),
+            ),
         )
         if (point.tool == DebloatStage.TOOL) restoreSidecars(job, point.itemPath)
         store.updateRestorePointState(ws, point.id, RestorePointState.Restored)

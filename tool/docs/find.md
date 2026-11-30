@@ -24,6 +24,7 @@ Search for files in a directory hierarchy
 | `-name` | `name` | `STRING` | Filter by filename glob pattern |
 | `-print` | `printMatches` | `BOOLEAN` | Print matched paths |
 | `-printf` | `printfFormat` | `STRING` | Print formatted metadata to stdout |
+| `-quit` | `quit` | `BOOLEAN` | Exit immediately after matching |
 
 #### Positional Arguments
 | Argument | Type | Required | Description |

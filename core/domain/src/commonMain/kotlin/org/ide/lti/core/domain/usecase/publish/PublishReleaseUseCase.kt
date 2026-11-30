@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.usecase.publish
 
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.toCheckStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -26,7 +28,6 @@ import org.ide.lti.core.domain.pipeline.CacheKeys
 import org.ide.lti.core.domain.pipeline.configuration.StageSettingsValidator
 import org.ide.lti.core.domain.pipeline.digestToken
 import org.ide.lti.core.domain.pipeline.stages.GenerateOtaManifestStage
-import org.ide.lti.core.domain.pipeline.stepCommand
 import org.ide.lti.core.domain.pipeline.toolkit.JobLock
 import org.ide.lti.core.domain.pipeline.toolkit.withLock
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
@@ -39,6 +40,12 @@ import org.ide.lti.core.model.workspace.PublishProvider
 import org.ide.lti.core.model.workspace.PublishSettings
 import org.ide.lti.core.model.workspace.Workspace
 import kotlin.time.Duration.Companion.milliseconds
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.sha256sum.ExecuteCommand as Sha256sumCommand
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 
 /**
  * The release the last build produced: `out/manifest.json` and the zip it names; [ota] is the A/B OTA built next to
@@ -378,8 +385,9 @@ class PublishReleaseUseCase(
         name: String,
         copied: (Long) -> Unit = {},
     ): String {
-        run(ws, "mkdir", "-p", dest)
-        val exists = port.runToEnd(ws, "stat", listOf("-c", "%s", "$dest/$name")).exitCode == 0
+        run(ws, MkdirCommand(parents = true, directories = listOf(dest)))
+        val statDest = StatCommand(format = "%s", files = listOf("$dest/$name"))
+        val exists = port.runToEnd(ws, statDest).exitCode == 0
         if (exists) {
             when (policy) {
                 CollisionPolicy.FAIL -> error("$dest/$name already exists (collision policy: fail).")
@@ -390,20 +398,42 @@ class PublishReleaseUseCase(
         // A name of this attempt's own: two exports to one folder never share a temporary file.
         val partial = "$dest/.$name.${java.util.UUID.randomUUID()}.partial"
         try {
-            sampling(sample = { sizeOf(ws, partial) }, report = copied) { run(ws, "cp", "--", source, partial) }
+            sampling(sample = { sizeOf(ws, partial) }, report = copied) {
+                run(ws, CpCommand(endOfOptions = true, paths = listOf(source, partial)))
+            }
             if (policy == CollisionPolicy.OVERWRITE) {
-                run(ws, "mv", "-f", "-T", "--", partial, "$dest/$name")
+                run(
+                    ws,
+                    MvCommand(
+                        force = true,
+                        noTargetDirectory = true,
+                        endOfOptions = true,
+                        paths = listOf(partial, "$dest/$name"),
+                    ),
+                )
             } else {
                 // No-clobber: a file that appeared there meanwhile is never replaced.
-                run(ws, "mv", "-n", "-T", "--", partial, "$dest/$name")
-                check(port.runToEnd(ws, "stat", listOf("-c", "%s", partial)).exitCode != 0) {
+                run(
+                    ws,
+                    MvCommand(
+                        noClobber = true,
+                        noTargetDirectory = true,
+                        endOfOptions = true,
+                        paths = listOf(partial, "$dest/$name"),
+                    ),
+                )
+                check(port.runToEnd(ws, StatCommand(format = "%s", files = listOf(partial))).exitCode != 0) {
                     "$dest/$name appeared while it was being copied (collision policy: ${policy.name.lowercase()})."
                 }
             }
         } finally {
             // This attempt's temporary file never stays behind (each attempt has a name of its own); after a rename
             // there is nothing left to remove.
-            withContext(NonCancellable) { runCatchingCancellable { run(ws, "rm", "-f", "--", partial) } }
+            withContext(NonCancellable) {
+                runCatchingCancellable {
+                    run(ws, RmCommand(force = true, endOfOptions = true, paths = listOf(partial)))
+                }
+            }
         }
         return if (exists) "replaced $dest/$name" else "copied to $dest/$name"
     }
@@ -464,20 +494,26 @@ class PublishReleaseUseCase(
                 ?: null.also { problems += "Set the release repository (owner/name)." }
         }
 
-    private suspend fun sizeOf(ws: Workspace, path: String): Long? =
-        port.execute(ws, stepCommand("stat", listOf("-c", "%s", "--", path), ws.root))
-            .takeIf { it.exitCode == 0 }?.stdout?.trim()?.toLongOrNull()
+    private suspend fun sizeOf(ws: Workspace, path: String): Long? {
+        val result = port.execute(
+            ws,
+            StatCommand(format = "%s", endOfOptions = true, files = listOf(path)).toCheckStep(ws.root).command,
+        )
+        return result.takeIf { it.exitCode == 0 }?.stdout?.trim()?.toLongOrNull()
+    }
 
     private suspend fun sha256(ws: Workspace, path: String): String {
-        val result = port.runToEnd(ws, "sha256sum", listOf("--", path))
+        val result = port.runToEnd(ws, Sha256sumCommand(endOfOptions = true, files = listOf(path)))
         check(result.exitCode == 0) { "sha256sum $path failed: ${result.stderr.trim()}" }
         return result.stdout.digestToken()
     }
 
-    private suspend fun run(ws: Workspace, tool: String, vararg args: String) {
-        val result = port.runToEnd(ws, tool, args.toList())
+    private suspend fun run(ws: Workspace, command: PureToolCommand<*>) {
+        val result = port.runToEnd(ws, command)
         val why = result.stderr.trim().ifEmpty { "exit ${result.exitCode}" }
-        check(result.exitCode == 0) { "$tool ${args.last()} failed: $why" }
+        check(result.exitCode == 0) {
+            "${command.toolId.logicalName} ${command.getArguments().lastOrNull().orEmpty()} failed: $why"
+        }
     }
 
     private suspend fun readJournal(ws: Workspace): PublishJournal? = port.readFile(

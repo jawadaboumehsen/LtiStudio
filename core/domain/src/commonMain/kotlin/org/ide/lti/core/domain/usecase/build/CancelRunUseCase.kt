@@ -9,6 +9,7 @@
  */
 package org.ide.lti.core.domain.usecase.build
 
+import io.ltirom.tooling.core.toStep
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,9 +24,9 @@ import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageState
-import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.run.StepState
 import org.ide.lti.core.model.run.VerificationState
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 /**
  * Cancels an active build run. Transitions state RUNNING -> CANCELLING -> CANCELLED, cancels
@@ -104,7 +105,11 @@ class CancelRunUseCase(
         ) {
             executionPort.execute(
                 ws,
-                StepCommand("rm", listOf("-rf", "${ws.linuxPath}/out/package/.stage"), ws.linuxPath),
+                RmCommand(
+                    recursiveForce = true,
+                    endOfOptions = true,
+                    paths = listOf("${ws.linuxPath}/out/package/.stage"),
+                ).toStep(ws.linuxPath),
             )
         }
     }

@@ -16,6 +16,7 @@ class ExecuteUseCase(private val repository: ToolRepository) {
         name: String? = null,
         printMatches: Boolean = false,
         printfFormat: String? = null,
+        quit: Boolean = false,
         expression: List<String> = emptyList(),
         rootPath: String
     ): String {
@@ -27,6 +28,7 @@ class ExecuteUseCase(private val repository: ToolRepository) {
             name = name,
             printMatches = printMatches,
             printfFormat = printfFormat,
+            quit = quit,
             expression = expression,
             rootPath = rootPath
         )

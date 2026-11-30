@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.workspace
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.UpgradeFactsOps
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.pipeline.stages.Preflight
 import org.ide.lti.core.domain.pipeline.stages.PreflightReport
@@ -109,7 +111,9 @@ class FirmwareUpgrade(
         identityRefusal(candidate, snapshot, selected, target)?.let { (verdict, why) ->
             return FirmwareBaseline(candidate, firmware, verdict, listOf(why))
         }
-        val prepared = Facts.parse(runner.read(candidate.id) { sh(FACTS_SCRIPT, abs(".")) })
+        val prepared = Facts.parse(
+            runner.read(candidate.id) { run(UpgradeFactsOps.readFacts(ToolPath(abs(".")))) },
+        )
         val preparation = preparation(candidate.id, prepared)
         val carried = snapshot.copy(customization = selected.customization)
         return if (preparation.isEmpty()) {
@@ -174,8 +178,8 @@ class FirmwareUpgrade(
         val old = checkNotNull(settings.current(from)) { "The old workspace has no settings" }
         val mine = checkNotNull(settings.current(to)) { "This workspace has no configuration yet" }
         val picks = old.debloat.removeSelectors
-        val before = Facts.parse(runner.read(from) { sh(FACTS_SCRIPT, abs(".")) })
-        val after = Facts.parse(runner.read(to) { sh(FACTS_SCRIPT, abs("."), *picks.toTypedArray()) })
+        val before = Facts.parse(runner.read(from) { run(UpgradeFactsOps.readFacts(ToolPath(abs(".")))) })
+        val after = Facts.parse(runner.read(to) { run(UpgradeFactsOps.readFacts(ToolPath(abs(".")), picks)) })
         if (after.images.isEmpty()) {
             return listOf(
                 UpgradeSection(
@@ -396,27 +400,5 @@ class FirmwareUpgrade(
 
         const val KIB = 1024L
         const val MIB = KIB * KIB
-
-        /**
-         * `$1` the workspace; then debloat picks (`partition:path`). Lists the stock images and their sizes, the
-         * system build.prop identity, and whether each pick exists in the extracted tree. Reads only.
-         */
-        const val FACTS_SCRIPT = """cd "$1" || exit 1
-shift
-for f in firmware/extracted/*.img; do
-  [ -f "${'$'}f" ] || continue
-  n=${'$'}{f##*/}; printf 'img\t%s\t%s\n' "${'$'}{n%.img}" "${'$'}(stat -c %s "${'$'}f")"
-done
-for p in firmware/extracted/system/system/build.prop firmware/extracted/system/build.prop; do
-  [ -f "${'$'}p" ] || continue
-  grep -E '^ro\.(system\.build\.fingerprint|build\.version\.(release|security_patch))=' "${'$'}p" |
-    while IFS= read -r l; do printf 'prop\t%s\n' "${'$'}l"; done
-  break
-done
-for s in "${'$'}@"; do
-  if [ -e "firmware/extracted/${'$'}{s%%:*}/${'$'}{s#*:}" ]; then a=yes; else a=no; fi
-  printf 'pick\t%s\t%s\n' "${'$'}s" "${'$'}a"
-done
-exit 0"""
     }
 }

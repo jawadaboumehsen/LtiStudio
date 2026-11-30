@@ -9,12 +9,21 @@
  */
 package org.ide.lti.core.data.setup
 
-import io.ltirom.tooling.client.wsl.TransportCliExecutor
+import io.ltirom.tooling.adapters.avbtool.ExtractPublicKeyCommand
+import io.ltirom.tooling.client.LocalWslToolRepository
+import io.ltirom.tooling.client.RemoteToolRunAdapter
 import io.ltirom.tooling.client.wsl.WslCliExecutor
 import io.ltirom.tooling.client.wsl.WslEnvironmentDetector
+import io.ltirom.tooling.core.CommandExecutionResult
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.DaemonSupervisorPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
+import io.ltirom.tooling.core.remote.RunPurpose
+import io.ltirom.tooling.operations.AvbKeyOps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +92,13 @@ import org.ide.lti.core.model.setup.distroName
 import org.ide.lti.core.model.setup.toDomain
 import org.ide.lti.core.model.setup.toPersisted
 import java.util.UUID
+import io.ltirom.tooling.adapters.chmod.ExecuteCommand as ChmodCommand
+import io.ltirom.tooling.adapters.df.ExecuteCommand as DfCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.printenv.ExecuteCommand as PrintenvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 /**
  * Concrete implementation of [ToolchainProvisioningService] orchestrating WSL environment detection,
@@ -116,6 +132,7 @@ class WslToolchainProvisioner(
     private val toolManager: org.ide.lti.core.domain.tools.ToolManager? = null,
     private val heartbeatMonitor: io.ltirom.tooling.client.resilience.DaemonHeartbeatMonitor? = null,
     environmentCheck: EnvironmentCheck? = null,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) : ToolchainProvisioningService {
     private val servicePreparation: ServicePreparation =
         servicePreparation ?: ServicePreparation(
@@ -188,17 +205,6 @@ class WslToolchainProvisioner(
     companion object {
         private const val STATE_LOG_TAIL_LINES: Int = 100
         private const val WSL_DENIED_RETRY_MS: Long = 2_000
-
-        /** `$1` = output file: a new RSA-4096 key, created readable by its owner only (umask before openssl). */
-        private const val AVB_GENERATE_SCRIPT: String =
-            "umask 077 && rm -f \"$1\" && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out \"$1\" " +
-                "2>/dev/null && chmod 600 \"$1\""
-
-        /** `$1` = key file: a regular file, mode 600, an RSA key that passes openssl's check, of 4096 bits. */
-        private const val AVB_CHECK_SCRIPT: String =
-            "[ -f \"$1\" ] && [ \"$(stat -c %a \"$1\")\" = 600 ] && " +
-                "openssl rsa -in \"$1\" -check -noout >/dev/null 2>&1 && " +
-                "openssl rsa -in \"$1\" -noout -text 2>/dev/null | grep -q '(4096 bit'"
         private const val CONFIRM_MISMATCH: String =
             "Confirmation requires the displayed plan ID and unchanged revision hash."
         private const val LOCAL_ATTEMPT_ID: String = "local"
@@ -366,8 +372,7 @@ class WslToolchainProvisioner(
         val workDir = "$cleanHome/LtiRomWorkDir"
         val binDir = "$cleanHome/LtiRomTools/bin"
         val extDir = "$cleanHome/LtiRomTools/external"
-        val serviceCli = TransportCliExecutor(transport, defaultWorkingDirectory = cleanHome)
-        val readOnlyCommands = ReadOnlyCommands(serviceCli)
+        val readOnlyCommands = ReadOnlyCommands(toolRun = toolRun, workingDirectory = cleanHome)
         val checkId = UUID.randomUUID().toString()
         val scope =
             CheckScope(
@@ -499,12 +504,11 @@ class WslToolchainProvisioner(
     private suspend fun measureStorage(home: String): Pair<Long?, Long?> {
         val storageDf =
             runCatchingCancellable {
-                transport.execute(
-                    ToolExecutionRequest(
-                        toolId = "df",
-                        arguments = listOf("-B1", home),
+                toolRun.executeRaw(
+                    DfCommand(bytesBlockSize = true, paths = listOf(home)),
+                    CommandRunOptions(
                         workingDirectory = "/",
-                        purpose = io.ltirom.tooling.core.remote.RunPurpose.SETUP,
+                        purpose = RunPurpose.SETUP,
                     ),
                 )
             }.onFailure { if (it is CancellationException) throw it }.getOrNull()
@@ -580,7 +584,8 @@ class WslToolchainProvisioner(
                 ?: (if (serviceCli == null) detector.getDefaultDistro() else null)
                 ?: error("No active distribution detected or specified")
         val userHome = home ?: resolveHome(distro)
-        val effectiveCli = serviceCli ?: TransportCliExecutor(transport, defaultWorkingDirectory = userHome)
+        val serviceTools = serviceCli?.let { LocalWslToolRepository(it) }
+        val runOptions = CommandRunOptions(workingDirectory = userHome, purpose = RunPurpose.SETUP)
         val workDir = "$userHome/LtiRomWorkDir"
         val avbDir = "$workDir/security/avb"
         val keyPath = "$avbDir/lti_rsa4096.pem"
@@ -588,14 +593,30 @@ class WslToolchainProvisioner(
         val binDir = "$userHome/LtiRomTools/bin"
 
         appendLog("[AVB 2.0] Initializing security/avb directory in $workDir...")
-        effectiveCli.execute(distro, listOf("mkdir", "-p", avbDir))
+        executeRawCommand(
+            distro,
+            MkdirCommand(parents = true, directories = listOf(avbDir)),
+            runOptions,
+            serviceTools,
+        )
 
-        val keyExists = effectiveCli.execute(distro, listOf("test", "-e", keyPath)).exitCode == 0
+        val keyExists =
+            executeRawCommand(
+                distro,
+                TestCommand(exists = keyPath),
+                runOptions,
+                serviceTools,
+            ).exitCode == 0
         val keyReady = if (keyExists) {
             // Never replaced: earlier builds may be signed with it. The user moves it away to get a new one.
             // Only its mode is tightened, so a key copied in with looser rights is not reported as damaged.
-            effectiveCli.execute(distro, listOf("chmod", "600", keyPath))
-            validAvbKey(effectiveCli, distro, keyPath).also { ok ->
+            executeRawCommand(
+                distro,
+                ChmodCommand(mode = "600", files = listOf(keyPath)),
+                runOptions,
+                serviceTools,
+            )
+            validAvbKey(distro, keyPath, runOptions, serviceTools).also { ok ->
                 appendLog(
                     if (ok) {
                         "[AVB 2.0] Existing RSA-4096 private key detected."
@@ -606,16 +627,25 @@ class WslToolchainProvisioner(
                 )
             }
         } else {
-            generateAvbKey(effectiveCli, distro, keyPath)
+            generateAvbKey(distro, keyPath, runOptions, serviceTools)
         }
         if (!keyReady) return@withContext false
 
         // Extract public key using avbtool if available
-        val hasAvbTool = effectiveCli.execute(distro, listOf("test", "-x", "$binDir/avbtool")).exitCode == 0
-        val publicKeyOk = !hasAvbTool || effectiveCli.execute(
-            distro,
-            listOf("$binDir/avbtool", "extract_public_key", "--key", keyPath, "--output", pubKeyPath),
-        ).exitCode == 0
+        val hasAvbTool =
+            executeRawCommand(
+                distro,
+                TestCommand(executable = "$binDir/avbtool"),
+                runOptions,
+                serviceTools,
+            ).exitCode == 0
+        val publicKeyOk = !hasAvbTool ||
+            executeRawCommand(
+                distro,
+                ExtractPublicKeyCommand(key = keyPath, output = pubKeyPath),
+                runOptions.copy(executablePath = "$binDir/avbtool"),
+                serviceTools,
+            ).exitCode == 0
         appendLog(
             when {
                 !hasAvbTool -> "[AVB 2.0] avbtool is not installed yet; the public key is derived later."
@@ -634,13 +664,36 @@ class WslToolchainProvisioner(
      * Makes a new RSA-4096 key: written as `<key>.partial` with only the owner able to read it, checked, then renamed
      * onto [keyPath] in one step, so a failed or cut-off generation never leaves a key that looks usable.
      */
-    private suspend fun generateAvbKey(cli: WslCliExecutor, distro: String, keyPath: String): Boolean {
+    private suspend fun generateAvbKey(
+        distro: String,
+        keyPath: String,
+        options: CommandRunOptions,
+        serviceTools: LocalWslToolRepository?,
+    ): Boolean {
         appendLog("[AVB 2.0] Generating RSA-4096 private key via OpenSSL...")
         val partial = "$keyPath.partial"
-        val generated = cli.execute(distro, listOf("sh", "-c", AVB_GENERATE_SCRIPT, "sh", partial)).exitCode == 0
-        val ok = generated && validAvbKey(cli, distro, partial) &&
-            cli.execute(distro, listOf("mv", "-f", "-T", partial, keyPath)).exitCode == 0
-        if (!ok) cli.execute(distro, listOf("rm", "-f", partial))
+        val generated = executeRawOperation(
+            distro,
+            AvbKeyOps.generate(ToolPath(partial)),
+            options,
+            serviceTools,
+        ).exitCode == 0
+        val ok = generated &&
+            validAvbKey(distro, partial, options, serviceTools) &&
+            executeRawCommand(
+                distro,
+                MvCommand(force = true, noTargetDirectory = true, paths = listOf(partial, keyPath)),
+                options,
+                serviceTools,
+            ).exitCode == 0
+        if (!ok) {
+            executeRawCommand(
+                distro,
+                RmCommand(force = true, paths = listOf(partial)),
+                options,
+                serviceTools,
+            )
+        }
         appendLog(
             if (ok) {
                 "[AVB 2.0] Private key generated with mode 0600 at $keyPath."
@@ -652,8 +705,34 @@ class WslToolchainProvisioner(
     }
 
     /** Whether [path] is a readable, consistent RSA private key of 4096 bits that only its owner can read. */
-    private suspend fun validAvbKey(cli: WslCliExecutor, distro: String, path: String): Boolean =
-        cli.execute(distro, listOf("sh", "-c", AVB_CHECK_SCRIPT, "sh", path)).exitCode == 0
+    private suspend fun validAvbKey(
+        distro: String,
+        path: String,
+        options: CommandRunOptions,
+        serviceTools: LocalWslToolRepository?,
+    ): Boolean = executeRawOperation(distro, AvbKeyOps.check(ToolPath(path)), options, serviceTools).exitCode == 0
+
+    private suspend fun executeRawCommand(
+        distro: String,
+        command: PureToolCommand<*>,
+        options: CommandRunOptions,
+        serviceTools: LocalWslToolRepository?,
+    ): CommandExecutionResult = if (serviceTools != null) {
+        serviceTools.executeRaw(distro = distro, command = command, binaryPath = options.executablePath)
+    } else {
+        toolRun.executeRaw(command, options)
+    }
+
+    private suspend fun executeRawOperation(
+        distro: String,
+        operation: PureToolOperation<*>,
+        options: CommandRunOptions,
+        serviceTools: LocalWslToolRepository?,
+    ): CommandExecutionResult = if (serviceTools != null) {
+        serviceTools.executeRaw(distro = distro, operation = operation)
+    } else {
+        toolRun.executeRaw(operation, options)
+    }
 
     override suspend fun testTool(toolId: String): SetupOutcome = withContext(dispatcher) {
         val toolItem =
@@ -896,12 +975,11 @@ class WslToolchainProvisioner(
     private suspend fun resolveHome(distro: String): String = currentEnvironment?.takeIf { it.distro == distro }?.home
         ?: runCatchingCancellable {
             val res =
-                transport.execute(
-                    ToolExecutionRequest(
-                        toolId = "printenv",
-                        arguments = listOf("HOME"),
+                toolRun.executeRaw(
+                    PrintenvCommand(variable = "HOME"),
+                    CommandRunOptions(
                         workingDirectory = "/",
-                        purpose = io.ltirom.tooling.core.remote.RunPurpose.SETUP,
+                        purpose = RunPurpose.SETUP,
                     ),
                 )
             if (res.exitCode == 0 && res.stdout.trim().startsWith("/")) res.stdout.trim() else null
@@ -1331,7 +1409,7 @@ class WslToolchainProvisioner(
 
     /**
      * Executes the confirmed plan's actions in order. All mutations go through the daemon service
-     * transport ([TransportCliExecutor]) - never the raw host `wsl.exe` executor - and every step's
+     * transport ([ToolRunPort]) - never the raw host `wsl.exe` executor - and every step's
      * status comes from a verified fact (re-run diagnostics, engine result, real listing), never from
      * a discarded Boolean or a command that merely returned.
      */
@@ -1347,7 +1425,6 @@ class WslToolchainProvisioner(
         val extDir = "$toolsRoot/external"
         val binDir = "$toolsRoot/bin"
         val workDir = "$home/LtiRomWorkDir"
-        val serviceCli = TransportCliExecutor(transport, defaultWorkingDirectory = home)
 
         if (currentPlan.kind == SetupPlanKind.REPAIR_TOOL) {
             prepareRepair(currentPlan.targetStageOrToolId)?.let { return it }
@@ -1377,7 +1454,6 @@ class WslToolchainProvisioner(
                 installedScope = installedScope,
                 journal = journal,
                 actionsToSkip = actionsToSkip,
-                serviceCli = serviceCli,
                 repository = repository,
                 transport = transport,
                 recordRunStarted = ::recordRunStarted,
@@ -1404,12 +1480,11 @@ class WslToolchainProvisioner(
         } else {
             currentTools.map { tool ->
                 val path = toolBinary(home, tool.id, tool.binaryName).path
-                val exists = transport.execute(
-                    ToolExecutionRequest(
-                        toolId = "test",
-                        arguments = listOf("-f", path),
+                val exists = toolRun.executeRaw(
+                    TestCommand(regularFile = path),
+                    CommandRunOptions(
                         workingDirectory = "/",
-                        purpose = io.ltirom.tooling.core.remote.RunPurpose.SETUP,
+                        purpose = RunPurpose.SETUP,
                     ),
                 ).exitCode == 0
                 if (exists) repository?.updateTool(tool.id) { t -> t.copy(isCompiled = true, binaryPath = path) }

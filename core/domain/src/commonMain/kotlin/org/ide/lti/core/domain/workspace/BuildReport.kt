@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.workspace
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.BuildReportOps
 import org.ide.lti.core.domain.repository.snapshot.SnapshotRepository
 import org.ide.lti.core.domain.workbench.WorkbenchRunner
 import org.ide.lti.core.model.run.BuildRun
@@ -37,12 +39,13 @@ class BuildReport(
         val signing = snapshot?.build?.signing
         val facts = runner.read(run.workspaceId) {
             Facts.parse(
-                sh(
-                    SCRIPT,
-                    abs("."),
-                    signing?.platformKeyRef?.let { abs("$it.x509.pem") }.orEmpty(),
-                    signing?.avbKeyRef?.let(::abs).orEmpty(),
-                    *files.toTypedArray(),
+                run(
+                    BuildReportOps.readFacts(
+                        workspaceRoot = ToolPath(abs(".")),
+                        platformCertPath = signing?.platformKeyRef?.let { abs("$it.x509.pem") }.orEmpty(),
+                        avbKeyPath = signing?.avbKeyRef?.let(::abs).orEmpty(),
+                        artifactPaths = files,
+                    ),
                 ),
             )
         }
@@ -194,29 +197,5 @@ class BuildReport(
 
         /** [bytes] in whole MiB, "?" when unknown. */
         fun mib(bytes: Long?) = bytes?.let { "${it / MIB} MiB" } ?: "? MiB"
-
-        /** `$1` workspace, `$2` configured certificate, `$3` AVB private key; then package paths. */
-        internal const val SCRIPT = """cd "$1" || exit 1
-cert="$2"; avb="$3"; shift 3
-for i in out/images/*.img; do
-  [ -f "${'$'}i" ] && printf 'img\t%s\t%s\n' "${'$'}{i##*/}" "${'$'}(stat -c %s "${'$'}i")"
-done
-if [ -f "${'$'}cert" ]; then
-  fingerprint=${'$'}(openssl x509 -in "${'$'}cert" -noout -fingerprint -sha256 2>/dev/null) &&
-    printf 'cert\t%s\n' "${'$'}{fingerprint#*=}"
-fi
-t=${'$'}(mktemp -d) || exit 1; trap 'rm -rf "${'$'}t"' EXIT
-if [ -f "${'$'}avb" ] && openssl pkey -in "${'$'}avb" -pubout -outform DER -out "${'$'}t/avb.der" 2>/dev/null; then
-  printf 'avb\t%s\n' "${'$'}(sha256sum "${'$'}t/avb.der" | cut -d' ' -f1)"
-fi
-for a in "${'$'}@"; do
-  if [ -f "${'$'}a" ]; then
-    printf 'file\t%s\t%s\t%s\n' "${'$'}a" "${'$'}(stat -c %s "${'$'}a")" "${'$'}(sha256sum "${'$'}a" | cut -d' ' -f1)"
-    case "${'$'}a" in *.sha256) printf 'sum\t%s\t%s\n' "${'$'}a" "${'$'}(cut -d' ' -f1 "${'$'}a" | head -n 1)" ;; esac
-  else
-    printf 'file\t%s\t-\t-\n' "${'$'}a"
-  fi
-done
-exit 0"""
     }
 }

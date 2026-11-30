@@ -9,31 +9,60 @@
  */
 package org.ide.lti.core.domain.ports
 
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.toCheckStep
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.pipeline.ToolResult
-import org.ide.lti.core.domain.pipeline.stepCommand
+import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.workspace.Workspace
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Runs a command as a service step and reads it to its end. For long work outside the pipeline (publishing
+ * Runs a typed [command] as a service step and reads it to its end. For long work outside the pipeline (publishing
  * gigabytes, apktool): the quick [PipelineExecutionPort.execute] call times out after 30 s while the command goes on.
- * Like the pipeline, a stream that ends without its result asks the service for the step's status. Cancelling the
- * caller, or a read that fails, cancels the command on the service too: the caller's job lock is released next, so
- * nothing may go on changing the workspace behind it.
  */
 suspend fun PipelineExecutionPort.runToEnd(
     ws: Workspace,
-    tool: String,
-    args: List<String>,
+    command: PureToolCommand<*>,
     exclusive: Boolean = true,
+    timeoutMs: Long = 0L,
 ): ToolResult {
     val root = checkNotNull(ws.linuxPath) { "workspace ${ws.id} has no WSL folder" }
-    val handle = startStep(ws, stepCommand(tool, args, root).copy(exclusive = exclusive), "host-${UUID.randomUUID()}")
+    val step = command.toCheckStep(workingDir = root, timeout = timeoutMs, exclusive = exclusive).command
+    return runToEnd(ws, step)
+}
+
+/** Runs a typed [operation] as a service step and reads it to its end. */
+suspend fun PipelineExecutionPort.runToEnd(
+    ws: Workspace,
+    operation: PureToolOperation<*>,
+    exclusive: Boolean = true,
+    timeoutMs: Long = 0L,
+    pinnedTools: Map<String, String> = emptyMap(),
+): ToolResult {
+    val root = checkNotNull(ws.linuxPath) { "workspace ${ws.id} has no WSL folder" }
+    val step = operation.toCheckStep(
+        workingDir = root,
+        timeout = timeoutMs,
+        exclusive = exclusive,
+        pinnedTools = pinnedTools,
+    ).command
+    return runToEnd(ws, step)
+}
+
+/**
+ * Runs a pre-built [step] as a service step and reads it to its end.
+ * Cancelling the caller, or a read that fails, cancels the command on the service too: the caller's job lock is
+ * released next, so nothing may go on changing the workspace behind it.
+ */
+suspend fun PipelineExecutionPort.runToEnd(ws: Workspace, step: StepCommand): ToolResult {
+    checkNotNull(ws.linuxPath) { "workspace ${ws.id} has no WSL folder" }
+    val handle = startStep(ws, step, "host-${UUID.randomUUID()}")
     val stdout = StringBuilder()
     val stderr = StringBuilder()
     val exitCode = try {

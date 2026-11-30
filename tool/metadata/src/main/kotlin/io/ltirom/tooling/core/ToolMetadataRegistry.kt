@@ -8433,6 +8433,13 @@ object ToolMetadataRegistry {
                         "afterArguments": true
                     },
                     {
+                        "name": "quit",
+                        "spelling": "-quit",
+                        "description": "Exit immediately after matching",
+                        "type": "BOOLEAN",
+                        "afterArguments": true
+                    },
+                    {
                         "name": "delete",
                         "spelling": "-delete",
                         "description": "Delete matched files or empty directories",
@@ -8547,7 +8554,8 @@ object ToolMetadataRegistry {
                 "name": "extract",
                 "spelling": "--extract",
                 "description": "check if all files are well encoded, optionally",
-                "type": "STRING"
+                "type": "STRING",
+                "attached": true
             },
             {
                 "name": "offset",
@@ -9221,7 +9229,7 @@ object ToolMetadataRegistry {
                         "name": "cache",
                         "spelling": "--cache",
                         "description": "duration           Cache the response, e.g. \"3600s\", \"60m\", \"1h\"",
-                        "type": "BOOLEAN"
+                        "type": "STRING"
                     },
                     {
                         "name": "field",
@@ -9230,7 +9238,8 @@ object ToolMetadataRegistry {
                             "-F"
                         ],
                         "description": "key=value          Add a typed parameter in key=value format (use \"@<path>\" or \"@-\" to read value from file or stdin)",
-                        "type": "BOOLEAN"
+                        "type": "STRING",
+                        "repeatable": true
                     },
                     {
                         "name": "header",
@@ -9239,13 +9248,14 @@ object ToolMetadataRegistry {
                             "-H"
                         ],
                         "description": "key:value         Add a HTTP request header in key:value format",
-                        "type": "BOOLEAN"
+                        "type": "STRING",
+                        "repeatable": true
                     },
                     {
                         "name": "hostname",
                         "spelling": "--hostname",
                         "description": "string          The GitHub hostname for the request (default \"github.com\")",
-                        "type": "BOOLEAN"
+                        "type": "STRING"
                     },
                     {
                         "name": "include",
@@ -9260,7 +9270,7 @@ object ToolMetadataRegistry {
                         "name": "input",
                         "spelling": "--input",
                         "description": "file               The file to use as body for the HTTP request (use \"-\" to read from standard input)",
-                        "type": "BOOLEAN"
+                        "type": "STRING"
                     },
                     {
                         "name": "jq",
@@ -9269,7 +9279,7 @@ object ToolMetadataRegistry {
                             "-q"
                         ],
                         "description": "string                Query to select values from the response using jq syntax",
-                        "type": "BOOLEAN"
+                        "type": "STRING"
                     },
                     {
                         "name": "method",
@@ -9278,7 +9288,7 @@ object ToolMetadataRegistry {
                             "-X"
                         ],
                         "description": "string            The HTTP method for the request (default \"GET\")",
-                        "type": "BOOLEAN"
+                        "type": "STRING"
                     },
                     {
                         "name": "paginate",
@@ -9293,7 +9303,8 @@ object ToolMetadataRegistry {
                             "-p"
                         ],
                         "description": "strings          Opt into GitHub API previews (names should omit '-preview')",
-                        "type": "BOOLEAN"
+                        "type": "STRING",
+                        "repeatable": true
                     },
                     {
                         "name": "rawField",
@@ -9302,7 +9313,8 @@ object ToolMetadataRegistry {
                             "-f"
                         ],
                         "description": "key=value      Add a string parameter in key=value format",
-                        "type": "BOOLEAN"
+                        "type": "STRING",
+                        "repeatable": true
                     },
                     {
                         "name": "silent",
@@ -9323,7 +9335,7 @@ object ToolMetadataRegistry {
                             "-t"
                         ],
                         "description": "string          Format JSON output using a Go template; see \"gh help formatting\"",
-                        "type": "BOOLEAN"
+                        "type": "STRING"
                     },
                     {
                         "name": "verbose",
@@ -9338,7 +9350,16 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     }
                 ],
-                "risk": "READ_ONLY"
+                "arguments": [
+                    {
+                        "name": "endpoint",
+                        "description": "GitHub API endpoint",
+                        "type": "STRING"
+                    }
+                ],
+                "risk": "HOST_WRITE",
+                "outputParser": "identity",
+                "outputType": "String"
             },
             {
                 "name": "attestationDownload",
@@ -9717,7 +9738,8 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     },
                     {
-                        "name": "withToken",
+         """,
+        """               "name": "withToken",
                         "spelling": "--with-token",
                         "description": "Read token from standard input",
                         "type": "BOOLEAN"
@@ -9739,8 +9761,7 @@ object ToolMetadataRegistry {
                 ],
                 "description": "Remove authentication for a GitHub account.",
                 "options": [
-                """,
-        """    {
+                    {
                         "name": "hostname",
                         "spelling": "--hostname",
                         "aliases": [
@@ -11206,7 +11227,8 @@ object ToolMetadataRegistry {
                         "name": "repoOwner",
                         "spelling": "--repo-owner",
                         "description": "string   Filter codespace selection by repository owner (username or org)",
-                        "type": "BOOLEAN"
+               """,
+        """         "type": "BOOLEAN"
                     },
                     {
                         "name": "template",
@@ -11228,8 +11250,7 @@ object ToolMetadataRegistry {
             },
             {
                 "name": "completion",
-              """,
-        """  "subcommandPath": [
+                "subcommandPath": [
                     "completion"
                 ],
                 "description": "Generate shell completion scripts for GitHub CLI commands.",
@@ -12779,7 +12800,8 @@ object ToolMetadataRegistry {
                     {
                         "name": "singleSelectOptions",
                         "spelling": "--single-select-options",
-                        "description": "strings   Options for SINGLE_SELECT data type",
+         """,
+        """               "description": "strings   Options for SINGLE_SELECT data type",
                         "type": "BOOLEAN"
                     },
                     {
@@ -12798,8 +12820,7 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     }
                 ],
-           """,
-        """     "risk": "HOST_WRITE"
+                "risk": "HOST_WRITE"
             },
             {
                 "name": "projectFieldDelete",
@@ -13637,6 +13658,200 @@ object ToolMetadataRegistry {
                 "risk": "READ_ONLY"
             },
             {
+                "name": "releaseCreate",
+                "subcommandPath": [
+                    "release",
+                    "create"
+                ],
+                "description": "Create a new GitHub Release for a repository.",
+                "options": [
+                    {
+                        "name": "draft",
+                        "spelling": "--draft",
+                        "aliases": [
+                            "-d"
+                        ],
+                        "description": "Save the release as a draft instead of publishing it",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "notes",
+                        "spelling": "--notes",
+                        "aliases": [
+                            "-n"
+                        ],
+                        "description": "Release notes",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "prerelease",
+                        "spelling": "--prerelease",
+                        "aliases": [
+                            "-p"
+                        ],
+                        "description": "Mark the release as a prerelease",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "repo",
+                        "spelling": "--repo",
+                        "aliases": [
+                            "-R"
+                        ],
+                        "description": "Select another repository using the [HOST/]OWNER/REPO format",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "title",
+                        "spelling": "--title",
+                        "aliases": [
+                            "-t"
+                        ],
+                        "description": "Release title",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "help",
+                        "spelling": "--help",
+                        "description": "Show help for command",
+                        "type": "BOOLEAN"
+                    }
+                ],
+                "arguments": [
+                    {
+                        "name": "tag",
+                        "description": "Tag name for the release",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "files",
+                        "description": "Asset files to upload to the release",
+                        "type": "STRING",
+                        "required": false,
+                        "repeatable": true
+                    }
+                ],
+                "risk": "HOST_WRITE",
+                "outputParser": "identity",
+                "outputType": "String"
+            },
+            {
+                "name": "releaseUpload",
+                "subcommandPath": [
+                    "release",
+                    "upload"
+                ],
+                "description": "Upload asset files to a GitHub Release.",
+                "options": [
+                    {
+                        "name": "clobber",
+                        "spelling": "--clobber",
+                        "description": "Delete and re-upload existing assets of the same name",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "repo",
+                        "spelling": "--repo",
+                        "aliases": [
+                            "-R"
+                        ],
+                        "description": "Select another repository using the [HOST/]OWNER/REPO format",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "help",
+                        "spelling": "--help",
+                        "description": "Show help for command",
+                        "type": "BOOLEAN"
+                    }
+                ],
+                "arguments": [
+                    {
+                        "name": "tag",
+                        "description": "Tag name for the release",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "files",
+                        "description": "Asset files to upload",
+                        "type": "STRING",
+                        "repeatable": true
+                    }
+                ],
+                "risk": "HOST_WRITE",
+                "outputParser": "identity",
+                "outputType": "String"
+            },
+            {
+                "name": "releaseView",
+                "subcommandPath": [
+                    "release",
+                    "view"
+                ],
+                "description": "View information about a GitHub Release.",
+                "options": [
+                    {
+                        "name": "jq",
+                        "spelling": "--jq",
+                        "aliases": [
+                            "-q"
+                        ],
+                        "description": "Filter JSON output using a jq expression",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "json",
+                        "spelling": "--json",
+                        "description": "Output JSON with the specified fields",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "repo",
+                        "spelling": "--repo",
+                        "aliases": [
+                            "-R"
+                        ],
+                        "description": "Select another repository using the [HOST/]OWNER/REPO format",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "template",
+                        "spelling": "--template",
+                        "aliases": [
+                            "-t"
+                        ],
+                        "description": "Format JSON output using a Go template",
+                        "type": "STRING"
+                    },
+                    {
+                        "name": "web",
+                        "spelling": "--web",
+                        "aliases": [
+                            "-w"
+                        ],
+                        "description": "Open the release in the browser",
+                        "type": "BOOLEAN"
+                    },
+                    {
+                        "name": "help",
+                        "spelling": "--help",
+                        "description": "Show help for command",
+                        "type": "BOOLEAN"
+                    }
+                ],
+                "arguments": [
+                    {
+                        "name": "tag",
+                        "description": "Tag name for the release",
+                        "type": "STRING",
+                        "required": false
+                    }
+                ],
+                "risk": "READ_ONLY",
+                "outputParser": "identity",
+                "outputType": "String"
+            },
+            {
                 "name": "repo",
                 "subcommandPath": [
                     "repo"
@@ -14091,7 +14306,8 @@ object ToolMetadataRegistry {
                         "aliases": [
                             "-R"
                         ],
-                        "description": "[HOST/]OWNER/REPO   Select another repository using the [HOST/]OWNER/REPO format",
+                        "description": "[HOST/]OWNER/REPO   Select another repository""",
+        """ using the [HOST/]OWNER/REPO format",
                         "type": "BOOLEAN"
                     }
                 ],
@@ -14296,8 +14512,7 @@ object ToolMetadataRegistry {
                         "type": "BOOLEAN"
                     }
                 ],
-                "risk": "READ_ONLY"""",
-        """
+                "risk": "READ_ONLY"
             },
             {
                 "name": "searchCode",
@@ -15502,7 +15717,8 @@ object ToolMetadataRegistry {
                         "aliases": [
                             "-b"
                         ],
-                        "description": "string          The value for the secret (reads from standard input if not specified)",
+         """,
+        """               "description": "string          The value for the secret (reads from standard input if not specified)",
                         "type": "BOOLEAN"
                     },
                     {
@@ -15690,8 +15906,7 @@ object ToolMetadataRegistry {
                     {
                         "name": "agent",
                         "spelling": "--agent",
-                        "description": "string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue""",
-        """|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|zencoder}",
+                        "description": "string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|zencoder}",
                         "type": "BOOLEAN"
                     },
                     {
@@ -17039,7 +17254,8 @@ object ToolMetadataRegistry {
         ],
         "globalOptions": [
             {
-                "name": "changeDir",
+    """,
+        """            "name": "changeDir",
                 "spelling": "-C",
                 "description": "Run as if git was started in path",
                 "type": "STRING"
@@ -17290,8 +17506,7 @@ object ToolMetadataRegistry {
                     "_self"
                 ],
                 "description": "Output the first part of files",
-           """,
-        """     "options": [
+                "options": [
                     {
                         "name": "lines",
                         "spelling": "-n",
@@ -18923,7 +19138,8 @@ object ToolMetadataRegistry {
                 "type": "BOOLEAN"
             },
             {
-                "name": "nodes",
+                "n""",
+        """ame": "nodes",
                 "spelling": "--nodes",
                 "aliases": [
                     "-n"
@@ -19183,8 +19399,7 @@ object ToolMetadataRegistry {
                 "isSuccess": true
             },
             {
-          """,
-        """      "code": 1,
+                "code": 1,
                 "meaning": "Error/Failure",
                 "isSuccess": false
             }
@@ -20726,7 +20941,8 @@ object ToolMetadataRegistry {
                 "isSuccess": true
             },
             {
-                "code": 1,
+                "code": 1,""",
+        """
                 "meaning": "Failure",
                 "isSuccess": false
             }
@@ -20980,8 +21196,7 @@ object ToolMetadataRegistry {
                     },
                     {
                         "name": "endOfOptions",
-   """,
-        """                     "spelling": "--",
+                        "spelling": "--",
                         "description": "Mark end of options before file paths",
                         "type": "BOOLEAN"
                     }
@@ -22546,7 +22761,8 @@ object ToolMetadataRegistry {
             "--decompress",
             "--exclude-compressed",
             "--fast",
-            "--filelist",
+            "--fi""",
+        """lelist",
             "--force",
             "--format",
             "--keep",

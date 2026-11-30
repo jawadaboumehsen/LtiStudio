@@ -37,6 +37,7 @@ kotlin {
 
             implementation(projects.ltiShared)
             implementation(projects.feature.setup)
+            implementation(projects.tool.command)
 
             implementation(compose.material3)
             implementation(compose.foundation)

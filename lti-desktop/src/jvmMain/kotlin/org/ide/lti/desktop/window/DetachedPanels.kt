@@ -34,6 +34,8 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.ApkInspectorOps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.ide.lti.core.common.utils.formatBytes
@@ -419,7 +421,7 @@ fun LiveDiffInspectorBody(apkPath: String? = null) {
         } else {
             runCatchingCancellable {
                 val linuxPath = toLinux.linuxPathOf(path)
-                val printed = job.read(ws.id) { sh(ApkCertInspector.INSPECT_SCRIPT, linuxPath) }
+                val printed = job.read(ws.id) { runStdout(ApkInspectorOps.inspectCerts(ToolPath(linuxPath))) }
                 describe(ApkCertInspector.parseReport(printed))
             }.getOrElse { "Could not read $path: ${it.message}" }
         }

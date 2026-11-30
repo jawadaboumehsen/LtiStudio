@@ -343,7 +343,7 @@
                     "name": "cache",
                     "spelling": "--cache",
                     "description": "duration           Cache the response, e.g. \"3600s\", \"60m\", \"1h\"",
-                    "type": "BOOLEAN"
+                    "type": "STRING"
                 },
                 {
                     "name": "field",
@@ -352,7 +352,8 @@
                         "-F"
                     ],
                     "description": "key=value          Add a typed parameter in key=value format (use \"@<path>\" or \"@-\" to read value from file or stdin)",
-                    "type": "BOOLEAN"
+                    "type": "STRING",
+                    "repeatable": true
                 },
                 {
                     "name": "header",
@@ -361,13 +362,14 @@
                         "-H"
                     ],
                     "description": "key:value         Add a HTTP request header in key:value format",
-                    "type": "BOOLEAN"
+                    "type": "STRING",
+                    "repeatable": true
                 },
                 {
                     "name": "hostname",
                     "spelling": "--hostname",
                     "description": "string          The GitHub hostname for the request (default \"github.com\")",
-                    "type": "BOOLEAN"
+                    "type": "STRING"
                 },
                 {
                     "name": "include",
@@ -382,7 +384,7 @@
                     "name": "input",
                     "spelling": "--input",
                     "description": "file               The file to use as body for the HTTP request (use \"-\" to read from standard input)",
-                    "type": "BOOLEAN"
+                    "type": "STRING"
                 },
                 {
                     "name": "jq",
@@ -391,7 +393,7 @@
                         "-q"
                     ],
                     "description": "string                Query to select values from the response using jq syntax",
-                    "type": "BOOLEAN"
+                    "type": "STRING"
                 },
                 {
                     "name": "method",
@@ -400,7 +402,7 @@
                         "-X"
                     ],
                     "description": "string            The HTTP method for the request (default \"GET\")",
-                    "type": "BOOLEAN"
+                    "type": "STRING"
                 },
                 {
                     "name": "paginate",
@@ -415,7 +417,8 @@
                         "-p"
                     ],
                     "description": "strings          Opt into GitHub API previews (names should omit '-preview')",
-                    "type": "BOOLEAN"
+                    "type": "STRING",
+                    "repeatable": true
                 },
                 {
                     "name": "rawField",
@@ -424,7 +427,8 @@
                         "-f"
                     ],
                     "description": "key=value      Add a string parameter in key=value format",
-                    "type": "BOOLEAN"
+                    "type": "STRING",
+                    "repeatable": true
                 },
                 {
                     "name": "silent",
@@ -445,7 +449,7 @@
                         "-t"
                     ],
                     "description": "string          Format JSON output using a Go template; see \"gh help formatting\"",
-                    "type": "BOOLEAN"
+                    "type": "STRING"
                 },
                 {
                     "name": "verbose",
@@ -460,7 +464,18 @@
                     "type": "BOOLEAN"
                 }
             ],
-            "risk": "READ_ONLY"
+            "arguments": [
+                {
+                    "name": "endpoint",
+                    "description": "GitHub API endpoint",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                }
+            ],
+            "risk": "HOST_WRITE",
+            "outputParser": "identity",
+            "outputType": "String"
         },
         {
             "name": "attestationDownload",
@@ -4754,6 +4769,206 @@
                 }
             ],
             "risk": "READ_ONLY"
+        },
+        {
+            "name": "releaseCreate",
+            "subcommandPath": [
+                "release",
+                "create"
+            ],
+            "description": "Create a new GitHub Release for a repository.",
+            "options": [
+                {
+                    "name": "draft",
+                    "spelling": "--draft",
+                    "aliases": [
+                        "-d"
+                    ],
+                    "description": "Save the release as a draft instead of publishing it",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "notes",
+                    "spelling": "--notes",
+                    "aliases": [
+                        "-n"
+                    ],
+                    "description": "Release notes",
+                    "type": "STRING"
+                },
+                {
+                    "name": "prerelease",
+                    "spelling": "--prerelease",
+                    "aliases": [
+                        "-p"
+                    ],
+                    "description": "Mark the release as a prerelease",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "repo",
+                    "spelling": "--repo",
+                    "aliases": [
+                        "-R"
+                    ],
+                    "description": "Select another repository using the [HOST/]OWNER/REPO format",
+                    "type": "STRING"
+                },
+                {
+                    "name": "title",
+                    "spelling": "--title",
+                    "aliases": [
+                        "-t"
+                    ],
+                    "description": "Release title",
+                    "type": "STRING"
+                },
+                {
+                    "name": "help",
+                    "spelling": "--help",
+                    "description": "Show help for command",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "tag",
+                    "description": "Tag name for the release",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Asset files to upload to the release",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": true
+                }
+            ],
+            "risk": "HOST_WRITE",
+            "outputParser": "identity",
+            "outputType": "String"
+        },
+        {
+            "name": "releaseUpload",
+            "subcommandPath": [
+                "release",
+                "upload"
+            ],
+            "description": "Upload asset files to a GitHub Release.",
+            "options": [
+                {
+                    "name": "clobber",
+                    "spelling": "--clobber",
+                    "description": "Delete and re-upload existing assets of the same name",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "repo",
+                    "spelling": "--repo",
+                    "aliases": [
+                        "-R"
+                    ],
+                    "description": "Select another repository using the [HOST/]OWNER/REPO format",
+                    "type": "STRING"
+                },
+                {
+                    "name": "help",
+                    "spelling": "--help",
+                    "description": "Show help for command",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "tag",
+                    "description": "Tag name for the release",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": false
+                },
+                {
+                    "name": "files",
+                    "description": "Asset files to upload",
+                    "type": "STRING",
+                    "required": true,
+                    "repeatable": true
+                }
+            ],
+            "risk": "HOST_WRITE",
+            "outputParser": "identity",
+            "outputType": "String"
+        },
+        {
+            "name": "releaseView",
+            "subcommandPath": [
+                "release",
+                "view"
+            ],
+            "description": "View information about a GitHub Release.",
+            "options": [
+                {
+                    "name": "jq",
+                    "spelling": "--jq",
+                    "aliases": [
+                        "-q"
+                    ],
+                    "description": "Filter JSON output using a jq expression",
+                    "type": "STRING"
+                },
+                {
+                    "name": "json",
+                    "spelling": "--json",
+                    "description": "Output JSON with the specified fields",
+                    "type": "STRING"
+                },
+                {
+                    "name": "repo",
+                    "spelling": "--repo",
+                    "aliases": [
+                        "-R"
+                    ],
+                    "description": "Select another repository using the [HOST/]OWNER/REPO format",
+                    "type": "STRING"
+                },
+                {
+                    "name": "template",
+                    "spelling": "--template",
+                    "aliases": [
+                        "-t"
+                    ],
+                    "description": "Format JSON output using a Go template",
+                    "type": "STRING"
+                },
+                {
+                    "name": "web",
+                    "spelling": "--web",
+                    "aliases": [
+                        "-w"
+                    ],
+                    "description": "Open the release in the browser",
+                    "type": "BOOLEAN"
+                },
+                {
+                    "name": "help",
+                    "spelling": "--help",
+                    "description": "Show help for command",
+                    "type": "BOOLEAN"
+                }
+            ],
+            "arguments": [
+                {
+                    "name": "tag",
+                    "description": "Tag name for the release",
+                    "type": "STRING",
+                    "required": false,
+                    "repeatable": false
+                }
+            ],
+            "risk": "READ_ONLY",
+            "outputParser": "identity",
+            "outputType": "String"
         },
         {
             "name": "repo",

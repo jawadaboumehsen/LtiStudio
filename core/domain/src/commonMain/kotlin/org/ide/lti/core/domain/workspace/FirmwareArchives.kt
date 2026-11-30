@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.workspace
 
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.toStep
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.ide.lti.core.common.utils.runCatchingCancellable
@@ -20,8 +22,13 @@ import org.ide.lti.core.domain.ports.PipelineExecutionPort
 import org.ide.lti.core.domain.ports.requireNoLinkInWorkspace
 import org.ide.lti.core.domain.repository.run.RunRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
-import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.workspace.Workspace
+import io.ltirom.tooling.adapters.cp.ExecuteCommand as CpCommand
+import io.ltirom.tooling.adapters.find.ExecuteCommand as FindCommand
+import io.ltirom.tooling.adapters.mkdir.ExecuteCommand as MkdirCommand
+import io.ltirom.tooling.adapters.mv.ExecuteCommand as MvCommand
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
+import io.ltirom.tooling.adapters.xxd.ExecuteCommand as XxdCommand
 
 /** A firmware archive in the workspace folder; [ref] is what `AcquisitionSettings.archiveRef` stores. */
 data class FirmwareArchive(
@@ -54,7 +61,14 @@ class FirmwareArchives(
         val dir = "${root(ws)}/$DIR"
         // Listing changes nothing: the folder is made by the first import, which checks the way there.
         if (!execution.stat(ws, DIR).exists) return emptyList()
-        val out = run(ws, "find", dir, "-maxdepth", "1", "-type", "f", "!", "-name", "*.partial", "-printf", LISTING)
+        val out = run(
+            ws,
+            FindCommand(
+                rootPath = dir,
+                expression = listOf("-maxdepth", "1", "-type", "f", "!", "-name", "*.partial"),
+                printfFormat = LISTING,
+            ),
+        )
         return out.lines().mapNotNull { line ->
             val (size, name) = line.split('\t', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
             FirmwareArchive(ref = "$DIR/$name", name = name, sizeBytes = size.toLongOrNull() ?: 0L)
@@ -83,14 +97,25 @@ class FirmwareArchives(
         val name = source.substringAfterLast('/')
         require(name.isNotBlank() && !name.endsWith(".partial")) { "Not a file: $localPath" }
         val dest = "${root(ws)}/$DIR/$name"
-        run(ws, "mkdir", "-p", "${root(ws)}/$DIR")
+        run(ws, MkdirCommand(parents = true, directories = listOf("${root(ws)}/$DIR")))
         // Copy to a side name of its own first: an interrupted copy never looks like a complete archive.
         val partial = "$dest.${java.util.UUID.randomUUID()}.partial"
         try {
-            run(ws, "cp", "-f", "--", source, partial, timeoutMs = COPY_TIMEOUT_MS)
-            run(ws, "mv", "-f", "-T", "--", partial, dest)
+            run(
+                ws,
+                CpCommand(force = true, endOfOptions = true, paths = listOf(source, partial)),
+                timeoutMs = COPY_TIMEOUT_MS,
+            )
+            run(
+                ws,
+                MvCommand(force = true, noTargetDirectory = true, endOfOptions = true, paths = listOf(partial, dest)),
+            )
         } finally {
-            withContext(NonCancellable) { runCatchingCancellable { run(ws, "rm", "-f", "--", partial) } }
+            withContext(NonCancellable) {
+                runCatchingCancellable {
+                    run(ws, RmCommand(force = true, endOfOptions = true, paths = listOf(partial)))
+                }
+            }
         }
         return FirmwareArchive(
             ref = "$DIR/$name",
@@ -103,14 +128,7 @@ class FirmwareArchives(
     /** The container format from the file's first bytes (FR-001: content, never the name); null when unknown. */
     private suspend fun detect(ws: Workspace, path: String): PackageFormat? {
         val header = runCatchingCancellable {
-            run(
-                ws,
-                "xxd",
-                "-p",
-                "-l",
-                HEADER_BYTES,
-                path,
-            )
+            run(ws, XxdCommand(plain = true, length = HEADER_BYTES, file = path))
         }.getOrNull() ?: return null
         return FormatDetector.detect(FormatDetector.fromHex(header)).takeIf { it != PackageFormat.Unknown }
     }
@@ -120,14 +138,11 @@ class FirmwareArchives(
 
     private fun root(ws: Workspace) = ws.linuxPath ?: ws.path
 
-    private suspend fun run(
-        ws: Workspace,
-        tool: String,
-        vararg args: String,
-        timeoutMs: Long = QUICK_TIMEOUT_MS,
-    ): String {
-        val result = execution.execute(ws, StepCommand(tool, args.toList(), root(ws), timeoutMs))
-        check(result.exitCode == 0) { "$tool failed: ${result.stderr.ifBlank { result.stdout }.trim()}" }
+    private suspend fun run(ws: Workspace, command: PureToolCommand<*>, timeoutMs: Long = QUICK_TIMEOUT_MS): String {
+        val result = execution.execute(ws, command.toStep(root(ws), timeout = timeoutMs))
+        check(result.exitCode == 0) {
+            "${command.toolId.logicalName} failed: ${result.stderr.ifBlank { result.stdout }.trim()}"
+        }
         return result.stdout
     }
 

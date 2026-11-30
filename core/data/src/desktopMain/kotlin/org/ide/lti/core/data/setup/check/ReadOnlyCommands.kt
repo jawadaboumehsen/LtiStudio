@@ -9,8 +9,13 @@
  */
 package org.ide.lti.core.data.setup.check
 
+import io.ltirom.tooling.client.LocalWslToolRepository
 import io.ltirom.tooling.client.wsl.CliExecutionResult
 import io.ltirom.tooling.client.wsl.WslCliExecutor
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.PureToolCommand
+import io.ltirom.tooling.core.ToolRunPort
+import io.ltirom.tooling.core.remote.RunPurpose
 import org.ide.lti.core.domain.setup.ToolGroupCatalog
 import org.ide.lti.core.domain.setup.ToolOutputKind
 
@@ -19,8 +24,23 @@ import org.ide.lti.core.domain.setup.ToolOutputKind
  * allowlisting (FR-003). Any command or argument pattern not explicitly permitted
  * throws [IllegalArgumentException].
  */
-class ReadOnlyCommands(private val cli: WslCliExecutor = WslCliExecutor()) : WslCliExecutor() {
+class ReadOnlyCommands private constructor(
+    private val toolRun: ToolRunPort?,
+    private val localTools: LocalWslToolRepository?,
+    private val workingDirectory: String = "/",
+) {
+    constructor(
+        toolRun: ToolRunPort,
+        workingDirectory: String = "/",
+    ) : this(toolRun = toolRun, localTools = null, workingDirectory = workingDirectory)
+
+    constructor(
+        cli: WslCliExecutor = WslCliExecutor(),
+    ) : this(toolRun = null, localTools = LocalWslToolRepository(cli), workingDirectory = "/")
+
     companion object {
+        private const val DEFAULT_TIMEOUT_SECONDS = 10L
+        private const val MILLIS_PER_SECOND = 1_000L
         private val UNRESTRICTED_READ_COMMANDS = setOf("test", "stat", "readlink", "sha256sum", "df")
 
         private val FORBIDDEN_FIND_FLAGS =
@@ -57,49 +77,42 @@ class ReadOnlyCommands(private val cli: WslCliExecutor = WslCliExecutor()) : Wsl
             )
     }
 
-    override fun execute(
+    suspend fun execute(
         distro: String,
-        command: List<String>,
-        timeoutSeconds: Long,
-        charset: java.nio.charset.Charset,
-        user: String?,
+        command: PureToolCommand<*>,
+        timeoutSeconds: Long = DEFAULT_TIMEOUT_SECONDS,
+        binaryPath: String? = null,
     ): CliExecutionResult {
-        validate(command)
-        return cli.execute(distro, command, timeoutSeconds, charset, user)
+        val argv = listOf(binaryPath ?: command.toolId.logicalName) + command.getArguments()
+        validate(argv)
+        val res =
+            if (toolRun != null) {
+                toolRun.executeRaw(
+                    command,
+                    CommandRunOptions(
+                        workingDirectory = workingDirectory,
+                        timeoutMs = timeoutSeconds * MILLIS_PER_SECOND,
+                        purpose = RunPurpose.SETUP,
+                        executablePath = binaryPath,
+                    ),
+                )
+            } else {
+                checkNotNull(localTools).executeRaw(
+                    distro = distro,
+                    command = command,
+                    timeoutSeconds = timeoutSeconds,
+                    binaryPath = binaryPath,
+                )
+            }
+        return CliExecutionResult(res.exitCode, res.stdout, res.stderr)
     }
 
-    override fun execute(
+    suspend fun run(
         distro: String,
-        command: List<String>,
-        timeoutSeconds: Long,
-        charset: java.nio.charset.Charset,
-        user: String?,
-        stdin: String?,
-    ): CliExecutionResult {
-        validate(command)
-        return cli.execute(distro, command, timeoutSeconds, charset, user, stdin)
-    }
-
-    override suspend fun run(
-        distro: String,
-        command: List<String>,
-        timeoutSeconds: Long,
-        user: String?,
-    ): CliExecutionResult {
-        validate(command)
-        return cli.run(distro, command, timeoutSeconds, user)
-    }
-
-    override suspend fun run(
-        distro: String,
-        command: List<String>,
-        timeoutSeconds: Long,
-        user: String?,
-        stdin: String?,
-    ): CliExecutionResult {
-        validate(command)
-        return cli.run(distro, command, timeoutSeconds, user, stdin)
-    }
+        command: PureToolCommand<*>,
+        timeoutSeconds: Long = DEFAULT_TIMEOUT_SECONDS,
+        binaryPath: String? = null,
+    ): CliExecutionResult = execute(distro, command, timeoutSeconds, binaryPath)
 
     fun validate(command: List<String>) {
         require(command.isNotEmpty()) { "Command must not be empty" }

@@ -9,8 +9,10 @@
  */
 package org.ide.lti.core.data.remote
 
+import io.ltirom.tooling.client.RemoteToolRunAdapter
+import io.ltirom.tooling.core.CommandRunOptions
+import io.ltirom.tooling.core.ToolRunPort
 import io.ltirom.tooling.core.ports.RemoteTransportPort
-import io.ltirom.tooling.core.remote.ToolExecutionRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -34,6 +36,8 @@ import org.ide.lti.core.model.setup.EnvironmentReadinessState
 import org.ide.lti.core.model.workspace.PackageType
 import org.ide.lti.core.model.workspace.SigningPolicy
 import org.ide.lti.core.model.workspace.Workspace
+import io.ltirom.tooling.adapters.cat.ExecuteCommand as CatCommand
+import io.ltirom.tooling.adapters.test.ExecuteCommand as TestCommand
 
 /**
  * Adapter implementing [EnvironmentReadinessPort] by delegating host readiness checks to [ToolchainProvisioningService]
@@ -41,8 +45,9 @@ import org.ide.lti.core.model.workspace.Workspace
  */
 class EnvironmentReadinessAdapter(
     private val toolchainService: ToolchainProvisioningService,
-    private val transport: RemoteTransportPort,
+    transport: RemoteTransportPort,
     private val requiredProductTools: Set<String> = DEFAULT_REQUIRED_PRODUCT_TOOLS,
+    private val toolRun: ToolRunPort = RemoteToolRunAdapter(transport),
 ) : EnvironmentReadinessPort {
     companion object {
         const val WORK_DIR_NAME: String = "LtiRomWorkDir"
@@ -251,26 +256,18 @@ class EnvironmentReadinessAdapter(
     }
 
     private suspend fun readFileContent(linuxPath: String, fileName: String): String? {
-        val res =
-            transport.execute(
-                ToolExecutionRequest(
-                    toolId = "cat",
-                    arguments = listOf("$linuxPath/$fileName"),
-                    workingDirectory = "/",
-                ),
-            )
+        val res = toolRun.executeRaw(
+            CatCommand(files = listOf("$linuxPath/$fileName")),
+            CommandRunOptions(workingDirectory = "/"),
+        )
         return if (res.exitCode == 0) res.stdout else null
     }
 
     private suspend fun hasFile(linuxPath: String, fileName: String): Boolean {
-        val check =
-            transport.execute(
-                ToolExecutionRequest(
-                    toolId = "test",
-                    arguments = listOf("-f", if (fileName.startsWith("/")) fileName else "$linuxPath/$fileName"),
-                    workingDirectory = "/",
-                ),
-            )
-        return check.exitCode == 0
+        val path = if (fileName.startsWith("/")) fileName else "$linuxPath/$fileName"
+        return toolRun.executeRaw(
+            TestCommand(regularFile = path),
+            CommandRunOptions(workingDirectory = "/"),
+        ).exitCode == 0
     }
 }

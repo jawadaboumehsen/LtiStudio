@@ -9,12 +9,15 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.StorageOps
 import org.ide.lti.core.domain.pipeline.stageCacheFile
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage
 import org.ide.lti.core.domain.pipeline.toolkit.Refusal
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalException
 import org.ide.lti.core.domain.repository.run.RunRepository
 import org.ide.lti.core.model.run.StageId
+import io.ltirom.tooling.adapters.rm.ExecuteCommand as RmCommand
 
 /** One folder of a workspace and what it takes on disk. */
 data class FolderUsage(
@@ -33,7 +36,7 @@ class WorkspaceStorage(private val runner: WorkbenchRunner, private val runs: Ru
 
     /** The known folders that exist, largest first, and everything else in the workspace as `other`. */
     suspend fun usage(workspaceId: String): List<FolderUsage> = runner.read(workspaceId) {
-        parseUsage(sh(USAGE_SCRIPT, root, *FOLDERS.map { it.path }.toTypedArray()))
+        parseUsage(run(StorageOps.usage(ToolPath(root), FOLDERS.map { it.path })))
     }
 
     /** Deletes [path] when it is one the next build makes again; returns the bytes freed. */
@@ -43,10 +46,11 @@ class WorkspaceStorage(private val runner: WorkbenchRunner, private val runs: Ru
         return runner.job(workspaceId, "Free disk space", checkLinks = false) {
             // `rm -rf` does not follow the folder itself, but a link above it would take the removal outside.
             requireFolderInside(path, "")
-            val freed = parseUsage(sh(USAGE_SCRIPT, root, path)).firstOrNull { it.path == path }?.bytes ?: 0L
+            val freed = parseUsage(run(StorageOps.usage(ToolPath(root), listOf(path))))
+                .firstOrNull { it.path == path }?.bytes ?: 0L
             // Extract's cached result does not depend on the raw members, so it must be told to unpack them again.
             if (path == FirmwareExtractionStage.RAW) writeText(stageCacheFile(StageId.FIRMWARE_EXTRACTION), "")
-            run("rm", "-rf", "--", abs(path))
+            run(RmCommand(recursiveForce = true, endOfOptions = true, paths = listOf(abs(path))))
             freed
         }
     }
@@ -78,15 +82,7 @@ class WorkspaceStorage(private val runner: WorkbenchRunner, private val runs: Ru
             ),
         )
 
-        /**
-         * `sh -c USAGE_SCRIPT sh <root> <folder>...`: `<folder>\t<bytes>` per existing folder, then the whole
-         * workspace as `.`. `du -sb` counts apparent bytes, as the files would copy.
-         */
-        private const val USAGE_SCRIPT: String =
-            "r=\"\$1\"; shift; for p in \"\$@\"; do [ -e \"\$r/\$p\" ] && printf '%s\\t%s\\n' \"\$p\" " +
-                "\"\$(du -sb \"\$r/\$p\" | cut -f1)\"; done; printf '.\\t%s\\n' \"\$(du -sb \"\$r\" | cut -f1)\""
-
-        /** [USAGE_SCRIPT]'s output as known folders (largest first) plus `other` for the rest of the total. */
+        /** [StorageOps.usage]'s output as known folders (largest first) plus `other` for the rest of the total. */
         fun parseUsage(output: String): List<FolderUsage> {
             val sizes = output.lines().mapNotNull { line ->
                 val (path, bytes) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null

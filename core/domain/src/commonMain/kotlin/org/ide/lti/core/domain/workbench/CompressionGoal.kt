@@ -12,6 +12,7 @@ package org.ide.lti.core.domain.workbench
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.pipeline.toolkit.BuildFilesystems
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
+import io.ltirom.tooling.adapters.stat.ExecuteCommand as StatCommand
 
 /** One partition built a smaller way than now: measured by a trial build ([SizeAdvisor]), both sizes and times. */
 data class CompressionStep(
@@ -54,7 +55,8 @@ class CompressionGoal(
             .filter { BuildFilesystems.of(build, it) == BuildFilesystems.EROFS && it !in build.keepStock }
         val sizes = runner.read(workspaceId) {
             candidates.associateWith { p ->
-                tryRun("stat", "-c", "%s", abs("firmware/extracted/$p.img")).stdout.trim().toLongOrNull() ?: 0L
+                tryRun(StatCommand(format = "%s", files = listOf(abs("firmware/extracted/$p.img"))))
+                    .stdout.trim().toLongOrNull() ?: 0L
             }
         }
         val ordered = candidates.sortedByDescending { sizes[it] ?: 0L }

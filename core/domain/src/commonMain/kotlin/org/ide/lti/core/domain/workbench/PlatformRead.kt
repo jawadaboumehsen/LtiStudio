@@ -9,25 +9,17 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.PlatformMetadataOps
 import org.ide.lti.core.common.utils.runCatchingCancellable
 import org.ide.lti.core.domain.pipeline.text.PlatformMetadata
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-/**
- * `sh -c READ_SCRIPT sh <tree> <file>...`: `== <file>` then the file's bytes in base64 on one line, for every one
- * that is a regular file (not a link) inside the tree.
- */
-private const val READ_SCRIPT = """
-    t="$1"; shift
-    for f; do [ -f "${'$'}t/${'$'}f" ] && [ ! -L "${'$'}t/${'$'}f" ] && { echo "== ${'$'}f"; base64 -w0 "${'$'}t/${'$'}f"; echo; }; done
-    exit 0
-"""
-
 /** The labelling rules of the tree at [treeRel] (normally `work`), read in one call to the build service. */
 @OptIn(ExperimentalEncodingApi::class)
 internal suspend fun WorkbenchRunner.Job.platformMetadata(treeRel: String = "work"): PlatformMetadata {
-    val out = sh(READ_SCRIPT, abs(treeRel), *PlatformMetadata.FILES.toTypedArray())
+    val out = run(PlatformMetadataOps.read(ToolPath(abs(treeRel)), PlatformMetadata.FILES))
     val files = mutableMapOf<String, ByteArray>()
     var name: String? = null
     out.lineSequence().forEach { line ->

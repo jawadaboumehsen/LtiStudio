@@ -96,7 +96,7 @@ class PublishReleaseUseCaseTest {
         private fun gh(a: List<String>): ToolResult = when {
             a[0] == "auth" -> ToolResult(0, "")
 
-            a[0] == "release" && a[1] == "view" && "--json" in a -> releases[a[2]]?.let { assets ->
+            a[0] == "release" && a[1] == "view" && "--json" in a -> releases[a.last()]?.let { assets ->
                 ToolResult(
                     0,
                     assets.entries.joinToString(",", """{"assets":[""", "]}") { (name, body) ->
@@ -105,17 +105,19 @@ class PublishReleaseUseCaseTest {
                 )
             } ?: ToolResult(1, "", "release not found")
 
-            a[0] == "release" && a[1] == "view" -> if (a[2] in releases) ToolResult(0, "") else ToolResult(1, "")
+            a[0] == "release" && a[1] == "view" -> if (a.last() in releases) ToolResult(0, "") else ToolResult(1, "")
 
-            a[0] == "release" && a[1] == "create" -> ToolResult(0, "").also { releases[a[2]] = mutableMapOf() }
+            a[0] == "release" && a[1] == "create" -> ToolResult(0, "").also { releases[a.last()] = mutableMapOf() }
 
             a[0] == "release" && a[1] == "upload" -> ToolResult(0, "").also {
-                releases.getValue(a[2])[a[3].substringAfterLast('/')] = files.getValue(a[3])
+                val tag = a[a.size - 2]
+                val file = a.last()
+                releases.getValue(tag)[file.substringAfterLast('/')] = files.getValue(file)
             }
 
             a[0] == "api" && "PUT" in a -> ToolResult(0, "{}").also {
                 val content = a.first { it.startsWith("content=") }.removePrefix("content=")
-                repoFiles[a[3]] = String(java.util.Base64.getDecoder().decode(content))
+                repoFiles[a.last()] = String(java.util.Base64.getDecoder().decode(content))
             }
 
             a[0] == "api" -> ToolResult(1, "", "HTTP 404")

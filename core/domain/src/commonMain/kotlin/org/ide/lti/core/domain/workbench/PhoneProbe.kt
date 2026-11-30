@@ -9,6 +9,9 @@
  */
 package org.ide.lti.core.domain.workbench
 
+import io.ltirom.tooling.core.PureToolOperation
+import io.ltirom.tooling.core.ToolPath
+import io.ltirom.tooling.operations.PhoneOps
 import kotlinx.coroutines.delay
 import org.ide.lti.core.domain.pipeline.toolkit.Refusal
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalException
@@ -160,23 +163,21 @@ data class ProjectImage(
 class PhoneProbe(private val runner: WorkbenchRunner) {
     /** Every connected phone and what it answers. */
     suspend fun read(workspaceId: String): List<PhoneFacts> = runner.read(workspaceId) {
-        val adb = toolPath("adb")
-        val fastboot = toolPath("fastboot")
-        val adbList = answer("adb devices", LIST_SCRIPT, adb)
-        val fastbootList = answer("fastboot devices", LIST_SCRIPT, fastboot)
+        val adbList = answer("adb devices", PhoneOps.listDevices(fastboot = false))
+        val fastbootList = answer("fastboot devices", PhoneOps.listDevices(fastboot = true))
         listOfNotNull(adbList.second, fastbootList.second).firstOrNull()?.let { error ->
             throw RefusalException(Refusal(error, "the connected phone", "Check usbipd and the phone's cable."))
         }
         PhoneReadout.devices(adbList.first, fastbootList.first).map { (serial, mode) ->
             when (mode) {
                 PhoneMode.BOOTLOADER -> {
-                    val (out, error) = answer("fastboot getvar all", GETVAR_SCRIPT, fastboot, serial)
+                    val (out, error) = answer("fastboot getvar all", PhoneOps.getvarAll(serial))
                     val vars = PhoneReadout.fastbootVars(out)
                     PhoneFacts(serial, if (vars["is-userspace"] == "yes") PhoneMode.FASTBOOTD else mode, vars, error)
                 }
 
                 PhoneMode.ANDROID, PhoneMode.RECOVERY -> {
-                    val (out, error) = answer("adb shell getprop", GETPROP_SCRIPT, adb, serial)
+                    val (out, error) = answer("adb shell getprop", PhoneOps.getprop(serial))
                     PhoneFacts(serial, mode, PhoneReadout.props(out), error)
                 }
 
@@ -197,8 +198,7 @@ class PhoneProbe(private val runner: WorkbenchRunner) {
             else -> ""
         }
         runner.read(workspaceId) {
-            val tool = toolPath(if (phone.mode.fastboot) "fastboot" else "adb")
-            sh(REBOOT_SCRIPT, tool, phone.serial, target)
+            run(PhoneOps.reboot(fastboot = phone.mode.fastboot, serial = phone.serial, target = target))
         }
         repeat(WAIT_SECONDS / POLL_SECONDS) {
             delay(POLL_SECONDS.seconds)
@@ -209,7 +209,7 @@ class PhoneProbe(private val runner: WorkbenchRunner) {
 
     /** The images of the workspace that could be flashed: the build's, then the firmware's as shipped. */
     suspend fun images(workspaceId: String): List<ProjectImage> = runner.read(workspaceId) {
-        sh(IMAGES_SCRIPT, root).lines().filterNot { "super_empty" in it }.mapNotNull { line ->
+        run(PhoneOps.listImages(ToolPath(root))).lines().filterNot { "super_empty" in it }.mapNotNull { line ->
             val f = line.split('\t').takeIf { it.size == IMAGE_FIELDS } ?: return@mapNotNull null
             ProjectImage(
                 path = f[0],
@@ -223,19 +223,15 @@ class PhoneProbe(private val runner: WorkbenchRunner) {
     }
 
     companion object {
-        private const val LIST_SCRIPT = "timeout 15 \"\$1\" devices -l 2>&1"
-        private const val GETVAR_SCRIPT = "timeout 30 \"\$1\" -s \"\$2\" getvar all 2>&1"
-        private const val GETPROP_SCRIPT = "timeout 15 \"\$1\" -s \"\$2\" shell getprop 2>&1"
         private const val TIMED_OUT = 124
         private const val ERROR_SHOWN = 300
 
         /** A command's output, and why it failed (with the end of its output) or null. */
         private suspend fun WorkbenchRunner.Job.answer(
             what: String,
-            script: String,
-            vararg args: String,
+            operation: PureToolOperation<String>,
         ): Pair<String, String?> {
-            val result = tryRun("sh", "-c", script, "sh", *args)
+            val result = tryRun(operation)
             val error = when (result.exitCode) {
                 0 -> null
                 TIMED_OUT -> "$what did not answer within its time limit."
@@ -243,22 +239,6 @@ class PhoneProbe(private val runner: WorkbenchRunner) {
             }
             return result.stdout to error
         }
-        private const val REBOOT_SCRIPT = "timeout 15 \"\$1\" -s \"\$2\" reboot \$3 2>&1"
-
-        /**
-         * Path, size, written-out size and 1 when sparse, per image. A sparse image's header holds the block size
-         * (offset 12) and the block count (offset 16).
-         */
-        private const val IMAGES_SCRIPT = """cd "$1" || exit 1
-for f in out/images/*.img out/package/.stage/*.img out/extra/super.img firmware/extracted/*.img; do
-  [ -f "${'$'}f" ] || continue
-  size=${'$'}(stat -c %s "${'$'}f"); full=${'$'}size; sparse=0
-  if [ "${'$'}(od -An -tx4 -N4 "${'$'}f" | tr -d ' ')" = ed26ff3a ]; then
-    blk=${'$'}(od -An -tu4 -j12 -N4 "${'$'}f" | tr -d ' '); n=${'$'}(od -An -tu4 -j16 -N4 "${'$'}f" | tr -d ' ')
-    full=${'$'}((blk * n)); sparse=1
-  fi
-  printf '%s\t%s\t%s\t%s\n' "${'$'}f" "${'$'}size" "${'$'}full" "${'$'}sparse"
-done"""
         private const val IMAGE_FIELDS = 4
         private const val WAIT_SECONDS = 90
         private const val POLL_SECONDS = 3
