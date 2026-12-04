@@ -23,7 +23,7 @@ found=$(grep -n -e '"mv", "-f",' -e 'mv -f' "$src"/workbench/*.kt "$src"/pipelin
   "$toolcmd"/WorkbenchOperations.kt "$toolcmd"/ImageAndDeviceOperations.kt |
   grep -v -e '"-T"' -e 'mv -f -T' -e 'mv -f \\"$1\\"/\* \\"$2\\"')
 [ -z "$found" ] && ok "source: every mv -f publishes with -T" || { bad "source: mv without -T"; echo "$found"; }
-grep -q 'mv -T "${.\$.}p" "${.\$.}k"' "$src/pipeline/toolkit/ArchiveBrowser.kt" &&
+grep -q 'mv -T "${.\$.}p" "${.\$.}k"' "$toolcmd/ImageAndDeviceOperations.kt" &&
   ok "source: the archive cache publishes with -T" || bad "source: archive cache mv without -T"
 grep -q 'job.requireNoLinks()' "$src/workbench/WorkbenchRunner.kt" &&
   ok "source: every job checks for links" || bad "source: the job's link check is gone"
