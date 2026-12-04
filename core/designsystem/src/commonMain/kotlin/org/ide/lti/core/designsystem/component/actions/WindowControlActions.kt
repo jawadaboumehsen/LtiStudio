@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
 import org.ide.lti.core.designsystem.icon.AppIcon
@@ -61,6 +64,12 @@ import org.ide.lti.core.designsystem.theme.IconSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.StrokeWidth
 import org.ide.lti.core.designsystem.theme.WindowControlColors
+import kotlin.math.roundToInt
+
+/**
+ * Integer bounds in window surface pixels used by native platform chrome (e.g. Windows 11 Snap Layouts).
+ */
+data class WindowBoundsRect(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /**
  * Window control actions interface for desktop platform integration.
@@ -73,6 +82,7 @@ data class WindowControlActions(
     val onDragDelta: (dx: Float, dy: Float) -> Unit = { _, _ -> },
     val onDragEnd: () -> Unit = {},
     val isMaximized: () -> Boolean = { false },
+    val onMaximizeButtonBoundsChanged: ((WindowBoundsRect?) -> Unit)? = null,
 )
 
 val LocalWindowControlActions = compositionLocalOf { WindowControlActions() }
@@ -81,6 +91,10 @@ val LocalWindowControlActions = compositionLocalOf { WindowControlActions() }
 @Composable
 internal fun StudioWindowControls(actions: WindowControlActions) {
     val isMaximized = actions.isMaximized()
+    val boundsCallback = actions.onMaximizeButtonBoundsChanged
+    DisposableEffect(boundsCallback) {
+        onDispose { boundsCallback?.invoke(null) }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         StudioWindowButton(
             AppIcons.ideWindowsCloseSmall(),
@@ -99,12 +113,19 @@ internal fun StudioWindowControls(actions: WindowControlActions) {
             if (isMaximized) "Restore" else "Maximize",
             WindowControlColors.StudioZoom,
             actions.onMaximize,
+            modifier = Modifier.reportWindowBounds(boundsCallback),
         )
     }
 }
 
 @Composable
-private fun StudioWindowButton(icon: Painter, label: String, color: Color, onClick: () -> Unit) {
+private fun StudioWindowButton(
+    icon: Painter,
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val focused by interactionSource.collectIsFocusedAsState()
@@ -119,7 +140,7 @@ private fun StudioWindowButton(icon: Painter, label: String, color: Color, onCli
         Modifier
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(ComponentSize.StudioWindowButtonSize)
             .then(focusRing)
             .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick),
@@ -153,7 +174,12 @@ fun DesktopWindowControls(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     isMaximized: Boolean = LocalWindowControlActions.current.isMaximized(),
+    onMaximizeButtonBoundsChanged: ((WindowBoundsRect?) -> Unit)? =
+        LocalWindowControlActions.current.onMaximizeButtonBoundsChanged,
 ) {
+    DisposableEffect(onMaximizeButtonBoundsChanged) {
+        onDispose { onMaximizeButtonBoundsChanged?.invoke(null) }
+    }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Spacing.ExtraExtraSmall),
@@ -171,6 +197,7 @@ fun DesktopWindowControls(
             ),
             contentDescription = if (isMaximized) "Restore" else "Maximize",
             onClick = onMaximize,
+            modifier = Modifier.reportWindowBounds(onMaximizeButtonBoundsChanged),
         )
 
         WindowControlButton(
@@ -181,6 +208,25 @@ fun DesktopWindowControls(
         )
     }
 }
+
+private fun Modifier.reportWindowBounds(onBoundsChanged: ((WindowBoundsRect?) -> Unit)?): Modifier =
+    if (onBoundsChanged == null) {
+        this
+    } else {
+        onGloballyPositioned { coords ->
+            if (coords.isAttached) {
+                val rect = coords.boundsInWindow()
+                onBoundsChanged(
+                    WindowBoundsRect(
+                        left = rect.left.roundToInt(),
+                        top = rect.top.roundToInt(),
+                        right = rect.right.roundToInt(),
+                        bottom = rect.bottom.roundToInt(),
+                    ),
+                )
+            }
+        }
+    }
 
 /**
  * Individual Window Control Button with OS-style close hover.

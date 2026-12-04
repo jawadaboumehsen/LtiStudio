@@ -68,6 +68,7 @@ import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.run.VerificationState
 import org.ide.lti.core.model.setup.EnvironmentReadinessState
+import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.ui.timeline.InteractiveBuildTimeline
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -449,6 +450,7 @@ private fun ActiveRunContent(
         onCheckPhone = viewModel::checkPhone,
         onApplyFix = viewModel::applyFix,
         onOpen = onOpen,
+        onRevealArtifact = viewModel::revealArtifact,
         modifier = modifier,
     )
 }
@@ -473,6 +475,7 @@ fun ActiveRunContent(
     selectedStepFilter: TimelineStepNode? = null,
     onClearStageFilter: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onRevealArtifact: ((Artifact) -> Unit)? = null,
 ) {
     val typography = GlassTheme.typography
     val scrollState = rememberScrollState()
@@ -596,7 +599,11 @@ fun ActiveRunContent(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Small),
                 ) {
                     artifacts.forEach { artifact ->
-                        ArtifactItem(artifact = artifact)
+                        ArtifactItem(
+                            artifact = artifact,
+                            workspace = uiState.currentWorkspace,
+                            onRevealArtifact = onRevealArtifact,
+                        )
                     }
                 }
             }
@@ -658,59 +665,69 @@ private fun ActiveRunConsoleSection(
 }
 
 @Composable
-internal fun ArtifactItem(artifact: Artifact) {
+internal fun ArtifactItem(
+    artifact: Artifact,
+    workspace: Workspace? = null,
+    onRevealArtifact: ((Artifact) -> Unit)? = null,
+) {
     val typography = GlassTheme.typography
 
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
+    ArtifactContextMenuArea(
+        artifact = artifact,
+        workspace = workspace,
+        onRevealArtifact = onRevealArtifact,
     ) {
-        Column(
-            modifier = Modifier.padding(Spacing.Small),
-            verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.padding(Spacing.Small),
+                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
             ) {
-                Text(
-                    text = artifact.linuxPath.substringAfterLast("/"),
-                    style = typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                GlassChip(
-                    label = when (artifact.kind) {
-                        ArtifactKind.FLASHABLE_ZIP -> "ZIP"
-                        ArtifactKind.AB_OTA_ZIP -> "A/B OTA"
-                        ArtifactKind.OTA_MANIFEST -> "MANIFEST"
-                        ArtifactKind.CHECKSUM -> "SHA256"
-                        ArtifactKind.IMAGE -> "IMG"
-                        ArtifactKind.EXTRA_PACKAGE -> "EXTRA"
-                        ArtifactKind.PROVENANCE_SBOM -> "SBOM"
-                    },
-                )
-            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = artifact.linuxPath.substringAfterLast("/"),
+                        style = typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    GlassChip(
+                        label = when (artifact.kind) {
+                            ArtifactKind.FLASHABLE_ZIP -> "ZIP"
+                            ArtifactKind.AB_OTA_ZIP -> "A/B OTA"
+                            ArtifactKind.OTA_MANIFEST -> "MANIFEST"
+                            ArtifactKind.CHECKSUM -> "SHA256"
+                            ArtifactKind.IMAGE -> "IMG"
+                            ArtifactKind.EXTRA_PACKAGE -> "EXTRA"
+                            ArtifactKind.PROVENANCE_SBOM -> "SBOM"
+                        },
+                    )
+                }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val size = artifact.sizeBytes
-                if (size != null) {
-                    GlassChip(label = sizeLabel(size))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val size = artifact.sizeBytes
+                    if (size != null) {
+                        GlassChip(label = sizeLabel(size))
+                    }
+                    val sha = artifact.sha256
+                    if (sha != null) {
+                        GlassChip(label = "SHA: ${sha.take(8)}...")
+                    }
+                    GlassChip(
+                        label = when (artifact.verification) {
+                            VerificationState.VERIFIED -> "VERIFIED"
+                            VerificationState.FAILED -> "INVALID"
+                            VerificationState.NOT_VERIFIED -> "UNVERIFIED"
+                        },
+                        selected = artifact.verification == VerificationState.VERIFIED,
+                    )
                 }
-                val sha = artifact.sha256
-                if (sha != null) {
-                    GlassChip(label = "SHA: ${sha.take(8)}...")
-                }
-                GlassChip(
-                    label = when (artifact.verification) {
-                        VerificationState.VERIFIED -> "VERIFIED"
-                        VerificationState.FAILED -> "INVALID"
-                        VerificationState.NOT_VERIFIED -> "UNVERIFIED"
-                    },
-                    selected = artifact.verification == VerificationState.VERIFIED,
-                )
             }
         }
     }

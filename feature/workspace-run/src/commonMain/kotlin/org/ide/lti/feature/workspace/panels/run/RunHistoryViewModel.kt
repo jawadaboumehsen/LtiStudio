@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.ide.lti.core.common.utils.runCatchingCancellable
+import org.ide.lti.core.domain.ports.AppEnvironmentPort
 import org.ide.lti.core.domain.provenance.BuildProvenanceGenerator
 import org.ide.lti.core.domain.provenance.ProvenanceVerifier
 import org.ide.lti.core.domain.repository.run.RunRepository
@@ -34,7 +35,9 @@ import org.ide.lti.core.domain.workspace.RunComparisonText
 import org.ide.lti.core.domain.workspace.RunRecord
 import org.ide.lti.core.domain.workspace.RunTimeline
 import org.ide.lti.core.domain.workspace.TimelineStepNode
+import org.ide.lti.core.domain.workspace.WorkspaceArtifactPaths
 import org.ide.lti.core.domain.workspace.WorkspaceManager
+import org.ide.lti.core.model.run.Artifact
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
@@ -70,6 +73,7 @@ class RunHistoryViewModel(
     private val runRepository: RunRepository,
     private val runComparison: RunComparison? = null,
     private val runner: WorkbenchRunner? = null,
+    private val environment: AppEnvironmentPort? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RunHistoryUiState())
@@ -308,6 +312,15 @@ class RunHistoryViewModel(
                 state.withSelection(newSelected).copy(runs = remaining, errorMessage = null)
             }
             _uiState.value.selectedRun?.let { showLogs(it.id) }
+        }
+    }
+
+    fun revealArtifact(artifact: Artifact) {
+        val env = environment ?: return
+        val hostPath = WorkspaceArtifactPaths.resolveHostPath(_uiState.value.currentWorkspace, artifact.linuxPath)
+            ?: return
+        viewModelScope.launch {
+            env.revealFile(hostPath)
         }
     }
 }

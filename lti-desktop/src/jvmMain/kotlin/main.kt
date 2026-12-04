@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,11 +35,15 @@ import org.ide.lti.core.designsystem.component.actions.WindowControlActions
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.domain.desktop.BackgroundSessionJumpTarget
 import org.ide.lti.core.domain.desktop.BackgroundSessionManager
+import org.ide.lti.core.domain.desktop.BackgroundSessionSnapshot
 import org.ide.lti.core.domain.desktop.WorkspaceDropCoordinator
 import org.ide.lti.core.domain.repository.device.ConnectedDeviceRepository
 import org.ide.lti.core.domain.tools.AppShutdownPort
 import org.ide.lti.core.domain.usecase.build.ObserveRunUseCase
+import org.ide.lti.core.domain.workbench.WorkbenchRunner
 import org.ide.lti.core.domain.workspace.WorkspaceManager
+import org.ide.lti.core.model.run.BuildRun
+import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.ui.desktop.DetachablePanelId
 import org.ide.lti.core.ui.desktop.DetachablePanelOpener
 import org.ide.lti.core.ui.settings.AppSettingsState
@@ -49,27 +54,49 @@ import org.ide.lti.desktop.menu.dispatcher.DefaultStudioActionDispatcher
 import org.ide.lti.desktop.menu.model.StudioAction
 import org.ide.lti.desktop.menu.model.StudioMenuState
 import org.ide.lti.desktop.menu.ui.StudioMenuBar
+import org.ide.lti.desktop.power.WindowsWakeLock
 import org.ide.lti.desktop.tray.AppTray
 import org.ide.lti.desktop.tray.DesktopOs
 import org.ide.lti.desktop.tray.rememberClasspathPainter
+import org.ide.lti.desktop.window.DesktopTaskbarProgress
 import org.ide.lti.desktop.window.DetachedPanelWindowsState
 import org.ide.lti.desktop.window.DetachedToolWindows
+import org.ide.lti.desktop.window.WindowsWindowChromeController
+import org.ide.lti.desktop.window.resolveTaskbarIndicator
 import org.ide.lti.desktop.window.restoreWindow
 import org.ide.lti.shared.LtiSharedApp
 import org.ide.lti.shared.di.initKoin
 import org.koin.core.context.GlobalContext
+import kotlin.math.hypot
 import kotlin.time.Duration.Companion.seconds
+
+private const val NATIVE_DRAG_HANDOFF_THRESHOLD_PX = 4f
+private const val MAXIMIZED_DRAG_UNSNAP_DELTA_PX = 15
 
 private fun buildWindowControlActions(
     windowState: WindowState,
     window: ComposeWindow,
     onClose: () -> Unit,
+    windowChromeController: WindowsWindowChromeController? = null,
 ): WindowControlActions {
     var dragStartMouseX = 0
     var dragStartMouseY = 0
     var dragStartWindowX = 0
     var dragStartWindowY = 0
     var isDragging = false
+    var dragDeltaX = 0f
+    var dragDeltaY = 0f
+    var nativeDragHandoffAttempted = false
+
+    val toggleMaximized: () -> Unit = {
+        val isMaximizedNow = windowState.placement == WindowPlacement.Maximized ||
+            (window.extendedState and java.awt.Frame.MAXIMIZED_BOTH) != 0
+        windowState.placement = if (isMaximizedNow) {
+            WindowPlacement.Floating
+        } else {
+            WindowPlacement.Maximized
+        }
+    }
 
     return WindowControlActions(
         onMinimize = {
@@ -79,17 +106,13 @@ private fun buildWindowControlActions(
             } catch (_: Throwable) {
             }
         },
-        onMaximize = {
-            windowState.placement =
-                if (windowState.placement == WindowPlacement.Maximized) {
-                    WindowPlacement.Floating
-                } else {
-                    WindowPlacement.Maximized
-                }
-        },
+        onMaximize = toggleMaximized,
         onClose = onClose,
         onDragWindow = {
             isDragging = true
+            dragDeltaX = 0f
+            dragDeltaY = 0f
+            nativeDragHandoffAttempted = false
             val mouseLoc = java.awt.MouseInfo.getPointerInfo()?.location
             if (mouseLoc != null) {
                 dragStartMouseX = mouseLoc.x
@@ -100,12 +123,27 @@ private fun buildWindowControlActions(
         },
         onDragDelta = { dx, dy ->
             if (isDragging) {
+                dragDeltaX += dx
+                dragDeltaY += dy
+                if (!nativeDragHandoffAttempted &&
+                    windowChromeController != null &&
+                    hypot(dragDeltaX, dragDeltaY) >= NATIVE_DRAG_HANDOFF_THRESHOLD_PX
+                ) {
+                    nativeDragHandoffAttempted = true
+                    if (windowChromeController.beginNativeDrag()) {
+                        isDragging = false
+                        return@WindowControlActions
+                    }
+                }
                 val mouseLoc = java.awt.MouseInfo.getPointerInfo()?.location
                 if (windowState.placement == WindowPlacement.Maximized) {
-                    if (mouseLoc != null && dragStartMouseY != 0 && (mouseLoc.y - dragStartMouseY) > 15) {
+                    if (mouseLoc != null &&
+                        dragStartMouseY != 0 &&
+                        (mouseLoc.y - dragStartMouseY) > MAXIMIZED_DRAG_UNSNAP_DELTA_PX
+                    ) {
                         windowState.placement = WindowPlacement.Floating
                         dragStartWindowX = mouseLoc.x - (window.width / 2)
-                        dragStartWindowY = mouseLoc.y - 15
+                        dragStartWindowY = mouseLoc.y - MAXIMIZED_DRAG_UNSNAP_DELTA_PX
                         dragStartMouseX = mouseLoc.x
                         dragStartMouseY = mouseLoc.y
                         window.setLocation(dragStartWindowX, dragStartWindowY)
@@ -125,10 +163,16 @@ private fun buildWindowControlActions(
             isDragging = false
             dragStartMouseX = 0
             dragStartMouseY = 0
+            dragDeltaX = 0f
+            dragDeltaY = 0f
+            nativeDragHandoffAttempted = false
         },
         isMaximized = {
             windowState.placement == WindowPlacement.Maximized ||
                 (window.extendedState and java.awt.Frame.MAXIMIZED_BOTH) != 0
+        },
+        onMaximizeButtonBoundsChanged = windowChromeController?.let { controller ->
+            controller::updateMaximizeBounds
         },
     )
 }
@@ -152,6 +196,13 @@ fun main() {
     StartupTiming.log("Preferences loaded")
     application {
         var mainWinRef by remember { mutableStateOf<java.awt.Window?>(null) }
+        val taskbarProgress = remember { DesktopTaskbarProgress() }
+        val windowsWakeLock = remember { WindowsWakeLock() }
+        var latestObservedRun by remember { mutableStateOf<BuildRun?>(null) }
+        var latestSessionSnapshot by remember { mutableStateOf(BackgroundSessionSnapshot()) }
+        var activeWorkbenchJobs by remember { mutableIntStateOf(0) }
+        var isMainWindowFocused by remember { mutableStateOf(true) }
+        var acknowledgedFailureRunId by remember { mutableStateOf<String?>(null) }
         var openSettingsRequest by remember { mutableLongStateOf(0L) }
         val windowState =
             rememberWindowState(
@@ -185,6 +236,8 @@ fun main() {
 
                     when (report) {
                         is org.ide.lti.core.domain.tools.ShutdownReport.Stopped -> {
+                            windowsWakeLock.close()
+                            taskbarProgress.clear(mainWinRef)
                             exitApplication()
                         }
 
@@ -242,17 +295,16 @@ fun main() {
         }
 
         @OptIn(ExperimentalCoroutinesApi::class)
-        LaunchedEffect(backgroundSessionManager) {
-            val sessions = backgroundSessionManager ?: return@LaunchedEffect
+        LaunchedEffect(Unit) {
             val koin = org.koin.core.context.GlobalContext.getOrNull()
-            val devicesRepo = koin?.getOrNull<ConnectedDeviceRepository>()
             val wsManager = koin?.getOrNull<WorkspaceManager>()
             val observeRuns = koin?.getOrNull<ObserveRunUseCase>()
+            val workbenchRunner = koin?.getOrNull<WorkbenchRunner>()
 
-            if (devicesRepo != null) {
+            if (workbenchRunner != null) {
                 launch {
-                    devicesRepo.getConnectedDevices().collect { devices ->
-                        sessions.syncConnectedDevices(devices)
+                    workbenchRunner.activeJobs.collect { count ->
+                        activeWorkbenchJobs = count
                     }
                 }
             }
@@ -263,10 +315,38 @@ fun main() {
                             if (ws == null) flowOf(emptyList()) else observeRuns.observeRuns(ws.id)
                         }
                         .collect { runs ->
-                            runs.sortedByDescending { it.startedAt }.take(SYNCED_RUNS_LIMIT).forEach { run ->
-                                sessions.syncBuildRun(run)
+                            latestObservedRun = runs.maxByOrNull { it.startedAt }
+                            backgroundSessionManager?.let { sessions ->
+                                runs.sortedByDescending { it.startedAt }
+                                    .take(SYNCED_RUNS_LIMIT)
+                                    .forEach { run -> sessions.syncBuildRun(run) }
                             }
                         }
+                }
+            }
+        }
+
+        DisposableEffect(Unit) {
+            onDispose {
+                windowsWakeLock.close()
+            }
+        }
+
+        LaunchedEffect(backgroundSessionManager) {
+            val sessions = backgroundSessionManager ?: return@LaunchedEffect
+            val koin = org.koin.core.context.GlobalContext.getOrNull()
+            val devicesRepo = koin?.getOrNull<ConnectedDeviceRepository>()
+
+            launch {
+                sessions.state.collect { snapshot ->
+                    latestSessionSnapshot = snapshot
+                }
+            }
+            if (devicesRepo != null) {
+                launch {
+                    devicesRepo.getConnectedDevices().collect { devices ->
+                        sessions.syncConnectedDevices(devices)
+                    }
                 }
             }
             sessions.jumpRequests.collect { target ->
@@ -367,28 +447,112 @@ fun main() {
                 StartupTiming.log("MainWindow composition entered")
             }
             val composeWindow = window
-            val windowControlActions = remember(composeWindow, windowState) {
+            val windowChromeController = remember(composeWindow, windowState) {
+                if (DesktopOs.current == DesktopOs.Windows) {
+                    WindowsWindowChromeController(
+                        window = composeWindow,
+                        onMaximizeRequested = {
+                            val maximizedNow = windowState.placement == WindowPlacement.Maximized ||
+                                (composeWindow.extendedState and java.awt.Frame.MAXIMIZED_BOTH) != 0
+                            windowState.placement = if (maximizedNow) {
+                                WindowPlacement.Floating
+                            } else {
+                                WindowPlacement.Maximized
+                            }
+                        },
+                    )
+                } else {
+                    null
+                }
+            }
+            val windowControlActions = remember(composeWindow, windowState, windowChromeController) {
                 buildWindowControlActions(
                     windowState = windowState,
                     window = composeWindow,
                     onClose = requestExit,
+                    windowChromeController = windowChromeController,
                 )
             }
 
-            DisposableEffect(composeWindow, workspaceDropCoordinator) {
+            DisposableEffect(composeWindow, workspaceDropCoordinator, windowChromeController) {
                 StartupTiming.log("MainWindow native window attached")
                 mainWinRef = composeWindow
+                isMainWindowFocused = composeWindow.isFocused
+                val focusListener = object : java.awt.event.WindowFocusListener {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {
+                        isMainWindowFocused = true
+                    }
+
+                    override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
+                        isMainWindowFocused = false
+                    }
+                }
+                val stateListener = java.awt.event.WindowStateListener { event ->
+                    val maximizedNow = (event.newState and java.awt.Frame.MAXIMIZED_BOTH) != 0
+                    val maximizedBefore = (event.oldState and java.awt.Frame.MAXIMIZED_BOTH) != 0
+                    if (maximizedNow && windowState.placement != WindowPlacement.Maximized) {
+                        windowState.placement = WindowPlacement.Maximized
+                    } else if (maximizedBefore && !maximizedNow && windowState.placement == WindowPlacement.Maximized) {
+                        windowState.placement = WindowPlacement.Floating
+                    }
+                }
+                composeWindow.addWindowFocusListener(focusListener)
+                composeWindow.addWindowStateListener(stateListener)
                 composeWindow.minimumSize = java.awt.Dimension(
                     ComponentSize.MainWindowMinWidth.value.toInt(),
                     ComponentSize.MainWindowMinHeight.value.toInt(),
                 )
+                windowChromeController?.attach(isDark = initialAppSettings.isDarkTheme)
                 val detachDrop = workspaceDropCoordinator?.let { coordinator ->
                     AwtFileDropBridge.attach(composeWindow, coordinator, coroutineScope)
                 }
                 onDispose {
                     detachDrop?.invoke()
+                    windowChromeController?.detach()
+                    composeWindow.removeWindowStateListener(stateListener)
+                    composeWindow.removeWindowFocusListener(focusListener)
+                    taskbarProgress.clear(composeWindow)
+                    windowsWakeLock.setActive(false)
                     mainWinRef = null
                 }
+            }
+
+            LaunchedEffect(windowChromeController, initialAppSettings.isDarkTheme) {
+                windowChromeController?.updateDarkTheme(initialAppSettings.isDarkTheme)
+            }
+
+            LaunchedEffect(
+                composeWindow,
+                latestObservedRun,
+                latestSessionSnapshot,
+                activeWorkbenchJobs,
+                isMainWindowFocused,
+                acknowledgedFailureRunId,
+            ) {
+                val run = latestObservedRun
+                if (isMainWindowFocused &&
+                    run != null &&
+                    (run.state == RunState.FAILED || run.state == RunState.INTERRUPTED) &&
+                    acknowledgedFailureRunId != run.id
+                ) {
+                    acknowledgedFailureRunId = run.id
+                }
+                val showFailureHighlight = run != null &&
+                    (run.state == RunState.FAILED || run.state == RunState.INTERRUPTED) &&
+                    run.id != acknowledgedFailureRunId &&
+                    !isMainWindowFocused
+                val indicator = resolveTaskbarIndicator(
+                    latestRun = run,
+                    sessionSnapshot = latestSessionSnapshot,
+                    activeWorkbenchJobs = activeWorkbenchJobs,
+                    showFailureHighlight = showFailureHighlight,
+                )
+                taskbarProgress.update(composeWindow, indicator)
+
+                val keepAwake = (run?.state?.isActive == true) ||
+                    latestSessionSnapshot.sessions.any { it.state.isActive } ||
+                    activeWorkbenchJobs > 0
+                windowsWakeLock.setActive(keepAwake)
             }
 
             DisposableEffect(actionDispatcher, windowControlActions) {

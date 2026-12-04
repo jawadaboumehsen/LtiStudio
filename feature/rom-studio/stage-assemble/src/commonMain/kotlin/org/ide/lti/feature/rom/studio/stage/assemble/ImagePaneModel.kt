@@ -259,12 +259,17 @@ class ImagePaneModel(
         }
     }
 
-    /** Opens the folder holding [entry] in Explorer (a tree of the project only: an image has no folder). */
+    /** Opens Explorer highlighting [entry] inside the project's unpacked tree. */
     private fun reveal(entry: ImageTreeEntry) {
         val folder = state.value.tree?.hostFolder ?: return
-        val inside = entry.path.trimEnd('/').substringBeforeLast('/', "")
-        val path = if (inside.isEmpty()) folder else folder + "\\" + inside.replace('/', '\\')
-        openInExplorer(path)
+        val relative = entry.path.trim('/')
+        val sep = if ('\\' in folder || folder.startsWith("\\\\")) '\\' else '/'
+        val path = if (relative.isEmpty()) {
+            folder
+        } else {
+            folder.trimEnd('\\', '/') + sep + relative.replace('/', sep)
+        }
+        revealInExplorer(path)
     }
 
     private fun rename(newName: String) {
@@ -333,7 +338,7 @@ class ImagePaneModel(
         }
     }
 
-    /** Copies [entry] out to `out/toolkit/` and opens the folder it landed in. */
+    /** Copies [entry] out to `out/toolkit/` and highlights it in Explorer when extracted as a single file. */
     private fun extract(entry: ImageTreeEntry) = task("Extracting ${entry.path}") { images ->
         val s = state.value
         val dest = if (s.image != null) {
@@ -343,7 +348,11 @@ class ImagePaneModel(
             images.extract(workspaceId, partition, path)
         }
         mutableState.update { it.copy(message = "Copied to $dest") }
-        environment?.openFolder(if (s.image != null) dest else dest.substringBeforeLast('\\').substringBeforeLast('/'))
+        if (s.image != null) {
+            environment?.openFolder(dest)
+        } else {
+            environment?.revealFile(dest)
+        }
     }
 
     /** The whole tree is already unpacked by Extract: this opens it in Explorer. */
@@ -356,6 +365,13 @@ class ImagePaneModel(
         scope.launch {
             val opened = environment?.openFolder(folder) == true
             if (!opened) mutableState.update { it.copy(message = "Open $folder in Explorer") }
+        }
+    }
+
+    private fun revealInExplorer(path: String) {
+        scope.launch {
+            val revealed = environment?.revealFile(path) == true
+            if (!revealed) mutableState.update { it.copy(message = "Reveal $path in Explorer") }
         }
     }
 

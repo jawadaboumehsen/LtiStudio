@@ -17,6 +17,10 @@ import io.ltirom.tooling.core.ToolPath
 import io.ltirom.tooling.operations.WorkbenchOps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import org.ide.lti.core.common.utils.runCatchingCancellable
@@ -56,6 +60,11 @@ class WorkbenchRunner(
     /** Where every job's start, end and reported lines go (the Studio's Output panel). */
     val log: WorkbenchLog = WorkbenchLog(),
 ) {
+    private val activeJobCount = MutableStateFlow(0)
+
+    /** Number of interactive workbench jobs currently running across workspaces. */
+    val activeJobs: StateFlow<Int> = activeJobCount.asStateFlow()
+
     /** Whether [feature] (a [RiskyFeature]) was acknowledged in [workspaceId]; asked once per workspace (FR-035). */
     suspend fun isAcknowledged(workspaceId: String, feature: String): Boolean =
         acknowledgements.isAcknowledged(workspace(workspaceId), feature)
@@ -81,22 +90,26 @@ class WorkbenchRunner(
         return when (val acquired = lock.acquire(ws, jobName)) {
             is LockResult.Locked -> throw RefusalException(RefusalCatalog.workspaceLocked(holder = acquired.holderName))
 
-            is LockResult.Acquired -> try {
-                log.add(LogLevel.INF, "$jobName: started in ${ws.name}")
-                refuseDuringBuild(workspaceId)
-                val job = Job(ws)
-                if (checkLinks) job.requireNoLinks()
-                job.block().also { log.add(LogLevel.OK, "$jobName: done") }
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                when (e) {
-                    is CancellationException -> log.add(LogLevel.WRN, "$jobName: cancelled")
-                    is RefusalException -> log.add(LogLevel.ERR, "$jobName: ${e.refusal.cause} (${e.refusal.item})")
-                    else -> log.add(LogLevel.ERR, "$jobName: ${e.message ?: e::class.simpleName}")
+            is LockResult.Acquired -> {
+                activeJobCount.update { it + 1 }
+                try {
+                    log.add(LogLevel.INF, "$jobName: started in ${ws.name}")
+                    refuseDuringBuild(workspaceId)
+                    val job = Job(ws)
+                    if (checkLinks) job.requireNoLinks()
+                    job.block().also { log.add(LogLevel.OK, "$jobName: done") }
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    when (e) {
+                        is CancellationException -> log.add(LogLevel.WRN, "$jobName: cancelled")
+                        is RefusalException -> log.add(LogLevel.ERR, "$jobName: ${e.refusal.cause} (${e.refusal.item})")
+                        else -> log.add(LogLevel.ERR, "$jobName: ${e.message ?: e::class.simpleName}")
+                    }
+                    throw e
+                } finally {
+                    activeJobCount.update { (it - 1).coerceAtLeast(0) }
+                    // Released even when the job was cancelled: a cancelled coroutine cannot run the remote delete.
+                    withContext(NonCancellable) { acquired.handle.release() }
                 }
-                throw e
-            } finally {
-                // Released even when the job was cancelled: a cancelled coroutine cannot run the remote delete.
-                withContext(NonCancellable) { acquired.handle.release() }
             }
         }
     }

@@ -51,11 +51,14 @@ import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.IdeHintText
 import org.ide.lti.core.designsystem.component.display.ideShellCardSurface
+import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.feedback.GlassBanner
 import org.ide.lti.core.designsystem.component.feedback.GlassBannerAction
 import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.GlassToggle
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuAction
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuArea
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
 import org.ide.lti.core.designsystem.component.progress.GlassSkeletonList
@@ -314,6 +317,37 @@ private fun Header(
     }
 }
 
+private fun buildInventoryContextMenuActions(
+    candidate: DebloatCandidate,
+    picked: Boolean,
+    canToggle: Boolean,
+    onToggle: (DebloatCandidate) -> Unit,
+    copyToClipboard: (String) -> Unit,
+): List<GlassContextMenuAction> = buildList {
+    val apkPath = "${candidate.partition}/${candidate.relativePath}"
+    if (canToggle) {
+        add(
+            GlassContextMenuAction(
+                label = if (picked) "Keep App" else "Mark for Removal",
+            ) { onToggle(candidate) },
+        )
+    }
+    candidate.packageId?.takeIf { it.isNotBlank() }?.let { packageId ->
+        add(
+            GlassContextMenuAction(
+                label = "Copy Package ID",
+                isDividerBefore = canToggle,
+            ) { copyToClipboard(packageId) },
+        )
+    }
+    add(
+        GlassContextMenuAction(
+            label = "Copy APK Path",
+            isDividerBefore = canToggle && candidate.packageId.isNullOrBlank(),
+        ) { copyToClipboard(apkPath) },
+    )
+}
+
 @Composable
 private fun InventoryRow(
     candidate: DebloatCandidate,
@@ -326,59 +360,101 @@ private fun InventoryRow(
 ) {
     val protected = DebloatInventory.isProtected(candidate)
     val needed = !risk?.blockers.isNullOrEmpty()
-    Column(modifier = Modifier.fillMaxWidth().testTag("DebloatRow")) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                checked = picked,
-                onCheckedChange = { onToggle(candidate) },
-                enabled = !protected && (picked || !needed),
+    val canToggle = !protected && (picked || !needed)
+    val copyToClipboard = rememberCopyToClipboard()
+
+    GlassContextMenuArea(
+        items = {
+            buildInventoryContextMenuActions(
+                candidate = candidate,
+                picked = picked,
+                canToggle = canToggle,
+                onToggle = onToggle,
+                copyToClipboard = copyToClipboard,
             )
-            AppIcon(app.iconFile)
-            Column(modifier = Modifier.weight(1f)) {
-                app.name?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = FontSize.BodySmall,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = ideFontFamily(),
-                    )
-                }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().testTag("DebloatRow")) {
+            InventoryRowHeader(
+                candidate = candidate,
+                picked = picked,
+                canToggle = canToggle,
+                badgeLabel = when {
+                    protected -> "Protected"
+                    needed -> "Needed"
+                    else -> null
+                },
+                app = app,
+                opinions = opinions,
+                onToggle = onToggle,
+            )
+            risk?.let { Reasons(it) }
+            opinions.mapNotNull { (list, opinion) -> opinion.note?.let { "$list says: $it" } }
+                .forEach { IdeHintText(it) }
+            details?.let { Facts(it) }
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun InventoryRowHeader(
+    candidate: DebloatCandidate,
+    picked: Boolean,
+    canToggle: Boolean,
+    badgeLabel: String?,
+    app: ShownApp,
+    opinions: List<Pair<String, CommunityOpinion>>,
+    onToggle: (DebloatCandidate) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = picked,
+            onCheckedChange = { onToggle(candidate) },
+            enabled = canToggle,
+        )
+        AppIcon(app.iconFile)
+        Column(modifier = Modifier.weight(1f)) {
+            app.name?.let {
                 Text(
-                    text = label(candidate),
-                    color = if (app.name == null) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    fontSize = if (app.name == null) FontSize.BodySmall else FontSize.Micro,
-                    fontFamily = codeFontFamily(),
-                )
-            }
-            if (protected || needed) GlassChip(label = if (protected) "Protected" else "Needed", selected = false)
-            // A community list's opinion, beside the verdict above and never part of it.
-            opinions.forEach { (list, opinion) ->
-                GlassChip(
-                    label = "$list: ${opinion.rating}",
-                    selected = false,
-                    modifier = Modifier.testTag("CommunityOpinion_$list"),
+                    text = it,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = FontSize.BodySmall,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = ideFontFamily(),
                 )
             }
             Text(
-                text = formatBytes(candidate.sizeBytes),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = FontSize.Micro,
+                text = label(candidate),
+                color = if (app.name == null) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontSize = if (app.name == null) FontSize.BodySmall else FontSize.Micro,
                 fontFamily = codeFontFamily(),
             )
         }
-        risk?.let { Reasons(it) }
-        opinions.mapNotNull { (list, opinion) -> opinion.note?.let { "$list says: $it" } }
-            .forEach { IdeHintText(it) }
-        details?.let { Facts(it) }
+        badgeLabel?.let { GlassChip(label = it, selected = false) }
+        // A community list's opinion, beside the verdict above and never part of it.
+        opinions.forEach { (list, opinion) ->
+            GlassChip(
+                label = "$list: ${opinion.rating}",
+                selected = false,
+                modifier = Modifier.testTag("CommunityOpinion_$list"),
+            )
+        }
+        Text(
+            text = formatBytes(candidate.sizeBytes),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = FontSize.Micro,
+            fontFamily = codeFontFamily(),
+        )
     }
 }
 

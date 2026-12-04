@@ -41,6 +41,7 @@ import org.ide.lti.core.domain.pipeline.stages.Preflight
 import org.ide.lti.core.domain.pipeline.stages.PreflightFinding
 import org.ide.lti.core.domain.pipeline.stages.PreflightFix
 import org.ide.lti.core.domain.pipeline.toolkit.RefusalException
+import org.ide.lti.core.domain.ports.AppEnvironmentPort
 import org.ide.lti.core.domain.ports.EnvironmentReadinessPort
 import org.ide.lti.core.domain.provenance.BuildProvenanceGenerator
 import org.ide.lti.core.domain.provenance.ProvenanceVerifier
@@ -57,8 +58,10 @@ import org.ide.lti.core.domain.workbench.DeviceVerdict
 import org.ide.lti.core.domain.workbench.WorkbenchRunner
 import org.ide.lti.core.domain.workspace.BuildReport
 import org.ide.lti.core.domain.workspace.BuildReportText
+import org.ide.lti.core.domain.workspace.WorkspaceArtifactPaths
 import org.ide.lti.core.domain.workspace.WorkspaceManager
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
+import org.ide.lti.core.model.run.Artifact
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
@@ -143,6 +146,7 @@ class BuildRunViewModel(
     private val buildReport: BuildReport? = null,
     private val deviceTest: DeviceTest? = null,
     private val runner: WorkbenchRunner? = null,
+    private val environment: AppEnvironmentPort? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BuildRunUiState())
@@ -546,6 +550,15 @@ class BuildRunViewModel(
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun revealArtifact(artifact: Artifact) {
+        val env = environment ?: return
+        val hostPath = WorkspaceArtifactPaths.resolveHostPath(_uiState.value.currentWorkspace, artifact.linuxPath)
+            ?: return
+        viewModelScope.launch {
+            env.revealFile(hostPath)
+        }
     }
 }
 

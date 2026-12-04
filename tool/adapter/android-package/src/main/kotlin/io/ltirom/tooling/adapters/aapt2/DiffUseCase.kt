@@ -16,6 +16,7 @@ class DiffUseCase(private val repository: ToolRepository) {
             help = help,
             ignoreIdShift = ignoreIdShift
         )
+
         this.repository.execute(command, context)
     }
 }

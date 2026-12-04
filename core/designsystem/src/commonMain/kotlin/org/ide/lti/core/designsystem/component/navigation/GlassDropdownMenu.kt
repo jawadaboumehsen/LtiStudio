@@ -105,13 +105,6 @@ fun GlassDropdownMenu(
 ) {
     val density = LocalDensity.current
     val dpOffset = with(density) { DpOffset(offset.x.toDp(), offset.y.toDp()) }
-    val shadowPx = with(density) { Elevation.Panel.toPx() }
-    val colors = MaterialTheme.colorScheme
-    val chrome = resolveMenuChromeColors(
-        appTheme = GlassTheme.appTheme,
-        effectsEnabled = GlassTheme.effectsEnabled,
-        colors = colors,
-    )
     val menuShape = GlassShapes.Medium
 
     DropdownMenu(
@@ -125,47 +118,65 @@ fun GlassDropdownMenu(
         shadowElevation = Elevation.None,
         border = null,
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides colors.onSurface,
-            LocalMacOsMenuSelectionGutter provides showSelectionGutter,
+        GlassDropdownMenuPanel(
+            showSelectionGutter = showSelectionGutter,
+            content = content,
+        )
+    }
+}
+
+@Composable
+internal fun GlassDropdownMenuPanel(showSelectionGutter: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val density = LocalDensity.current
+    val shadowPx = with(density) { Elevation.Panel.toPx() }
+    val colors = MaterialTheme.colorScheme
+    val chrome = resolveMenuChromeColors(
+        appTheme = GlassTheme.appTheme,
+        effectsEnabled = GlassTheme.effectsEnabled,
+        colors = colors,
+    )
+    val menuShape = GlassShapes.Medium
+
+    CompositionLocalProvider(
+        LocalContentColor provides colors.onSurface,
+        LocalMacOsMenuSelectionGutter provides showSelectionGutter,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(Spacing.ExtraSmall)
+                .graphicsLayer {
+                    shadowElevation = shadowPx
+                    shape = menuShape
+                    clip = false
+                    spotShadowColor = GlassLayoutColors.PanelShadow
+                    ambientShadowColor = GlassLayoutColors.PanelShadow
+                }
+                .clip(menuShape)
+                .background(chrome.container, menuShape)
+                .drawWithCache {
+                    val brush = Brush.verticalGradient(
+                        colors = listOf(chrome.specularTop, Color.Transparent),
+                        startY = 0f,
+                        endY = size.height.coerceAtLeast(1f),
+                    )
+                    onDrawWithContent {
+                        if (chrome.specularTop.alpha > 0f) drawRect(brush = brush)
+                        drawContent()
+                    }
+                }
+                .glassOutlineBorder(
+                    width = StrokeWidth.Hairline,
+                    color = chrome.border,
+                    shape = menuShape,
+                ),
         ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .padding(Spacing.ExtraSmall)
-                    .graphicsLayer {
-                        shadowElevation = shadowPx
-                        shape = menuShape
-                        clip = false
-                        spotShadowColor = GlassLayoutColors.PanelShadow
-                        ambientShadowColor = GlassLayoutColors.PanelShadow
-                    }
-                    .clip(menuShape)
-                    .background(chrome.container, menuShape)
-                    .drawWithCache {
-                        val brush = Brush.verticalGradient(
-                            colors = listOf(chrome.specularTop, Color.Transparent),
-                            startY = 0f,
-                            endY = size.height.coerceAtLeast(1f),
-                        )
-                        onDrawWithContent {
-                            if (chrome.specularTop.alpha > 0f) drawRect(brush = brush)
-                            drawContent()
-                        }
-                    }
-                    .glassOutlineBorder(
-                        width = StrokeWidth.Hairline,
-                        color = chrome.border,
-                        shape = menuShape,
-                    ),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = ComponentSize.DropdownMenuMinWidth)
-                        .width(IntrinsicSize.Max)
-                        .padding(vertical = Spacing.ExtraSmall),
-                    content = content,
-                )
-            }
+                    .widthIn(min = ComponentSize.DropdownMenuMinWidth)
+                    .width(IntrinsicSize.Max)
+                    .padding(vertical = Spacing.ExtraSmall),
+                content = content,
+            )
         }
     }
 }

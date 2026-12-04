@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import org.ide.lti.core.common.timing.StartupTiming
 import org.ide.lti.core.designsystem.component.layout.GlassBackdrop
+import org.ide.lti.core.designsystem.component.navigation.ProvideGlassContextMenuRepresentation
 import org.ide.lti.core.designsystem.theme.AccentColor
 import org.ide.lti.core.designsystem.theme.AppTheme
 import org.ide.lti.core.designsystem.theme.Appearance
@@ -119,53 +120,55 @@ fun LtiSharedApp(
                 reducedMotion = appSettingsState.reducedMotion,
                 appearance = appearance,
             ) {
-                Box(
-                    modifier = modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Continuous native backdrop
-                    GlassBackdrop()
+                ProvideGlassContextMenuRepresentation {
+                    Box(
+                        modifier = modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // Continuous native backdrop
+                        GlassBackdrop()
 
-                    // Render main destination directly on Frame 1 without splash delay
-                    SharedApp(
-                        openSettingsRequest = openSettingsRequest,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    windowDialogs()
-
-                    if (drawerOpen && backgroundSessionManager != null) {
-                        val sessionSnapshot by backgroundSessionManager.state.collectAsStateWithLifecycle()
-                        val onJump = remember(backgroundSessionManager, closeDrawer) {
-                            { target: BackgroundSessionJumpTarget ->
-                                backgroundSessionManager.requestJump(target)
-                                closeDrawer()
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = Spacing.Large, bottom = Spacing.ExtraExtraLarge)
-                                .widthIn(max = ComponentSize.StudioDialogMaxWidth),
-                        ) {
-                            BackgroundSessionDrawer(
-                                snapshot = sessionSnapshot,
-                                onJump = onJump,
-                                onCancelSession = backgroundSessionManager::cancelSession,
-                                onDismissSession = backgroundSessionManager::dismissSession,
-                                onDismissAlert = backgroundSessionManager::dismissAlert,
-                                onClearCompleted = backgroundSessionManager::clearCompleted,
-                                onMarkAllRead = backgroundSessionManager::markAllAlertsRead,
-                                onClose = closeDrawer,
-                            )
-                        }
-                    }
-
-                    if (workspaceDropCoordinator != null) {
-                        DropIngestOverlay(
-                            state = dropState,
-                            onDismissBanner = workspaceDropCoordinator::clearBanner,
+                        // Render main destination directly on Frame 1 without splash delay
+                        SharedApp(
+                            openSettingsRequest = openSettingsRequest,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        windowDialogs()
+
+                        if (drawerOpen && backgroundSessionManager != null) {
+                            val sessionSnapshot by backgroundSessionManager.state.collectAsStateWithLifecycle()
+                            val onJump = remember(backgroundSessionManager, closeDrawer) {
+                                { target: BackgroundSessionJumpTarget ->
+                                    backgroundSessionManager.requestJump(target)
+                                    closeDrawer()
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = Spacing.Large, bottom = Spacing.ExtraExtraLarge)
+                                    .widthIn(max = ComponentSize.StudioDialogMaxWidth),
+                            ) {
+                                BackgroundSessionDrawer(
+                                    snapshot = sessionSnapshot,
+                                    onJump = onJump,
+                                    onCancelSession = backgroundSessionManager::cancelSession,
+                                    onDismissSession = backgroundSessionManager::dismissSession,
+                                    onDismissAlert = backgroundSessionManager::dismissAlert,
+                                    onClearCompleted = backgroundSessionManager::clearCompleted,
+                                    onMarkAllRead = backgroundSessionManager::markAllAlertsRead,
+                                    onClose = closeDrawer,
+                                )
+                            }
+                        }
+
+                        if (workspaceDropCoordinator != null) {
+                            DropIngestOverlay(
+                                state = dropState,
+                                onDismissBanner = workspaceDropCoordinator::clearBanner,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }

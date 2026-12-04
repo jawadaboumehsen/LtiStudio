@@ -24,4 +24,7 @@ interface AppEnvironmentPort {
 
     /** Opens [path] in the system file manager; false when it cannot. */
     suspend fun openFolder(path: String): Boolean
+
+    /** Opens the system file manager highlighting [path] when supported, or its folder; false when it cannot. */
+    suspend fun revealFile(path: String): Boolean = openFolder(path)
 }

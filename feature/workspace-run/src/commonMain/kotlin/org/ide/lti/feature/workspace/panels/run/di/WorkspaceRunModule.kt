@@ -36,6 +36,7 @@ val workspaceRunModule: Module = module {
             buildReport = getOrNull(),
             deviceTest = getOrNull(),
             runner = getOrNull(),
+            environment = getOrNull(),
         )
     }
 }

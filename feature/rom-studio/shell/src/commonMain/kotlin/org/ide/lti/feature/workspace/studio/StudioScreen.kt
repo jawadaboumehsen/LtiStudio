@@ -33,12 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
 import org.ide.lti.core.designsystem.component.display.GlassCard
@@ -62,9 +64,12 @@ import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.StrokeWidth
 import org.ide.lti.core.domain.pipeline.PipelineStageSequence
 import org.ide.lti.core.domain.pipeline.configuration.ValidationError
+import org.ide.lti.core.domain.ports.AppEnvironmentPort
 import org.ide.lti.core.domain.workbench.WorkbenchLog
+import org.ide.lti.core.domain.workspace.WorkspaceArtifactPaths
 import org.ide.lti.core.domain.workspace.WorkspaceManager
 import org.ide.lti.core.model.run.StageId
+import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.ui.desktop.DetachablePanelId
 import org.ide.lti.core.ui.desktop.LocalDetachablePanelOpener
 import org.ide.lti.core.ui.desktop.LocalSessionDrawerController
@@ -123,10 +128,13 @@ fun StudioScreen(
     workspaceManager: WorkspaceManager = koinInject(),
     workbenchLog: WorkbenchLog? = getKoin().getOrNull(),
     appSettings: AppSettingsState? = getKoin().getOrNull(),
+    environmentPort: AppEnvironmentPort? = getKoin().getOrNull(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val shellState by viewModel.shellState.collectAsStateWithLifecycle()
+    val currentWorkspace by workspaceManager.currentWorkspace.collectAsStateWithLifecycle()
     val stageEditorRegistry = viewModel.stageEditorRegistry
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(workspaceId, initialStageId, initialObjectId) {
         viewModel.onEntry(
@@ -181,11 +189,18 @@ fun StudioScreen(
                 viewModel = viewModel,
                 stageEditorRegistry = stageEditorRegistry,
                 workspaceId = workspaceId,
+                currentWorkspace = currentWorkspace ?: uiState.availableWorkspaces.firstOrNull { it.id == workspaceId },
                 selectedStageId = selectedStageId,
                 selectedObjectId = selectedObjectId,
                 onNavigateToSetup = onNavigateToSetup,
                 onOpenSettings = onOpenSettings,
                 onOpenPlugins = { onNavigateToPlugins(workspaceId, null, "import") },
+                onRevealArtifact = { ws, artifact ->
+                    val hostPath = WorkspaceArtifactPaths.resolveHostPath(ws, artifact.linuxPath)
+                    if (hostPath != null && environmentPort != null) {
+                        coroutineScope.launch { environmentPort.revealFile(hostPath) }
+                    }
+                },
             )
         },
     )
@@ -199,11 +214,13 @@ private fun StudioContent(
     viewModel: StudioViewModel,
     stageEditorRegistry: StageEditorRegistry,
     workspaceId: String,
+    currentWorkspace: Workspace?,
     selectedStageId: StageId?,
     selectedObjectId: String?,
     onNavigateToSetup: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPlugins: () -> Unit,
+    onRevealArtifact: (Workspace?, org.ide.lti.core.model.run.Artifact) -> Unit,
 ) {
     if (selectedStageId != null && uiState.entry is StudioEntry.Editor) {
         val editor = stageEditorRegistry.editorFor(selectedStageId)
@@ -233,7 +250,12 @@ private fun StudioContent(
             )
         }
     } else if (shellState.selectedWorkspaceSection == WorkspaceSection.Artifacts) {
-        ArtifactsPanel(runs = uiState.runs, modifier = Modifier.fillMaxSize())
+        ArtifactsPanel(
+            runs = uiState.runs,
+            workspace = currentWorkspace,
+            onRevealArtifact = { artifact -> onRevealArtifact(currentWorkspace, artifact) },
+            modifier = Modifier.fillMaxSize(),
+        )
     } else if (shellState.selectedWorkspaceSection == WorkspaceSection.RomConfig) {
         WorkspaceConfigurationPanel(modifier = Modifier.fillMaxSize())
     } else if (shellState.selectedWorkspaceSection == WorkspaceSection.RunHistory) {

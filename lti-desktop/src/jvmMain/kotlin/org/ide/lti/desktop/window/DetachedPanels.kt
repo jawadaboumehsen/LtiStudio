@@ -52,6 +52,7 @@ import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.LtiTheme
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.copilot.BootloopCopilotAnalyzer
+import org.ide.lti.core.designsystem.component.navigation.ProvideGlassContextMenuRepresentation
 import org.ide.lti.core.domain.copilot.CrashSource
 import org.ide.lti.core.domain.desktop.WorkspaceDropCoordinator
 import org.ide.lti.core.domain.diff.ConfigDiffEngine
@@ -209,6 +210,11 @@ private fun ApplicationScope.DetachedToolWindowFrame(
             }
         }
 
+        val isDark = appTheme != AppTheme.Light
+        LaunchedEffect(window, isDark) {
+            WindowsWindowChromeController.applyDarkTitleBar(window, isDark)
+        }
+
         GlassSceneHost(effectsEnabled = effectsEnabled) {
             LtiTheme(
                 appTheme = appTheme,
@@ -216,21 +222,23 @@ private fun ApplicationScope.DetachedToolWindowFrame(
                 reducedMotion = reducedMotion,
                 appearance = appearance,
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    GlassBackdrop()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(Spacing.Medium),
-                    ) {
-                        content()
-                    }
-                    if (dropCoordinator != null) {
-                        val dropState by dropCoordinator.state.collectAsStateWithLifecycle()
-                        DropIngestOverlay(
-                            state = dropState,
-                            onDismissBanner = dropCoordinator::clearBanner,
-                        )
+                ProvideGlassContextMenuRepresentation {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        GlassBackdrop()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(Spacing.Medium),
+                        ) {
+                            content()
+                        }
+                        if (dropCoordinator != null) {
+                            val dropState by dropCoordinator.state.collectAsStateWithLifecycle()
+                            DropIngestOverlay(
+                                state = dropState,
+                                onDismissBanner = dropCoordinator::clearBanner,
+                            )
+                        }
                     }
                 }
             }

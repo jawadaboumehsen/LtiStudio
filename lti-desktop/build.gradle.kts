@@ -47,6 +47,8 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
             implementation(libs.jb.composeLifeCycle)
+            implementation(libs.jna)
+            implementation(libs.jna.platform)
             implementation("org.slf4j:slf4j-simple:2.0.16")
         }
 

@@ -53,6 +53,8 @@ import org.ide.lti.core.designsystem.component.actions.GlassIconButton
 import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuAction
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuArea
 import org.ide.lti.core.designsystem.component.primitives.glassOutlineBorder
 import org.ide.lti.core.designsystem.component.scroll.GlassDualScrollBox
 import org.ide.lti.core.designsystem.component.tooltip.GlassTooltipArea
@@ -259,6 +261,10 @@ private fun ConsoleDrawerLogs(
 ) {
     val diagnostics = GlassTheme.diagnosticColors
     val horizontalScrollState = rememberScrollState()
+    val copyToClipboard = rememberCopyToClipboard()
+    val cleanLogsText = remember(logs) {
+        logs.joinToString("\n") { it.replace(TERMINAL_CODES, "") }
+    }
 
     Box(
         modifier = modifier
@@ -301,13 +307,39 @@ private fun ConsoleDrawerLogs(
                         // Tools draw progress bars with terminal control codes; a log shows only their text.
                         val line = remember(raw) { raw.replace(TERMINAL_CODES, "") }
                         val lineTint = resolveLogLineTint(line, diagnostics, colorScheme)
-                        Text(
-                            text = line,
-                            style = logTextStyle,
-                            color = lineTint,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip,
-                        )
+                        GlassContextMenuArea(
+                            enabled = line.isNotBlank() || cleanLogsText.isNotBlank(),
+                            items = {
+                                buildList {
+                                    if (line.isNotBlank()) {
+                                        add(
+                                            GlassContextMenuAction(label = "Copy Line") {
+                                                copyToClipboard(line)
+                                            },
+                                        )
+                                    }
+                                    if (cleanLogsText.isNotBlank()) {
+                                        add(
+                                            GlassContextMenuAction(
+                                                label = "Copy All Logs",
+                                                isDividerBefore = line.isNotBlank(),
+                                            ) {
+                                                copyToClipboard(cleanLogsText)
+                                            },
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = line,
+                                style = logTextStyle,
+                                color = lineTint,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
+                            )
+                        }
                     }
                 }
             }

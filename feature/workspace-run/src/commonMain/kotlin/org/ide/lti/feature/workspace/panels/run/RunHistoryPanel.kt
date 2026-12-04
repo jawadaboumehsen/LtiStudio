@@ -63,6 +63,7 @@ import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.Presence
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
+import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.ui.timeline.InteractiveBuildTimeline
 
 @Composable
@@ -138,6 +139,7 @@ fun RunHistoryPanel(viewModel: RunHistoryViewModel, modifier: Modifier = Modifie
                         onVerifyProvenance = viewModel::verifyProvenance,
                         onCompareWith = viewModel::compareWith,
                         onSelectStageFilter = viewModel::selectStageFilter,
+                        onRevealArtifact = viewModel::revealArtifact,
                         modifier = Modifier.weight(0.55f).fillMaxHeight(),
                     )
                 }
@@ -208,6 +210,7 @@ private fun RunDetailsPane(
     onVerifyProvenance: () -> Unit,
     onCompareWith: (BuildRun) -> Unit,
     onSelectStageFilter: (StageId?, TimelineStepNode?) -> Unit,
+    onRevealArtifact: (Artifact) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val typography = GlassTheme.typography
@@ -290,7 +293,11 @@ private fun RunDetailsPane(
                     verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
                 ) {
                     selected.artifacts.forEach { artifact ->
-                        HistoryArtifactItem(artifact = artifact)
+                        HistoryArtifactItem(
+                            artifact = artifact,
+                            workspace = uiState.currentWorkspace,
+                            onRevealArtifact = onRevealArtifact,
+                        )
                     }
                 }
             }
@@ -499,35 +506,45 @@ private fun PhoneBadge(check: DeviceCheckResult) {
 }
 
 @Composable
-private fun HistoryArtifactItem(artifact: Artifact) {
+private fun HistoryArtifactItem(
+    artifact: Artifact,
+    workspace: Workspace? = null,
+    onRevealArtifact: ((Artifact) -> Unit)? = null,
+) {
     val typography = GlassTheme.typography
 
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.Small),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = artifact.linuxPath.substringAfterLast("/"),
-                    style = typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                val sizeStr = artifact.sizeBytes?.let { ByteFormatter.format(it) } ?: "Unknown size"
-                Text(
-                    text = sizeStr,
-                    style = typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    ArtifactContextMenuArea(
+        artifact = artifact,
+        workspace = workspace,
+        onRevealArtifact = onRevealArtifact,
+    ) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.Small),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = artifact.linuxPath.substringAfterLast("/"),
+                        style = typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val sizeStr = artifact.sizeBytes?.let { ByteFormatter.format(it) } ?: "Unknown size"
+                    Text(
+                        text = sizeStr,
+                        style = typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                GlassChip(
+                    label = artifact.presence.name,
+                    selected = artifact.presence == Presence.PRESENT,
                 )
             }
-
-            GlassChip(
-                label = artifact.presence.name,
-                selected = artifact.presence == Presence.PRESENT,
-            )
         }
     }
 }

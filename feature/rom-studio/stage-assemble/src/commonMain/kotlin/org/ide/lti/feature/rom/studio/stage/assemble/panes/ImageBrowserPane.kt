@@ -53,10 +53,13 @@ import org.ide.lti.core.designsystem.component.display.IdeTableHeader
 import org.ide.lti.core.designsystem.component.display.IdeTableHeaderCell
 import org.ide.lti.core.designsystem.component.display.IdeTableRow
 import org.ide.lti.core.designsystem.component.display.ideShellCardSurface
+import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
 import org.ide.lti.core.designsystem.component.feedback.GlassBanner
 import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
 import org.ide.lti.core.designsystem.component.inputs.GlassTextField
 import org.ide.lti.core.designsystem.component.inputs.TextFieldLeadingSlot
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuAction
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuArea
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingPlaceholder
 import org.ide.lti.core.designsystem.component.progress.GlassLoadingStatus
 import org.ide.lti.core.designsystem.component.progress.GlassProgressBar
@@ -276,6 +279,9 @@ private fun EntryTable(
                             ticked = entry.path in state.selected,
                             focused = entry == state.focused,
                             mark = marks[entry.path.trimEnd('/')],
+                            canCopyOut = state.busy == null,
+                            canReveal = state.tree?.hostFolder != null,
+                            editable = state.editable,
                             actions = actions,
                             compact = compact,
                         )
@@ -286,56 +292,128 @@ private fun EntryTable(
     }
 }
 
+@Suppress("LongParameterList")
+private fun buildEntryContextMenuActions(
+    entry: ImageTreeEntry,
+    ticked: Boolean,
+    canCopyOut: Boolean,
+    canReveal: Boolean,
+    editable: Boolean,
+    actions: ImagePaneActions,
+    copyToClipboard: (String) -> Unit,
+): List<GlassContextMenuAction> = buildList {
+    add(GlassContextMenuAction(label = "Inspect Details") { actions.focus(entry) })
+    add(
+        GlassContextMenuAction(
+            label = if (ticked) "Deselect" else "Select",
+        ) { actions.toggleSelected(entry) },
+    )
+    add(
+        GlassContextMenuAction(
+            label = "Copy Out",
+            enabled = canCopyOut,
+        ) { actions.extract(entry) },
+    )
+    if (canReveal) {
+        add(
+            GlassContextMenuAction(label = "Reveal in Explorer") {
+                actions.reveal(entry)
+            },
+        )
+    }
+    add(
+        GlassContextMenuAction(
+            label = "Copy Entry Path",
+            isDividerBefore = true,
+        ) { copyToClipboard(entry.path) },
+    )
+    if (editable) {
+        add(
+            GlassContextMenuAction(
+                label = "Rename…",
+                enabled = entry.target == null,
+                isDividerBefore = true,
+            ) { actions.startRename(entry) },
+        )
+        add(
+            GlassContextMenuAction(
+                label = "Delete…",
+                destructive = true,
+            ) { actions.startDelete(entry) },
+        )
+    }
+}
+
+@Suppress("LongParameterList")
 @Composable
 private fun EntryRow(
     entry: ImageTreeEntry,
     ticked: Boolean,
     focused: Boolean,
     mark: String?,
+    canCopyOut: Boolean,
+    canReveal: Boolean,
+    editable: Boolean,
     actions: ImagePaneActions,
     compact: Boolean,
 ) {
     val isDirectory = entry.path.endsWith("/")
-    IdeTableRow(
-        isSelected = focused,
-        onClick = { actions.focus(entry) },
-        modifier = Modifier.testTag("ImageTreeRow_${entry.path}"),
+    val copyToClipboard = rememberCopyToClipboard()
+    GlassContextMenuArea(
+        items = {
+            buildEntryContextMenuActions(
+                entry = entry,
+                ticked = ticked,
+                canCopyOut = canCopyOut,
+                canReveal = canReveal,
+                editable = editable,
+                actions = actions,
+                copyToClipboard = copyToClipboard,
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(Modifier.width(IconSize.ExtraLarge), Alignment.Center) {
-            Checkbox(checked = ticked, onCheckedChange = { actions.toggleSelected(entry) })
-        }
-        Row(
-            modifier = Modifier.weight(PATH_WEIGHT),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        IdeTableRow(
+            isSelected = focused,
+            onClick = { actions.focus(entry) },
+            modifier = Modifier.testTag("ImageTreeRow_${entry.path}"),
         ) {
-            Icon(
-                imageVector = when {
-                    entry.target != null -> Icons.Default.Link
-                    isDirectory -> Icons.Default.Folder
-                    else -> Icons.Default.Description
-                },
-                contentDescription = null,
-                tint = with(MaterialTheme.colorScheme) { if (isDirectory) primary else onSurfaceVariant },
-                modifier = Modifier.size(IconSize.Small),
-            )
-            ImageCell(
-                (entry.target?.let { "${entry.path} -> $it" } ?: entry.path) +
-                    (mark?.let { "  ($it in every build)" } ?: ""),
-            )
-        }
-        ImageCell(if (isDirectory) "" else formatBytes(entry.size), Modifier.weight(SIZE_WEIGHT))
-        if (!compact) {
-            ImageCell(
-                if (entry.hasOwner) entry.mode.toString(OCTAL).padStart(MODE_DIGITS, '0') else "",
-                Modifier.weight(1f),
-            )
-            val caps = if (entry.capabilities != 0L) " caps 0x${entry.capabilities.toString(HEX)}" else ""
-            ImageCell(
-                if (entry.hasOwner) "${entry.uid}:${entry.gid}$caps" else "no fs_config line",
-                Modifier.weight(1f),
-            )
-            ImageCell(entry.label, Modifier.weight(LABEL_WEIGHT))
+            Box(Modifier.width(IconSize.ExtraLarge), Alignment.Center) {
+                Checkbox(checked = ticked, onCheckedChange = { actions.toggleSelected(entry) })
+            }
+            Row(
+                modifier = Modifier.weight(PATH_WEIGHT),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                Icon(
+                    imageVector = when {
+                        entry.target != null -> Icons.Default.Link
+                        isDirectory -> Icons.Default.Folder
+                        else -> Icons.Default.Description
+                    },
+                    contentDescription = null,
+                    tint = with(MaterialTheme.colorScheme) { if (isDirectory) primary else onSurfaceVariant },
+                    modifier = Modifier.size(IconSize.Small),
+                )
+                ImageCell(
+                    (entry.target?.let { "${entry.path} -> $it" } ?: entry.path) +
+                        (mark?.let { "  ($it in every build)" } ?: ""),
+                )
+            }
+            ImageCell(if (isDirectory) "" else formatBytes(entry.size), Modifier.weight(SIZE_WEIGHT))
+            if (!compact) {
+                ImageCell(
+                    if (entry.hasOwner) entry.mode.toString(OCTAL).padStart(MODE_DIGITS, '0') else "",
+                    Modifier.weight(1f),
+                )
+                val caps = if (entry.capabilities != 0L) " caps 0x${entry.capabilities.toString(HEX)}" else ""
+                ImageCell(
+                    if (entry.hasOwner) "${entry.uid}:${entry.gid}$caps" else "no fs_config line",
+                    Modifier.weight(1f),
+                )
+                ImageCell(entry.label, Modifier.weight(LABEL_WEIGHT))
+            }
         }
     }
 }

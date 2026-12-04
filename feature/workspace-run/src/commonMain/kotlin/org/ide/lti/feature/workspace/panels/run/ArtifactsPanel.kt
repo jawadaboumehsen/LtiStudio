@@ -11,6 +11,7 @@ package org.ide.lti.feature.workspace.panels.run
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,15 +22,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import org.ide.lti.core.designsystem.component.display.rememberCopyToClipboard
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuAction
+import org.ide.lti.core.designsystem.component.navigation.GlassContextMenuArea
 import org.ide.lti.core.designsystem.component.scroll.GlassVerticalScrollBox
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
+import org.ide.lti.core.domain.workspace.WorkspaceArtifactPaths
+import org.ide.lti.core.model.run.Artifact
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
+import org.ide.lti.core.model.workspace.Workspace
 
 /** What the workspace's successful builds produced, newest build first: the package, its manifest and checksums. */
 @Composable
-fun ArtifactsPanel(runs: List<BuildRun>, modifier: Modifier = Modifier) {
+fun ArtifactsPanel(
+    runs: List<BuildRun>,
+    modifier: Modifier = Modifier,
+    workspace: Workspace? = null,
+    onRevealArtifact: ((Artifact) -> Unit)? = null,
+) {
     val typography = GlassTheme.typography
     val builds = remember(runs) {
         runs.filter { it.state == RunState.SUCCEEDED && it.artifacts.isNotEmpty() }
@@ -69,8 +81,57 @@ fun ArtifactsPanel(runs: List<BuildRun>, modifier: Modifier = Modifier) {
                     items = run.artifacts,
                     key = { "${run.id}/${it.linuxPath}" },
                     contentType = { "artifact_item" },
-                ) { ArtifactItem(it) }
+                ) { ArtifactItem(artifact = it, workspace = workspace, onRevealArtifact = onRevealArtifact) }
             }
         }
     }
+}
+
+@Composable
+internal fun ArtifactContextMenuArea(
+    artifact: Artifact,
+    workspace: Workspace?,
+    onRevealArtifact: ((Artifact) -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    val copyToClipboard = rememberCopyToClipboard()
+    val hostPath = remember(workspace, artifact.linuxPath) {
+        WorkspaceArtifactPaths.resolveHostPath(workspace, artifact.linuxPath)
+    }
+    GlassContextMenuArea(
+        items = {
+            buildList {
+                if (onRevealArtifact != null) {
+                    add(
+                        GlassContextMenuAction(
+                            label = "Reveal in Explorer",
+                            enabled = hostPath != null,
+                        ) { onRevealArtifact(artifact) },
+                    )
+                }
+                add(
+                    GlassContextMenuAction(
+                        label = "Copy Path",
+                        isDividerBefore = onRevealArtifact != null,
+                    ) { copyToClipboard(hostPath ?: artifact.linuxPath) },
+                )
+                if (hostPath != null && hostPath != artifact.linuxPath) {
+                    add(
+                        GlassContextMenuAction(
+                            label = "Copy Linux Path",
+                        ) { copyToClipboard(artifact.linuxPath) },
+                    )
+                }
+                artifact.sha256?.takeIf { it.isNotBlank() }?.let { sha ->
+                    add(
+                        GlassContextMenuAction(
+                            label = "Copy SHA-256",
+                        ) { copyToClipboard(sha) },
+                    )
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        content = content,
+    )
 }

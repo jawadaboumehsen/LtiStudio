@@ -66,6 +66,7 @@ qroseVersion = "1.0.1"
 okioVersion = "3.9.1"
 kermit = "2.0.4"
 fileKit = "0.8.7"
+jna = "5.15.0"
 wire = "5.0.0"
 liquidGlass ="1.0.0-beta02"
 capsule = "1.1.1"
@@ -239,6 +240,8 @@ back-handler = { group = "com.arkivanov.essenty", name = "back-handler", version
 constraint-layout = { group = "tech.annexflow.compose", name="constraintlayout-compose-multiplatform", version.ref = "constraintLayout" }
 filekit-core = { group = "io.github.vinceglb", name = "filekit-core", version.ref = "fileKit" }
 filekit-compose = { group = "io.github.vinceglb", name = "filekit-compose", version.ref = "fileKit" }
+jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
+jna-platform = { group = "net.java.dev.jna", name = "jna-platform", version.ref = "jna" }
 qrose = { group = "io.github.alexzhirkevich", name="qrose", version.ref = "qroseVersion" }
 
 kermit-logging = { group = "co.touchlab", name = "kermit", version.ref = "kermit" }
