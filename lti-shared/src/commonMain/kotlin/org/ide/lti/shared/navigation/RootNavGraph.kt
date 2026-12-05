@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -26,9 +27,12 @@ import org.ide.lti.core.domain.desktop.WorkspaceDropCoordinator
 import org.ide.lti.core.domain.setup.ToolchainProvisioningService
 import org.ide.lti.core.domain.setup.ToolchainSetupState
 import org.ide.lti.core.domain.workspace.WorkspaceManager
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.feature.configuration.configurationScreen
 import org.ide.lti.feature.configuration.navigateToConfiguration
 import org.ide.lti.feature.configuration.navigateToEditConfiguration
+import org.ide.lti.feature.configuration.navigateToProfiles
+import org.ide.lti.feature.configuration.profilesScreen
 import org.ide.lti.feature.plugins.pluginsScreen
 import org.ide.lti.feature.settings.SETTINGS_ROUTE
 import org.ide.lti.feature.settings.navigateToSettings
@@ -133,7 +137,14 @@ internal fun RootNavGraph(
                 }
             },
             onOpenSettings = navigateToSettings,
-            onCreateWorkspace = { navHostController.navigateToCreateWorkspace() },
+            onCreateWorkspace = { navHostController.navigateToCreateWorkspace(WorkspaceWorkflowKind.ROM_MODDING) },
+            onCreateModdingWorkspace = {
+                navHostController.navigateToCreateWorkspace(WorkspaceWorkflowKind.ROM_MODDING)
+            },
+            onCreatePortingWorkspace = {
+                navHostController.navigateToCreateWorkspace(WorkspaceWorkflowKind.ROM_PORTING)
+            },
+            onOpenProfiles = { navHostController.navigateToProfiles() },
             onOpenConfigurations = { navHostController.navigateToConfiguration() },
             onOpenManageTargets = { navHostController.navigateToConfiguration() },
             initialTab = initialSetupTab,
@@ -169,48 +180,62 @@ internal fun RootNavGraph(
             }
         }
 
-        settingsScreen(
-            onBackClick = {
-                if (!navHostController.popBackStack()) {
-                    navigateToSetup()
-                }
-            },
-            onNavigateToSetup = navigateToSetup,
-            onNavigateToWorkspace = navigateToWorkspace,
-        )
-
-        // Target & Run Configurations Studio
-        configurationScreen(
-            onBackClick = { navHostController.popBackStack() },
-        )
-
-        // ROM Setup Studio (8-stage ROM configuration and validation)
-        studioScreen(
-            onNavigateBack = { navHostController.popBackStack() },
-            onNavigateToRun = { workspaceId, runId ->
-                navHostController.navigateToRun(workspaceId = workspaceId, runId = runId)
-            },
-            onNavigateToPlugins = { workspaceId, packageId, destination ->
-                navHostController.navigateToPlugins(
-                    destination = destination,
-                    workspaceId = workspaceId,
-                    packageId = packageId,
-                )
-            },
-            onNavigateToSetup = navigateToSetup,
-            onOpenSettings = navigateToSettings,
-            onOpenEditConfiguration = { targetId ->
-                navHostController.navigateToEditConfiguration(targetId)
-            },
-        )
-
-        // Plugin Manager (Installed, Marketplace, Import, Author Tools)
-        pluginsScreen(
-            onNavigateBack = { navHostController.popBackStack() },
-            onNavigateToSetup = navigateToSetup,
-            onOpenSettings = navigateToSettings,
+        studioAndConfigDestinations(
+            navHostController = navHostController,
+            navigateToSetup = navigateToSetup,
+            navigateToWorkspace = navigateToWorkspace,
+            navigateToSettings = navigateToSettings,
         )
     }
+}
+
+private fun NavGraphBuilder.studioAndConfigDestinations(
+    navHostController: NavHostController,
+    navigateToSetup: () -> Unit,
+    navigateToWorkspace: () -> Unit,
+    navigateToSettings: () -> Unit,
+) {
+    settingsScreen(
+        onBackClick = {
+            if (!navHostController.popBackStack()) {
+                navigateToSetup()
+            }
+        },
+        onNavigateToSetup = navigateToSetup,
+        onNavigateToWorkspace = navigateToWorkspace,
+    )
+
+    configurationScreen(
+        onBackClick = { navHostController.popBackStack() },
+    )
+    profilesScreen(
+        onBackClick = { navHostController.popBackStack() },
+    )
+
+    studioScreen(
+        onNavigateBack = { navHostController.popBackStack() },
+        onNavigateToRun = { workspaceId, runId ->
+            navHostController.navigateToRun(workspaceId = workspaceId, runId = runId)
+        },
+        onNavigateToPlugins = { workspaceId, packageId, destination ->
+            navHostController.navigateToPlugins(
+                destination = destination,
+                workspaceId = workspaceId,
+                packageId = packageId,
+            )
+        },
+        onNavigateToSetup = navigateToSetup,
+        onOpenSettings = navigateToSettings,
+        onOpenEditConfiguration = { targetId ->
+            navHostController.navigateToEditConfiguration(targetId)
+        },
+    )
+
+    pluginsScreen(
+        onNavigateBack = { navHostController.popBackStack() },
+        onNavigateToSetup = navigateToSetup,
+        onOpenSettings = navigateToSettings,
+    )
 }
 
 /**

@@ -47,6 +47,7 @@ enum class EffectKind {
     DELETED,
     PROPERTY_SET,
     TEXT_PATCHED,
+    BINARY_PATCHED,
 }
 
 sealed interface MutationOutcome {
@@ -84,6 +85,8 @@ object FileMutationCodes {
     const val PROPERTY_VALUE_INVALID: String = "PROPERTY_VALUE_INVALID"
     const val TEXT_CONTEXT_NOT_FOUND: String = "TEXT_CONTEXT_NOT_FOUND"
     const val TEXT_CONTEXT_AMBIGUOUS: String = "TEXT_CONTEXT_AMBIGUOUS"
+    const val BINARY_PATTERN_NOT_FOUND: String = "BINARY_PATTERN_NOT_FOUND"
+    const val BINARY_PATTERN_AMBIGUOUS: String = "BINARY_PATTERN_AMBIGUOUS"
     const val OVERLAPPING_MUTATION: String = "OVERLAPPING_MUTATION"
     const val UNSUPPORTED_OPERATION: String = "UNSUPPORTED_OPERATION"
 }

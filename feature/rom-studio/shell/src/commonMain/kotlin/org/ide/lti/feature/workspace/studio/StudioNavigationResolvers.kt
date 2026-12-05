@@ -119,9 +119,13 @@ internal fun resolveHeaderSubtitle(
 internal fun resolveStageSubtitle(stageId: StageId, subobjectId: String?): String = when (stageId) {
     StageId.FIRMWARE_ACQUISITION -> resolveAcquireSubtitle(subobjectId)
     StageId.FIRMWARE_EXTRACTION -> resolveExtractSubtitle(subobjectId)
+    StageId.PORT_COMPARE_COMPATIBILITY -> "Compare target and donor ABI, layout, SKUs, VINTF, and kernel constraints."
+    StageId.PORT_REVIEW_PARTITION_PLAN -> "Review and approve partition origin, mount layout, and size budget rules."
     StageId.WORK_TREE_ASSEMBLY -> resolveAssembleSubtitle(subobjectId)
     StageId.DEBLOAT -> "Configure apps and components to remove."
     StageId.MODULE_APPLICATION -> "Enable and configure patch modules."
+    StageId.PORT_ADAPT -> "Inspect and run ordered hardware-family, device, and framework adaptations."
+    StageId.PORT_VALIDATE -> "Validate assembled port against SKUs, metadata, budgets, and package checks."
     StageId.BUILD_FLASHABLE_ZIP -> "Configure output images and package signing."
     StageId.GENERATE_OTA_MANIFEST -> "Edit release information and review derived details."
     StageId.PUBLISH_RELEASE -> "Configure release export, split archives, and distribution."

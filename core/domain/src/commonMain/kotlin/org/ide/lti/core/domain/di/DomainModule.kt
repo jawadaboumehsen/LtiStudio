@@ -48,6 +48,11 @@ import org.ide.lti.core.domain.plugin.InstallPluginUseCase
 import org.ide.lti.core.domain.plugin.PluginCatalogPort
 import org.ide.lti.core.domain.plugin.PluginLifecycleUseCase
 import org.ide.lti.core.domain.plugin.PluginWorkspaceUsage
+import org.ide.lti.core.domain.porting.PortAnalyzer
+import org.ide.lti.core.domain.porting.PortingBuildGateUseCase
+import org.ide.lti.core.domain.porting.PortingWorkspaceCoordinator
+import org.ide.lti.core.domain.porting.RecordDeviceQualificationUseCase
+import org.ide.lti.core.domain.porting.VerifyPortPackageUseCase
 import org.ide.lti.core.domain.terminal.TerminalManager
 import org.ide.lti.core.domain.tools.AppShutdownPort
 import org.ide.lti.core.domain.usecase.build.CancelRunUseCase
@@ -63,6 +68,7 @@ import org.ide.lti.core.domain.usecase.device.PairWirelessDeviceUseCase
 import org.ide.lti.core.domain.usecase.device.RebootConnectedDeviceUseCase
 import org.ide.lti.core.domain.usecase.device.RefreshConnectedDevicesUseCase
 import org.ide.lti.core.domain.usecase.device.SelectConnectedDeviceUseCase
+import org.ide.lti.core.domain.usecase.profile.AdoptProfileRevisionUseCase
 import org.ide.lti.core.domain.usecase.target.AddTargetUseCase
 import org.ide.lti.core.domain.usecase.target.CreateTargetScaffoldUseCase
 import org.ide.lti.core.domain.usecase.target.DeleteTargetUseCase
@@ -81,6 +87,7 @@ import org.ide.lti.core.domain.usecase.workspace.OpenWorkspaceUseCase
 import org.ide.lti.core.domain.usecase.workspace.RemoveRecentWorkspaceUseCase
 import org.ide.lti.core.domain.usecase.workspace.SaveConfigurationSnapshotUseCase
 import org.ide.lti.core.domain.workspace.SamePhoneSettings
+import org.ide.lti.core.domain.workspace.SharedExtractionIndex
 import org.ide.lti.core.domain.workspace.SnapshotSettingsStore
 import org.ide.lti.core.domain.workspace.WorkspaceManager
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
@@ -122,10 +129,39 @@ val DomainModule =
                 provisioningPort = get(),
                 admissionPort = get(),
                 materializerPort = get(),
+                workspaceManager = getOrNull(),
             )
         }
 
         singleOf(::RemoveRecentWorkspaceUseCase)
+        single { SharedExtractionIndex() }
+        single { PortAnalyzer() }
+        single { PortingWorkspaceCoordinator(workspaceRepository = get(), workspaceManager = getOrNull()) }
+        single { PortingBuildGateUseCase(profileRepository = get()) }
+        single {
+            VerifyPortPackageUseCase(
+                workspaceRepository = get(),
+                profileRepository = get(),
+                buildGate = get(),
+                workspaceManager = getOrNull(),
+            )
+        }
+        single {
+            RecordDeviceQualificationUseCase(
+                workspaceRepository = get(),
+                profileRepository = get(),
+                workspaceManager = getOrNull(),
+            )
+        }
+        single {
+            AdoptProfileRevisionUseCase(
+                profileRepository = get(),
+                workspaceRepository = get(),
+                snapshotRepository = get(),
+                workspaceDeviceRepository = getOrNull(),
+                workspaceManager = getOrNull(),
+            )
+        }
         single<WorkspaceSettingsStore> { SnapshotSettingsStore(get(), get(), get(), get()) }
         single { SamePhoneSettings(workspaces = get(), settings = get()) }
         single { PluginWorkspaceUsage(get(), get()) }
@@ -159,6 +195,7 @@ val DomainModule =
                 scope = getOrNull(),
                 settingsStore = get(),
                 jobLock = getOrNull(),
+                portingBuildGate = getOrNull(),
             )
         }
         single {

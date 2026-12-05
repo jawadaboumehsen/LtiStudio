@@ -24,6 +24,7 @@ import org.ide.lti.core.designsystem.component.progress.GlassStepperOrientation
 import org.ide.lti.core.designsystem.theme.GlassTheme
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.pipeline.PipelineStageSequence
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.run.StageOutcome
@@ -35,16 +36,17 @@ fun StagePipelineView(
     isBusy: Boolean,
     modifier: Modifier = Modifier,
     orientation: GlassStepperOrientation = GlassStepperOrientation.Horizontal,
+    workflowKind: WorkspaceWorkflowKind = latestRun?.workflowKind ?: WorkspaceWorkflowKind.ROM_MODDING,
 ) {
-    // Every stage the pipeline executes (Publish is not one of them), from the pipeline's own order.
-    val stages = PipelineStageSequence.ORDER.filter { it != StageId.PUBLISH_RELEASE }
+    // Every stage the pipeline executes (Publish is not one of them), from the workflow's own order.
+    val stages = PipelineStageSequence.stagesFor(workflowKind).filter { it != StageId.PUBLISH_RELEASE }
     val through = latestRun?.throughStage?.let(stages::indexOf)
     val stepInfos = stages.mapIndexed { index, stageId ->
         val outcome = latestRun?.stages?.find { it.stageId == stageId }
         val outsideRun = through != null && index > through
         GlassStepInfo(
             id = stageId.name,
-            shortTitle = stageLabel(stageId),
+            shortTitle = stageLabel(stageId, workflowKind),
             status = if (outsideRun) GlassStepStatus.SKIPPED else resolveStepStatus(outcome?.state),
             statusLabel = if (outsideRun) "Not in this run" else resolveStepLabel(outcome),
         )

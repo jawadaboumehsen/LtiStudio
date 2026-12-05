@@ -35,6 +35,18 @@ class RomModDslTest {
     private val validSha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
     @Test
+    fun samsungAndroid16UsesExactVerifiedTargets() {
+        val target = SamsungAndroid16Target.GALAXY_S21_FE_EXYNOS_THL
+        val plan = romMod("org.mifos", "test-samsung", "1.0.0") {
+            compatibleWithSamsungAndroid16(target, target)
+            operations {
+                propertyPatch("label", Partition.SYSTEM, "build.prop", "ro.example.label", literal("example"))
+            }
+        }
+        assertEquals(listOf(Compatibility("r9s", listOf("G990EXXSOHZH4"))), plan.compatibility)
+    }
+
+    @Test
     fun templateBuiltWithDslMatchesHandBuiltTemplate() {
         val handBuilt = PluginPlanTemplate(
             schemaVersion = 1,
@@ -286,5 +298,41 @@ class RomModDslTest {
     @Test
     fun theSdkOffersExactlyThePartitionsAPlanMayTarget() {
         assertEquals(PluginPlanValidator.ALLOWED_PARTITIONS, Partition.entries.map { it.id }.toSet())
+    }
+
+    @Test
+    fun unicaTargetsAndExtendedMutationOperationsBuildCleanPlan() {
+        val template = romMod("io.ltirom.mods", "unica-test", "1.0.0") {
+            targetSamsungAndroid16General("essi", SamsungAndroid16Target.GALAXY_S21_FE_EXYNOS_THL)
+            targetSamsungPlatform("exynos2100", "16")
+            targetSamsungDevice("p3s", "16", "exynos2100", "essi", "G998BXXSJHZC2")
+            operations {
+                propertyDelete("del_prop", Partition.PRODUCT, "etc/build.prop", "ro.frp.pst")
+                binaryPatch("hex", Partition.VENDOR, "lib/libexynoscamera3.so", "f0b12649", "00bf2649")
+                appendTextAfter(
+                    "add_ctx",
+                    Partition.SYSTEM,
+                    "system/etc/selinux/plat_property_contexts",
+                    "anchor\n",
+                    "ro.unica.version u:object_r:build_prop:s0\n",
+                )
+                removeText("rm_line", Partition.SYSTEM, "system/etc/file", "obsolete\n")
+                apkJarPatch("smali", Partition.SYSTEM, "system/framework/services.jar") {
+                    method("Lcom/a/B;", "run()V") {
+                        replaceAll("    const/4 v0, 0x0", "    const/4 v0, 0x1")
+                    }
+                }
+            }
+        }
+        assertEquals(3, template.targets.size)
+        assertEquals(listOf("r9s", "p3s"), template.compatibility.map { it.device })
+        assertEquals(true, (template.operations[0] as Operation.PropertyPatch).remove)
+        assertEquals("f0b12649", (template.operations[1] as Operation.BinaryPatch).findHex)
+        assertEquals(
+            "anchor\nro.unica.version u:object_r:build_prop:s0\n",
+            ((template.operations[2] as Operation.TextPatch).replacement as ValueRef.Literal).value,
+        )
+        assertEquals("", ((template.operations[3] as Operation.TextPatch).replacement as ValueRef.Literal).value)
+        assertEquals(true, (template.operations[4] as Operation.ApkJarPatch).edits.single().replaceAll)
     }
 }

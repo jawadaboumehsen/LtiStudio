@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.datetime.Clock
 import org.ide.lti.core.designsystem.theme.LtiTheme
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.target.TargetBinding
 import org.ide.lti.core.model.workspace.RecentProject
 import org.ide.lti.feature.setup.steps.ProjectsStepContent
@@ -38,6 +39,38 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class WorkspacesScreenTest {
+
+    @Test
+    fun selectingWorkspaceAreaFiltersRecentsByWorkflow() = runDesktopComposeUiTest(width = 1120, height = 700) {
+        val modding = RecentProject("mod", "Stock customization", "/work/mod", Clock.System.now())
+        val porting = RecentProject(
+            "port",
+            "Donor adaptation",
+            "/work/port",
+            Clock.System.now(),
+            workflowKind = WorkspaceWorkflowKind.ROM_PORTING,
+        )
+        setContent {
+            LtiTheme {
+                ProjectsStepContent(
+                    state = SetupUiState(
+                        recentProjects = listOf(modding, porting),
+                        filteredProjects = listOf(modding, porting),
+                    ),
+                    actions = SetupUiActions(),
+                )
+            }
+        }
+
+        onNodeWithText(modding.name).assertIsDisplayed()
+        onNodeWithText(porting.name).assertDoesNotExist()
+        onNodeWithText("ROM Porting").performClick()
+        onNodeWithText(porting.name).assertIsDisplayed()
+        onNodeWithText(modding.name).assertDoesNotExist()
+        onNodeWithText("ROM Modding").performClick()
+        onNodeWithText(modding.name).assertIsDisplayed()
+        onNodeWithText(porting.name).assertDoesNotExist()
+    }
 
     @Test
     fun testEmptyStateShowsNewAndOpenWorkspaceActions() = runDesktopComposeUiTest(width = 1120, height = 700) {
@@ -61,9 +94,11 @@ class WorkspacesScreenTest {
         }
 
         onNodeWithText("No Recent Workspaces").assertIsDisplayed()
-        onNodeWithText("New Workspace").assertIsDisplayed().performClick()
-        assertTrue(createCalled, "Clicking New Workspace must invoke onCreateWorkspace")
+        onNodeWithText("Mod a ROM").assertIsDisplayed().performClick()
+        assertTrue(createCalled, "Clicking Mod a ROM must invoke onCreateModdingWorkspace / onCreateWorkspace")
 
+        onNodeWithText("Port a ROM").assertIsDisplayed()
+        onNodeWithText("Profiles").assertIsDisplayed()
         onNodeWithText("Open Workspace").assertIsDisplayed().performClick()
         assertTrue(openCalled, "Clicking Open Workspace must invoke onOpenFolder")
     }

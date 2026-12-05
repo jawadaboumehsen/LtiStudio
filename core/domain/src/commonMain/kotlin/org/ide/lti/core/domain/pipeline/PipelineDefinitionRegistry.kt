@@ -9,6 +9,7 @@
  */
 package org.ide.lti.core.domain.pipeline
 
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 
 class PipelineDefinitionRegistry(
@@ -16,7 +17,11 @@ class PipelineDefinitionRegistry(
 ) {
     val order: List<StageId> get() = PipelineStageSequence.ORDER
 
-    fun executableStages(): List<StageDefinition> = order.filter { it != StageId.PUBLISH_RELEASE }.map { id ->
+    fun orderFor(workflowKind: WorkspaceWorkflowKind): List<StageId> = PipelineStageSequence.stagesFor(workflowKind)
+
+    fun executableStages(
+        workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    ): List<StageDefinition> = orderFor(workflowKind).filter { it != StageId.PUBLISH_RELEASE }.map { id ->
         definitions[id] ?: throw IllegalStateException("Missing definition for stage $id")
     }
 }

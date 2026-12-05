@@ -70,11 +70,7 @@ fun OverviewBreadcrumbHeader(
             .testTag("OverviewHeader"),
         verticalArrangement = Arrangement.spacedBy(Spacing.Small),
     ) {
-        val displayTitle = if (title == "Your ROM workspace") {
-            title
-        } else {
-            "Your ROM workspace"
-        }
+        val displayTitle = title.ifBlank { "Your ROM workspace" }
         val isFallbackSubtitle = subtitle.isBlank() ||
             subtitle.startsWith("Target:") ||
             subtitle.startsWith("Bound") ||

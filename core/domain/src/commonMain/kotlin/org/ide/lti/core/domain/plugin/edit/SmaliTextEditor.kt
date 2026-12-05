@@ -30,7 +30,7 @@ object SmaliTextEditor {
     )
 
     @Suppress("CyclomaticComplexMethod")
-    fun apply(existing: String?, unifiedDiff: String, member: String): EditResult {
+    fun apply(existing: String?, unifiedDiff: String, member: String, replaceAll: Boolean = false): EditResult {
         val hunks = parseHunks(unifiedDiff)
         val creates = hunks.size == 1 && hunks.single().creates
         fun fail(code: String, message: String) = EditResult.Failed(code, message)
@@ -44,6 +44,19 @@ object SmaliTextEditor {
             return EditResult.Changed(hunks.single().contextAndAdded + "\n", member)
         }
         var content = existing.orEmpty().replace("\r\n", "\n")
+        if (replaceAll) {
+            for (hunk in hunks) {
+                val target = hunk.contextAndRemoved
+                if (target.isEmpty() || target !in content) {
+                    return fail(
+                        ComponentPatchCodes.PATCH_CONTEXT_NOT_FOUND,
+                        "Patch text '$target' not found in '$member'",
+                    )
+                }
+                content = content.replace(target, hunk.contextAndAdded)
+            }
+            return EditResult.Changed(content, member)
+        }
         var lineDelta = 0
         for (parsed in hunks) {
             val hunk = when (val anchored = anchorAt(parsed, content)) {

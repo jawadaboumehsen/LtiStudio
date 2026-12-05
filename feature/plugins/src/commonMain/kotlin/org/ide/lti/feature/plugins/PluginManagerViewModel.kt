@@ -45,9 +45,11 @@ import org.ide.lti.core.domain.plugin.PluginWorkspaceUsage
 import org.ide.lti.core.domain.plugin.TrustCheck
 import org.ide.lti.core.domain.plugin.TrustDecision
 import org.ide.lti.core.domain.plugin.key
+import org.ide.lti.core.domain.repository.target.TargetRepository
 import org.ide.lti.core.domain.workspace.ModUpdates
 import org.ide.lti.core.domain.workspace.PendingUpdate
 import org.ide.lti.core.domain.workspace.WorkspaceManager
+import org.ide.lti.core.model.target.TargetDevice
 
 enum class PluginDestination(val id: String, val title: String) {
     INSTALLED("installed", "Installed"),
@@ -97,6 +99,7 @@ data class PluginManagerUiState(
     /** Per workspace name: the mod lab's answer on the new versions, or "Checking…". */
     val updateChecks: Map<String, String> = emptyMap(),
     val applyingUpdate: Boolean = false,
+    val compatibilityTargets: List<TargetDevice> = emptyList(),
 )
 
 @Stable
@@ -114,6 +117,7 @@ class PluginManagerViewModel(
     initialDestination: String = "installed",
     initialWorkspaceId: String? = null,
     initialPackageId: String? = null,
+    private val targetRepository: TargetRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -147,6 +151,11 @@ class PluginManagerViewModel(
     init {
         refreshInstalled()
         observeCurrentWorkspace()
+        viewModelScope.launch {
+            targetRepository?.getAvailableTargets()?.collect { targets ->
+                _uiState.update { it.copy(compatibilityTargets = targets) }
+            }
+        }
         viewModelScope.launch {
             val saved = marketplaceIndexPort.lastSource() ?: return@launch
             if (_uiState.value.marketplaceSource == null) {

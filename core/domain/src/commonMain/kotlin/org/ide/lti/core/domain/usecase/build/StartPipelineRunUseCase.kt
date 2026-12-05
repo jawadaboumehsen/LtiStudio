@@ -26,6 +26,7 @@ import org.ide.lti.core.domain.pipeline.configuration.DeviceConfigReadiness
 import org.ide.lti.core.domain.pipeline.stages.FirmwareAcquisitionStage
 import org.ide.lti.core.domain.pipeline.toolkit.JobLock
 import org.ide.lti.core.domain.pipeline.toolkit.LockResult
+import org.ide.lti.core.domain.porting.PortingBuildGateUseCase
 import org.ide.lti.core.domain.ports.EnvironmentReadinessPort
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
 import org.ide.lti.core.domain.repository.run.RunRepository
@@ -33,6 +34,7 @@ import org.ide.lti.core.domain.repository.snapshot.SnapshotRepository
 import org.ide.lti.core.domain.repository.target.WorkspaceDeviceRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
@@ -54,6 +56,7 @@ class StartPipelineRunUseCase(
     private val settingsStore: WorkspaceSettingsStore? = null,
     /** The workbench job lock: a build never starts while an interactive edit is changing the workspace. */
     private val jobLock: JobLock? = null,
+    private val portingBuildGate: PortingBuildGateUseCase? = null,
 ) {
     suspend operator fun invoke(
         workspaceId: String,
@@ -132,9 +135,25 @@ class StartPipelineRunUseCase(
         val target = requireNotNull(workspaceDeviceRepository.get(workspaceId)) {
             "Workspace has no device configuration"
         }
-        val issues = DeviceConfigReadiness.upTo(DeviceConfigReadiness.check(target, snapshot), throughStage)
+        val issues = DeviceConfigReadiness.upTo(
+            DeviceConfigReadiness.check(target, snapshot, workspace.workflowKind),
+            throughStage,
+            workspace.workflowKind,
+        )
         check(issues.isEmpty()) {
             "Cannot start build: device configuration is incomplete (${issues.first().message})"
+        }
+        val portGate = portingBuildGate?.verifyBeforeBuild(workspace, throughStage)
+        check(portGate == null || portGate.allowed) {
+            "Cannot start porting build: ${portGate?.blockingReasons?.firstOrNull() ?: "Port validation incomplete"}"
+        }
+
+        check(
+            workspace.workflowKind != WorkspaceWorkflowKind.ROM_PORTING ||
+                throughStage == StageId.FIRMWARE_ACQUISITION ||
+                throughStage == StageId.FIRMWARE_EXTRACTION,
+        ) {
+            "The build queue does not yet validate or package assembled ports. Use the Porting workspace stages."
         }
 
         // 5. Disk pre-flight check (4x firmware archive size, or 40 GiB fallback)
@@ -180,6 +199,8 @@ class StartPipelineRunUseCase(
             driverHeartbeatEpochMs = nowEpoch,
             throughStage = throughStage,
             runtimeValues = mapOf(RuntimeKeys.DEVICE_REVISION to target.revision.toString()),
+            workflowKind = workspace.workflowKind,
+            profileRef = workspace.profileRef,
         )
         runRepository.upsert(queuedRun)
 

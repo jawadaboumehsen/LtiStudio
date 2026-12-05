@@ -46,8 +46,28 @@ object PackageWriter {
         validateAssets(manifest, assets)
         val payloadEntries = measureAndHashAssets(assets)
         // The plan's compatibleWith(…) devices are the package's compatible targets (shown before it is installed).
-        val targets = template.compatibility.map { it.device }.distinct().ifEmpty { manifest.compatibleTargets }
-        val updatedManifest = manifest.copy(payloads = payloadEntries, compatibleTargets = targets)
+        val targets = template.compatibility.map { it.device }
+            .ifEmpty {
+                template.targets.map { spec ->
+                    listOfNotNull(
+                        spec.brand.lowercase().takeIf { it.isNotBlank() },
+                        spec.androidVersion.takeIf { it.isNotBlank() }?.let { "android-$it" },
+                        when (spec.scope) {
+                            org.ide.lti.core.model.plugin.ModScope.GENERAL ->
+                                spec.ssi.takeIf { it.isNotBlank() } ?: "generic"
+                            org.ide.lti.core.model.plugin.ModScope.PLATFORM -> spec.platform
+                            org.ide.lti.core.model.plugin.ModScope.DEVICE -> spec.device
+                        }.takeIf { it.isNotBlank() },
+                    ).joinToString("/")
+                }
+            }
+            .distinct()
+            .ifEmpty { manifest.compatibleTargets }
+        val updatedManifest = manifest.copy(
+            payloads = payloadEntries,
+            compatibleTargets = targets,
+            targetSpecs = template.targets.ifEmpty { manifest.targetSpecs },
+        )
         val textMembers = prepareTextMembers(updatedManifest, template, readme, license)
         requireWithinReaderCaps(textMembers)
         writeZipFile(textMembers, assets, out)

@@ -10,6 +10,7 @@
 package org.ide.lti.feature.configuration.di
 
 import org.ide.lti.feature.configuration.ConfigurationViewModel
+import org.ide.lti.feature.configuration.ProfilesLibraryViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -22,6 +23,11 @@ val configurationModule = module {
             deleteTargetUseCase = get(),
             validateTargetConfigurationUseCase = get(),
             saveTargetConfigurationUseCase = get(),
+        )
+    }
+    viewModel {
+        ProfilesLibraryViewModel(
+            profileRepository = getOrNull(),
         )
     }
 }

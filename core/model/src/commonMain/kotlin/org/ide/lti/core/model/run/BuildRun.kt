@@ -12,6 +12,8 @@ package org.ide.lti.core.model.run
 import kotlinx.datetime.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import org.ide.lti.core.model.profile.ProfileRevisionRef
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 
 @Serializable
 enum class StageState {
@@ -154,6 +156,8 @@ data class BuildRun(
     val toolVersions: Map<String, String> = emptyMap(),
     /** When set, the run stops successfully after this stage ("run through"); null runs every stage. */
     val throughStage: StageId? = null,
+    val workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    val profileRef: ProfileRevisionRef? = null,
 )
 
 @Serializable

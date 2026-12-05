@@ -11,6 +11,9 @@ package org.ide.lti.core.model.workspace
 
 import kotlinx.datetime.Instant
 import kotlinx.serialization.Serializable
+import org.ide.lti.core.model.profile.PortingWorkspaceState
+import org.ide.lti.core.model.profile.ProfileRevisionRef
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.target.TargetBinding
 
 /**
@@ -40,6 +43,10 @@ data class Workspace(
     val environmentId: EnvironmentId? = null,
     val layoutVersion: Int = 1,
     val effectiveSnapshotId: String? = null,
+    val workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    val profileRef: ProfileRevisionRef? = null,
+    val readinessSummary: String? = null,
+    val portingState: PortingWorkspaceState? = null,
 ) {
     init {
         require(layoutVersion >= 1) { "layoutVersion must be >= 1, but was $layoutVersion" }

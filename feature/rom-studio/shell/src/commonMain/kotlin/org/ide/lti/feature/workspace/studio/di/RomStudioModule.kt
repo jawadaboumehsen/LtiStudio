@@ -9,16 +9,59 @@
  */
 package org.ide.lti.feature.workspace.studio.di
 
+import org.ide.lti.feature.rom.studio.api.StageEditor
 import org.ide.lti.feature.rom.studio.api.StageEditorRegistry
 import org.ide.lti.feature.rom.studio.shell.registry.DefaultStageEditorRegistry
 import org.ide.lti.feature.workspace.studio.PreflightViewModel
 import org.ide.lti.feature.workspace.studio.StudioViewModel
 import org.ide.lti.feature.workspace.studio.components.WorkspaceStorageViewModel
+import org.ide.lti.feature.workspace.studio.porting.PortAdaptStageEditor
+import org.ide.lti.feature.workspace.studio.porting.PortCompareStageEditor
+import org.ide.lti.feature.workspace.studio.porting.PortPartitionPlanStageEditor
+import org.ide.lti.feature.workspace.studio.porting.PortValidateStageEditor
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val romStudioShellModule: Module = module {
+    single<StageEditor>(named("port-compare")) {
+        PortCompareStageEditor(
+            workspaceRepository = getOrNull(),
+            workspaceManager = getOrNull(),
+            profileRepository = getOrNull(),
+            treeInspector = getOrNull(),
+            portAnalyzer = getOrNull(),
+            settingsStore = getOrNull(),
+        )
+    }
+    single<StageEditor>(named("port-partition-plan")) {
+        PortPartitionPlanStageEditor(
+            workspaceRepository = getOrNull(),
+            workspaceManager = getOrNull(),
+            profileRepository = getOrNull(),
+        )
+    }
+    single<StageEditor>(named("port-adapt")) {
+        PortAdaptStageEditor(
+            workspaceRepository = getOrNull(),
+            workspaceManager = getOrNull(),
+            profileRepository = getOrNull(),
+            assemblyExecutor = getOrNull(),
+        )
+    }
+    single<StageEditor>(named("port-validate")) {
+        PortValidateStageEditor(
+            workspaceRepository = getOrNull(),
+            workspaceManager = getOrNull(),
+            profileRepository = getOrNull(),
+            treeInspector = getOrNull(),
+            portAnalyzer = getOrNull(),
+            settingsStore = getOrNull(),
+            recordDeviceQualification = getOrNull(),
+        )
+    }
+
     single<StageEditorRegistry> {
         DefaultStageEditorRegistry(
             editors = getAll(),
@@ -50,6 +93,7 @@ val romStudioShellModule: Module = module {
             settingsStore = getOrNull(),
             observeRuns = getOrNull(),
             restore = getOrNull(),
+            adoptProfileRevision = getOrNull(),
         )
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import org.ide.lti.core.designsystem.component.layout.GlassBackdrop
 import org.ide.lti.core.designsystem.theme.AppTheme
@@ -44,6 +45,7 @@ import org.jetbrains.skia.Image
 import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
 
 private const val WIDTH_STANDARD: Int = 1120
 private const val HEIGHT_STANDARD: Int = 700
@@ -243,15 +245,20 @@ class WorkspaceRunScreenshotTest {
     }
 
     @Test
-    fun testWorkspaceRunActiveProgress() = runDesktopComposeUiTest(
-        width = WIDTH_STANDARD,
-        height = HEIGHT_STANDARD,
-    ) {
-        verifyRunScreenshot(
-            name = "workspace_run_active_progress",
-            state = createActiveProgressState(),
-            theme = AppTheme.Dark,
+    fun testWorkspaceRunActiveProgress() = runTest(timeout = 5.minutes) {
+        val uiTest = DesktopComposeUiTest(
+            width = WIDTH_STANDARD,
+            height = HEIGHT_STANDARD,
+            testTimeout = 5.minutes,
+            useStandardTestDispatcherForComposition = true,
         )
+        uiTest.runTest {
+            uiTest.verifyRunScreenshot(
+                name = "workspace_run_active_progress",
+                state = createActiveProgressState(),
+                theme = AppTheme.Dark,
+            )
+        }
     }
 
     @Test

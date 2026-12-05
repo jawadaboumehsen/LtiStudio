@@ -99,7 +99,20 @@ class WorkspaceRepositoryImpl(
 
         // Merge: keep user's existing lastOpened if already in recents, else use discovered
         val merged = discovered.map { disc ->
-            currentRecents[disc.workspaceId]?.copy(name = disc.name, path = disc.path, type = disc.type) ?: disc
+            currentRecents[disc.workspaceId]?.let { existing ->
+                val defaultKind = org.ide.lti.core.model.profile.WorkspaceWorkflowKind.ROM_MODDING
+                val workflowKind = if (disc.workflowKind != defaultKind) disc.workflowKind else existing.workflowKind
+                existing.copy(
+                    name = disc.name,
+                    path = disc.path,
+                    type = disc.type,
+                    workflowKind = workflowKind,
+                    profileRef = existing.profileRef ?: disc.profileRef,
+                    targetBinding = existing.targetBinding ?: disc.targetBinding,
+                    targetDisplayName = existing.targetDisplayName ?: disc.targetDisplayName,
+                    readinessSummary = existing.readinessSummary ?: disc.readinessSummary,
+                )
+            } ?: disc
         }
 
         // Include any user custom workspaces that aren't in discovered

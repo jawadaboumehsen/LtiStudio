@@ -61,6 +61,7 @@ import org.ide.lti.core.designsystem.theme.StrokeWidth
 import org.ide.lti.core.domain.plugin.InstallState
 import org.ide.lti.core.domain.plugin.PackageInspection
 import org.ide.lti.core.domain.plugin.TrustDecision
+import org.ide.lti.core.domain.plugin.formatTargetSummary
 import org.ide.lti.core.domain.plugin.key
 import org.ide.lti.feature.plugins.components.ImportStep
 import org.ide.lti.feature.plugins.components.PluginDetailRow
@@ -483,9 +484,7 @@ private fun ImportLeftReviewColumn(
             displayFileName = displayFileName,
             name = inspection.displayName,
             summary = inspection.summary,
-            madeFor = inspection.compatibility.joinToString("; ") { c ->
-                c.device + c.firmwares.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")").orEmpty()
-            }.ifEmpty { "Any device" },
+            madeFor = formatTargetSummary(inspection.targetSpecs, inspection.compatibility),
         )
         val hasBlockingErrors = inspection.report.hasBlockingErrors()
         ImportInspectionCard(

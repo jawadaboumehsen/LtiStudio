@@ -25,6 +25,7 @@ import org.ide.lti.core.domain.plugin.ResolutionInput
 import org.ide.lti.core.domain.plugin.ResolutionResult
 import org.ide.lti.core.domain.target.computeTargetDigest
 import org.ide.lti.core.model.plugin.PluginPlanTemplate
+import org.ide.lti.core.model.profile.DefaultProfileCatalog
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
 import org.ide.lti.core.model.workspace.PluginLockfileEntry
@@ -128,10 +129,21 @@ class ModuleApplicationStage(private val catalog: PluginCatalogPort = EmptyPlugi
         entry: PluginLockfileEntry,
         template: PluginPlanTemplate,
     ): PackageOutcome {
+        val effectiveAndroidVersion = DefaultProfileCatalog.effectiveAndroidVersion(
+            ctx.workspace,
+            ctx.snapshot.acquisition.firmware.androidVersion,
+        )
+        val effectiveSsi = DefaultProfileCatalog.effectiveSsi(
+            ctx.workspace,
+            inferSsi(ctx.target.codename),
+        )
         val targetFacts = mapOf(
             "device.id" to ctx.target.id,
             PluginPlanResolver.DEVICE_CODENAME to ctx.target.codename,
-            "android.version" to ctx.snapshot.acquisition.firmware.androidVersion,
+            "device.brand" to inferBrand(ctx.target.codename, ctx.target.id),
+            "android.version" to effectiveAndroidVersion,
+            "target.ssi" to effectiveSsi,
+            "target.platform" to ctx.target.socPlatform,
             PluginPlanResolver.FIRMWARE_VERSION to ctx.snapshot.acquisition.firmware.version,
             "build.type" to ctx.snapshot.assembly.buildType,
         )
@@ -251,6 +263,22 @@ class ModuleApplicationStage(private val catalog: PluginCatalogPort = EmptyPlugi
         private const val PLAN_PATH = "work/modules/plan.json"
         const val EMPTY_APPLIED_JSON = """{"enabled":[],"operations":0}"""
 
+        private fun inferBrand(codename: String, deviceId: String): String {
+            val c = codename.ifBlank { deviceId }
+            return when {
+                c in setOf("PQ84P01", "NX769J") -> "redmagic"
+                c in setOf("p3s", "r9s", "o1s", "t2s", "r0s", "g0s", "b0s", "b0q", "pa2q", "a54x", "a56x", "a73xq") ->
+                    "samsung"
+                else -> ""
+            }
+        }
+
+        private fun inferSsi(codename: String): String = when (codename) {
+            "p3s", "r9s", "o1s", "t2s", "r0s", "g0s", "b0s" -> "essi"
+            "b0q", "r9q", "pa2q", "a73xq" -> "qssi"
+            else -> ""
+        }
+
         private fun ConcreteOperation.toSummary(): AppliedOperationSummary = when (this) {
             is ConcreteOperation.Copy -> AppliedOperationSummary(
                 id = id,
@@ -279,6 +307,12 @@ class ModuleApplicationStage(private val catalog: PluginCatalogPort = EmptyPlugi
             is ConcreteOperation.TextPatch -> AppliedOperationSummary(
                 id = id,
                 kind = "TextPatch",
+                target = "${target.partition}/${target.relativePath}",
+            )
+
+            is ConcreteOperation.BinaryPatch -> AppliedOperationSummary(
+                id = id,
+                kind = "BinaryPatch",
                 target = "${target.partition}/${target.relativePath}",
             )
 

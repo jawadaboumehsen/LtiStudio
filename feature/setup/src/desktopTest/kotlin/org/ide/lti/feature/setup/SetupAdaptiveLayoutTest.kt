@@ -102,7 +102,8 @@ class SetupAdaptiveLayoutTest {
 
         // Content items displayed without clipping
         onNodeWithText("Kernel_AOSP").assertIsDisplayed()
-        onNodeWithText("New Workspace").assertIsDisplayed()
+        onNodeWithText("Mod a ROM").assertIsDisplayed()
+        onNodeWithText("Port a ROM").assertIsDisplayed()
         onNodeWithText("Open Workspace").assertIsDisplayed()
     }
 
@@ -134,7 +135,8 @@ class SetupAdaptiveLayoutTest {
         onNodeWithText("Machine environment").assertIsDisplayed()
         onNodeWithText("Recent Workspaces").assertIsDisplayed()
         onNodeWithText("Pixel_Port").assertIsDisplayed()
-        onNodeWithText("New Workspace").assertIsDisplayed()
+        onNodeWithText("Mod a ROM").assertIsDisplayed()
+        onNodeWithText("Port a ROM").assertIsDisplayed()
         onNodeWithText("Open Workspace").assertIsDisplayed()
         onNodeWithTag("SetupRightRail").assertExists()
     }
@@ -212,7 +214,8 @@ class SetupAdaptiveLayoutTest {
         }
 
         // Essential actions must remain visible and accessible with enlarged text (SC-005)
-        onNodeWithText("New Workspace").assertIsDisplayed()
+        onNodeWithText("Mod a ROM").assertIsDisplayed()
+        onNodeWithText("Port a ROM").assertIsDisplayed()
         onNodeWithText("Open Workspace").assertIsDisplayed()
         onNodeWithText("Scaled_Workspace").assertIsDisplayed()
     }
@@ -290,7 +293,8 @@ class SetupAdaptiveLayoutTest {
 
         // Maximized layout checks (SC-005)
         onNodeWithText("Recent Workspaces").assertIsDisplayed()
-        onNodeWithText("New Workspace").assertIsDisplayed()
+        onNodeWithText("Mod a ROM").assertIsDisplayed()
+        onNodeWithText("Port a ROM").assertIsDisplayed()
         onNodeWithText("Open Workspace").assertIsDisplayed()
         onNodeWithText("Maximized_Workspace").assertIsDisplayed()
     }

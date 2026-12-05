@@ -290,8 +290,9 @@ data class WorkspaceShellUiState(
 ) {
     init {
         require(problemCount >= 0) { "problemCount must be non-negative: $problemCount" }
-        require(pipelineItems.size == 8) {
-            "pipelineItems must contain exactly 8 items, found ${pipelineItems.size}"
+        val stageIds = pipelineItems.map { it.stageId }
+        require(stageIds == PipelineStageSequence.ORDER || stageIds == PipelineStageSequence.PORTING_ORDER) {
+            "pipelineItems must follow the Modding or Porting stage order: $stageIds"
         }
         if (globalDestination != GlobalDestination.Workspace) {
             require(selectedWorkspaceSection == null) {
@@ -308,9 +309,13 @@ fun createDefaultPipelineRailItems(
     val railLabel = when (stage.stageId) {
         StageId.FIRMWARE_ACQUISITION -> "Acquire"
         StageId.FIRMWARE_EXTRACTION -> "Extract"
+        StageId.PORT_COMPARE_COMPATIBILITY -> "Compatibility"
+        StageId.PORT_REVIEW_PARTITION_PLAN -> "Partitions"
         StageId.WORK_TREE_ASSEMBLY -> "Assemble"
         StageId.DEBLOAT -> "Debloat"
         StageId.MODULE_APPLICATION -> "Patches"
+        StageId.PORT_ADAPT -> "Adapt"
+        StageId.PORT_VALIDATE -> "Validate"
         StageId.BUILD_FLASHABLE_ZIP -> "Build"
         StageId.GENERATE_OTA_MANIFEST -> "Metadata"
         StageId.PUBLISH_RELEASE -> "Publish"

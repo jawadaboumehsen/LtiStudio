@@ -33,9 +33,83 @@ object FileEdits {
         }
 
     /**
-     * [existing] with `key=value` set: the first non-comment line of that key is replaced, else the line is added at
-     * the end. Lines are rewritten with `\n`.
+     * [existing] with every non-comment `key=...` line removed. Lines are rewritten with `\n`.
      */
+    fun propertyDelete(content: String, key: String): EditResult {
+        val refused = propertyKeyProblem(key)?.let { EditResult.Failed(FileMutationCodes.PROPERTY_KEY_INVALID, it) }
+        if (refused != null) return refused
+        val lines = content.replace("\r\n", "\n").split("\n").let { if (it.lastOrNull() == "") it.dropLast(1) else it }
+        val filtered = lines.filterNot { isKeyLine(it, key) }
+        return EditResult.Changed(filtered.joinToString("") { "$it\n" }, key)
+    }
+
+    sealed interface BinaryEditResult {
+        data class Changed(val bytes: ByteArray, val matchesReplaced: Int) : BinaryEditResult
+        data class Failed(val code: String, val message: String) : BinaryEditResult
+    }
+
+    fun binaryPatch(
+        bytes: ByteArray,
+        findHex: String,
+        replaceHex: String,
+        replaceAll: Boolean,
+        path: String,
+    ): BinaryEditResult {
+        val find = hexToBytes(findHex)
+        val replace = hexToBytes(replaceHex)
+        val offsets = if (find != null && replace != null && find.isNotEmpty() && find.size == replace.size) {
+            findOccurrences(bytes, find)
+        } else {
+            emptyList()
+        }
+        return when {
+            find == null || replace == null || find.isEmpty() || find.size != replace.size -> BinaryEditResult.Failed(
+                FileMutationCodes.UNSUPPORTED_OPERATION,
+                "Invalid binary patch hex lengths for $path",
+            )
+            offsets.isEmpty() -> BinaryEditResult.Failed(
+                FileMutationCodes.BINARY_PATTERN_NOT_FOUND,
+                "Hex pattern $findHex not found in $path",
+            )
+            !replaceAll && offsets.size > 1 -> BinaryEditResult.Failed(
+                FileMutationCodes.BINARY_PATTERN_AMBIGUOUS,
+                "Hex pattern $findHex matched ${offsets.size} times in $path",
+            )
+            else -> {
+                val updated = bytes.copyOf()
+                val toApply = if (replaceAll) offsets else listOf(offsets.single())
+                for (offset in toApply) {
+                    replace.copyInto(updated, destinationOffset = offset)
+                }
+                BinaryEditResult.Changed(updated, toApply.size)
+            }
+        }
+    }
+
+    private fun findOccurrences(bytes: ByteArray, find: ByteArray): List<Int> {
+        val offsets = mutableListOf<Int>()
+        var i = 0
+        while (i <= bytes.size - find.size) {
+            if (find.indices.all { j -> bytes[i + j] == find[j] }) {
+                offsets += i
+                i += find.size
+            } else {
+                i++
+            }
+        }
+        return offsets
+    }
+
+    private fun hexToBytes(hex: String): ByteArray? {
+        if (hex.isEmpty() || hex.length % 2 != 0) return null
+        val nibbles = hex.map { it.digitToIntOrNull(16) ?: -1 }
+        return if (nibbles.any { it < 0 }) {
+            null
+        } else {
+            ByteArray(nibbles.size / 2) { idx -> ((nibbles[idx * 2] shl 4) or nibbles[idx * 2 + 1]).toByte() }
+        }
+    }
+
     fun propertyPatch(existing: String, key: String, value: String): EditResult {
         val refused = propertyKeyProblem(key)?.let { EditResult.Failed(FileMutationCodes.PROPERTY_KEY_INVALID, it) }
             ?: propertyValueProblem(value)?.let { EditResult.Failed(FileMutationCodes.PROPERTY_VALUE_INVALID, it) }

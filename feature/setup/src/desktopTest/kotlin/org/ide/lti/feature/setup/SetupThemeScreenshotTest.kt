@@ -141,7 +141,7 @@ class SetupThemeScreenshotTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun testThreeThemesEmptyStateScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesEmptyStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val themes = listOf(AppTheme.Dark, AppTheme.Light, AppTheme.Blue)
 
         for (appTheme in themes) {
@@ -170,7 +170,7 @@ class SetupThemeScreenshotTest {
     }
 
     @Test
-    fun testThreeThemesOverviewScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesOverviewScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val overviewState =
             ToolchainSetupState(
                 steps =
@@ -223,7 +223,7 @@ class SetupThemeScreenshotTest {
     }
 
     @Test
-    fun testThreeThemesReadyStateScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesReadyStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val readySteps =
             listOf(
                 SetupStepDetail(
@@ -425,52 +425,52 @@ class SetupThemeScreenshotTest {
     }
 
     @Test
-    fun testThreeThemesCheckingStateScreenshot() =
-        runDesktopComposeUiTest(width = 1120, height = 700, testTimeout = 3.minutes) {
-            val checkingSteps =
-                listOf(
-                    SetupStepDetail(
-                        stage = SetupStepStage.WSL_DETECTION,
-                        title = "WSL Detection",
-                        description = "Checking distribution",
-                        status = StepStatus.RUNNING,
-                    ),
-                    SetupStepDetail(
-                        stage = SetupStepStage.SERVER_CONNECTIVITY,
-                        title = "Server Daemon Bridge",
-                        description = "Pending check",
-                        status = StepStatus.PENDING,
-                    ),
-                )
-            val state = ToolchainSetupState(steps = checkingSteps, isChecking = true)
-            val themes = listOf(AppTheme.Dark, AppTheme.Light, AppTheme.Blue)
+    fun testThreeThemesCheckingStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
+        val checkingSteps =
+            listOf(
+                SetupStepDetail(
+                    stage = SetupStepStage.WSL_DETECTION,
+                    title = "WSL Detection",
+                    description = "Checking distribution",
+                    status = StepStatus.RUNNING,
+                ),
+                SetupStepDetail(
+                    stage = SetupStepStage.SERVER_CONNECTIVITY,
+                    title = "Server Daemon Bridge",
+                    description = "Pending check",
+                    status = StepStatus.PENDING,
+                ),
+            )
+        val state = ToolchainSetupState(steps = checkingSteps, isChecking = true)
+        val themes = listOf(AppTheme.Dark, AppTheme.Light, AppTheme.Blue)
+        mainClock.autoAdvance = false
 
-            for (appTheme in themes) {
-                setContent {
-                    LtiTheme(appTheme = appTheme, reducedMotion = true) {
-                        Box(Modifier.fillMaxSize()) {
-                            GlassBackdrop()
-                            SetupScreenContent(
-                                state =
-                                SetupUiState(
-                                    toolchainSetupState = state,
-                                    selectedTab = SetupTab.ENVIRONMENT,
-                                ),
-                                actions = SetupUiActions(),
-                            )
-                        }
+        for (appTheme in themes) {
+            setContent {
+                LtiTheme(appTheme = appTheme, reducedMotion = true) {
+                    Box(Modifier.fillMaxSize()) {
+                        GlassBackdrop()
+                        SetupScreenContent(
+                            state =
+                            SetupUiState(
+                                toolchainSetupState = state,
+                                selectedTab = SetupTab.ENVIRONMENT,
+                            ),
+                            actions = SetupUiActions(),
+                        )
                     }
                 }
-
-                val image = onRoot().captureToImage()
-                assertEquals(1120, image.width)
-                assertEquals(700, image.height)
-                saveScreenshotReport("checking_state_${appTheme.id}", image)
             }
+
+            val image = onRoot().captureToImage()
+            assertEquals(1120, image.width)
+            assertEquals(700, image.height)
+            saveScreenshotReport("checking_state_${appTheme.id}", image)
         }
+    }
 
     @Test
-    fun testThreeThemesRunningStateScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesRunningStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val runningSteps =
             listOf(
                 SetupStepDetail(
@@ -494,6 +494,7 @@ class SetupThemeScreenshotTest {
             )
         val state = ToolchainSetupState(steps = runningSteps, isRunning = true)
         val themes = listOf(AppTheme.Dark, AppTheme.Light, AppTheme.Blue)
+        mainClock.autoAdvance = false
 
         for (appTheme in themes) {
             setContent {
@@ -521,7 +522,7 @@ class SetupThemeScreenshotTest {
     }
 
     @Test
-    fun testThreeThemesFailedStateScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesFailedStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val failedSteps =
             listOf(
                 SetupStepDetail(
@@ -581,7 +582,7 @@ class SetupThemeScreenshotTest {
     }
 
     @Test
-    fun testThreeThemesRestoredStateScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesRestoredStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val restoredSteps =
             listOf(
                 SetupStepDetail(
@@ -620,7 +621,7 @@ class SetupThemeScreenshotTest {
     }
 
     @Test
-    fun testThreeThemesOfflineStateScreenshot() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testThreeThemesOfflineStateScreenshot() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val offlineSteps =
             listOf(
                 SetupStepDetail(

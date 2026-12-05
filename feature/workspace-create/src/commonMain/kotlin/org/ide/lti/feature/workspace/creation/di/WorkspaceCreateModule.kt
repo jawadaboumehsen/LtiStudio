@@ -22,6 +22,7 @@ val workspaceCreateModule: Module = module {
             workspaceRepository = get(),
             workspaceManager = get(),
             readinessPort = getOrNull(),
+            romProfileRepository = getOrNull(),
         )
     }
 }

@@ -15,11 +15,13 @@ import org.ide.lti.core.model.plugin.Compatibility
 import org.ide.lti.core.model.plugin.Condition
 import org.ide.lti.core.model.plugin.FileMetadata
 import org.ide.lti.core.model.plugin.MethodMatch
+import org.ide.lti.core.model.plugin.ModScope
 import org.ide.lti.core.model.plugin.Operation
 import org.ide.lti.core.model.plugin.PartitionPath
 import org.ide.lti.core.model.plugin.PluginPlanTemplate
 import org.ide.lti.core.model.plugin.SettingDefinition
 import org.ide.lti.core.model.plugin.SmaliEdit
+import org.ide.lti.core.model.plugin.TargetSpec
 import org.ide.lti.core.model.plugin.ValueRef
 import org.ide.lti.core.model.plugin.XmlChange
 import org.ide.lti.core.model.plugin.XmlChangeKind
@@ -35,6 +37,7 @@ fun romMod(publisher: String, id: String, version: String, block: RomModScope.()
         settings = scope.buildSettings(),
         operations = scope.buildOperations(),
         compatibility = scope.buildCompatibility(),
+        targets = scope.buildTargets(),
     )
     val report = PluginPlanValidator.validate(template)
     if (report.hasBlockingErrors()) {
@@ -50,6 +53,7 @@ class RomModScope {
     private val settingsList = mutableListOf<SettingDefinition>()
     private val operationsList = mutableListOf<Operation>()
     private val compatibilityList = mutableListOf<Compatibility>()
+    private val targetList = mutableListOf<TargetSpec>()
 
     /**
      * Declares settings; each returns a handle to use in values and conditions
@@ -69,6 +73,98 @@ class RomModScope {
         compatibilityList += Compatibility(device, firmwares.toList())
     }
 
+    /**
+     * Declares the verified Samsung Android 16 builds for a shared mod. This emits the exact device and firmware
+     * rules understood by Studio. Add only targets on which the mod's edits have been verified.
+     */
+    fun compatibleWithSamsungAndroid16(target: SamsungAndroid16Target, vararg otherTargets: SamsungAndroid16Target) {
+        (listOf(target) + otherTargets).distinct().groupBy { it.codename }.forEach { (device, builds) ->
+            compatibleWith(device, *builds.map { it.firmware }.toTypedArray())
+        }
+    }
+
+    /** UN1CA-style generic / SSI layer target (e.g. Samsung Android 16 across devices or `essi`/`qssi`). */
+    fun targetGeneral(brand: String, androidVersion: String, ssi: String = "", vararg verified: Compatibility) {
+        targetList += TargetSpec(brand = brand, androidVersion = androidVersion, scope = ModScope.GENERAL, ssi = ssi)
+        compatibilityList += verified
+    }
+
+    /** UN1CA-style hardware platform layer target (e.g. `exynos2100`). */
+    fun targetPlatform(
+        brand: String,
+        androidVersion: String,
+        platform: String,
+        ssi: String = "",
+        vararg verified: Compatibility,
+    ) {
+        targetList += TargetSpec(
+            brand = brand,
+            androidVersion = androidVersion,
+            scope = ModScope.PLATFORM,
+            ssi = ssi,
+            platform = platform,
+        )
+        compatibilityList += verified
+    }
+
+    /** UN1CA-style device layer target (e.g. `p3s`, `r9s`). */
+    fun targetDevice(
+        brand: String,
+        androidVersion: String,
+        device: String,
+        vararg firmwares: String,
+        platform: String = "",
+        ssi: String = "",
+    ) {
+        val fwList = firmwares.toList()
+        targetList += TargetSpec(
+            brand = brand,
+            androidVersion = androidVersion,
+            scope = ModScope.DEVICE,
+            ssi = ssi,
+            platform = platform,
+            device = device,
+            firmwares = fwList,
+        )
+        compatibilityList += Compatibility(device, fwList)
+    }
+
+    fun targetSamsungAndroid16General(ssi: String = "", vararg verifiedTargets: SamsungAndroid16Target) {
+        val verified = verifiedTargets.distinct().groupBy { it.codename }.map { (device, builds) ->
+            Compatibility(device, builds.map { it.firmware })
+        }.toTypedArray()
+        targetGeneral(brand = "samsung", androidVersion = "16", ssi = ssi, *verified)
+    }
+
+    fun targetSamsungPlatform(
+        platform: String,
+        androidVersion: String = "16",
+        ssi: String = "essi",
+        vararg verifiedTargets: SamsungAndroid16Target,
+    ) {
+        val verified = verifiedTargets.distinct().groupBy { it.codename }.map { (device, builds) ->
+            Compatibility(device, builds.map { it.firmware })
+        }.toTypedArray()
+        targetPlatform(brand = "samsung", androidVersion = androidVersion, platform = platform, ssi = ssi, *verified)
+    }
+
+    fun targetSamsungDevice(
+        device: String,
+        androidVersion: String,
+        platform: String = "",
+        ssi: String = "essi",
+        vararg firmwares: String,
+    ) {
+        targetDevice(
+            brand = "samsung",
+            androidVersion = androidVersion,
+            device = device,
+            firmwares = firmwares,
+            platform = platform,
+            ssi = ssi,
+        )
+    }
+
     fun operations(block: OperationsScope.() -> Unit) {
         OperationsScope(operationsList).apply(block)
     }
@@ -78,6 +174,19 @@ class RomModScope {
     internal fun buildOperations(): List<Operation> = operationsList.toList()
 
     internal fun buildCompatibility(): List<Compatibility> = compatibilityList.toList()
+
+    internal fun buildTargets(): List<TargetSpec> = targetList.toList()
+}
+
+/** Stock Samsung Android 16 targets available to author-time compatibility declarations. */
+enum class SamsungAndroid16Target(
+    val codename: String,
+    val firmware: String,
+    val platform: String = "exynos2100",
+    val ssi: String = "essi",
+) {
+    GALAXY_S21_FE_EXYNOS_THL("r9s", "G990EXXSOHZH4"),
+    GALAXY_S21_ULTRA_EXYNOS_PORT("p3s", "G998BXXSJHZC2"),
 }
 
 /** A declared setting, typed by its value, for [ValueRef]s and conditions. */
@@ -101,7 +210,10 @@ enum class Partition(val id: String) {
 object Facts {
     val DEVICE_ID: ValueRef.TargetFact = fact("device.id")
     val DEVICE_CODENAME: ValueRef.TargetFact = fact("device.codename")
+    val DEVICE_BRAND: ValueRef.TargetFact = fact("device.brand")
     val ANDROID_VERSION: ValueRef.TargetFact = fact("android.version")
+    val TARGET_PLATFORM: ValueRef.TargetFact = fact("target.platform")
+    val TARGET_SSI: ValueRef.TargetFact = fact("target.ssi")
     val FIRMWARE_VERSION: ValueRef.TargetFact = fact("firmware.version")
     val BUILD_TYPE: ValueRef.TargetFact = fact("build.type")
 }
@@ -270,6 +382,19 @@ class OperationsScope internal constructor(private val operations: MutableList<O
         )
     }
 
+    fun propertyDelete(id: String, partition: Partition, path: String, key: String, condition: Condition = Always) {
+        operations.add(
+            Operation.PropertyPatch(
+                id = id,
+                target = PartitionPath(partition.id, path),
+                key = key,
+                value = literal(""),
+                remove = true,
+                condition = condition,
+            ),
+        )
+    }
+
     fun textPatch(
         id: String,
         partition: Partition,
@@ -290,6 +415,75 @@ class OperationsScope internal constructor(private val operations: MutableList<O
             ),
         )
     }
+
+    fun appendTextAfter(
+        id: String,
+        partition: Partition,
+        path: String,
+        anchor: String,
+        appendedText: String,
+        expectedSha256: String = "",
+        condition: Condition = Always,
+    ) = textPatch(
+        id = id,
+        partition = partition,
+        path = path,
+        context = anchor,
+        replacement = literal("$anchor$appendedText"),
+        expectedSha256 = expectedSha256,
+        condition = condition,
+    )
+
+    fun removeText(
+        id: String,
+        partition: Partition,
+        path: String,
+        targetText: String,
+        expectedSha256: String = "",
+        condition: Condition = Always,
+    ) = textPatch(
+        id = id,
+        partition = partition,
+        path = path,
+        context = targetText,
+        replacement = literal(""),
+        expectedSha256 = expectedSha256,
+        condition = condition,
+    )
+
+    fun binaryPatch(
+        id: String,
+        partition: Partition,
+        path: String,
+        findHex: String,
+        replaceHex: String,
+        expectedSha256: String = "",
+        replaceAll: Boolean = false,
+        condition: Condition = Always,
+    ) {
+        operations.add(
+            Operation.BinaryPatch(
+                id = id,
+                target = PartitionPath(partition.id, path),
+                findHex = findHex,
+                replaceHex = replaceHex,
+                expectedSha256 = expectedSha256,
+                replaceAll = replaceAll,
+                condition = condition,
+            ),
+        )
+    }
+
+    fun hexPatch(
+        id: String,
+        partition: Partition,
+        path: String,
+        findHex: String,
+        replaceHex: String,
+        expectedSha256: String = "",
+        replaceAll: Boolean = false,
+        condition: Condition = Always,
+    ) = binaryPatch(id, partition, path, findHex, replaceHex, expectedSha256, replaceAll, condition)
 
     fun apkJarPatch(
         id: String,
@@ -331,6 +525,12 @@ class ApkJarScope {
         edit(member, preimage.orEmpty(), hunks.joinToString("\n"))
     }
 
+    /** Replaces every occurrence in [member] of [find] with [with] (`SMALI_PATCH ... replaceall`). */
+    fun replaceAll(member: String, find: String, with: String, preimage: String? = null) {
+        val diff = "@@ @@\n" + mark('-', find) + "\n" + mark('+', with)
+        edit(member, preimage.orEmpty(), diff, method = null, replaceAll = true)
+    }
+
     /**
      * Changes one method of [classDescriptor] (`Lcom/example/Foo;`), wherever the firmware keeps the class. The
      * method is picked by [name] (or a whole `name(parameters)return` signature) and the [block]'s `parameters`,
@@ -349,7 +549,7 @@ class ApkJarScope {
             references = scope.references,
             opcodes = scope.opcodes,
         )
-        edit(classDescriptor, "", scope.hunks.joinToString("\n"), match)
+        edit(classDescriptor, "", scope.hunks.joinToString("\n"), match, replaceAll = scope.replaceAllMode)
     }
 
     /**
@@ -367,6 +567,7 @@ class ApkJarScope {
         expectedSha256: String,
         unifiedDiff: String,
         method: MethodMatch? = null,
+        replaceAll: Boolean = false,
     ) {
         editsList.add(
             SmaliEdit(
@@ -374,6 +575,7 @@ class ApkJarScope {
                 expectedSha256 = expectedSha256,
                 unifiedDiff = unifiedDiff,
                 method = method,
+                replaceAll = replaceAll,
             ),
         )
     }
@@ -430,6 +632,13 @@ class MethodScope internal constructor() : TextChangeScope() {
     internal val strings = mutableListOf<String>()
     internal val references = mutableListOf<String>()
     internal val opcodes = mutableListOf<String>()
+    internal var replaceAllMode: Boolean = false
+
+    /** Replaces every occurrence of [find] inside this method with [with] (instead of requiring one match). */
+    fun replaceAll(find: String, with: String) {
+        replaceAllMode = true
+        replace(find, with)
+    }
 
     /** The method's parameter types, as descriptors (`"I"`, `"Ljava/lang/String;"`); none for `()`. */
     fun parameters(vararg types: String) {

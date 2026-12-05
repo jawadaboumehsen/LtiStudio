@@ -11,6 +11,8 @@ package org.ide.lti.core.model.workspace
 
 import kotlinx.datetime.Instant
 import kotlinx.serialization.Serializable
+import org.ide.lti.core.model.profile.ProfileRevisionRef
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.target.TargetBinding
 
 /**
@@ -25,4 +27,7 @@ data class RecentProject(
     val type: WorkspaceType = WorkspaceType.LOCAL,
     val targetBinding: TargetBinding? = null,
     val targetDisplayName: String? = null,
+    val workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    val profileRef: ProfileRevisionRef? = null,
+    val readinessSummary: String? = null,
 )

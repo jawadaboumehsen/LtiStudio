@@ -117,7 +117,9 @@ data class BuildRunUiState(
 
     /** The device and stage problems that stop a run through [throughStage]. */
     val blockingIssues: List<ValidationError> by lazy(LazyThreadSafetyMode.NONE) {
-        DeviceConfigReadiness.upTo(deviceIssues, throughStage)
+        val workflowKind = currentWorkspace?.workflowKind
+            ?: org.ide.lti.core.model.profile.WorkspaceWorkflowKind.ROM_MODDING
+        DeviceConfigReadiness.upTo(deviceIssues, throughStage, workflowKind)
     }
 
     val canCancelRun: Boolean
@@ -299,7 +301,7 @@ class BuildRunViewModel(
         return when {
             device == null -> listOf(MISSING_DEVICE)
             snapshot == null -> emptyList()
-            else -> DeviceConfigReadiness.check(device, snapshot)
+            else -> DeviceConfigReadiness.check(device, snapshot, ws.workflowKind)
         }
     }
 

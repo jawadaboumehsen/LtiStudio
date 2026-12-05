@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.ide.lti.core.domain.plugin.PackageIdentity
 import org.ide.lti.core.domain.plugin.PluginPackageCodec
 import org.ide.lti.core.model.plugin.AssetRef
+import org.ide.lti.core.model.plugin.Compatibility
 import org.ide.lti.core.model.plugin.Operation
 import org.ide.lti.core.model.plugin.PartitionPath
 import org.ide.lti.core.model.plugin.PayloadEntry
@@ -53,6 +54,21 @@ class InstalledPluginRepositoryTest {
         assertEquals(current.payloads, repo.installed().single().payloads)
     }
 
+    @Test
+    fun olderRecordsRecoverCompatibilityFromTheirVerifiedPackage() = runTest {
+        val repo = InstalledPluginRepository(tempStoreDir)
+        val zip = tempWorkDir.resolve("targeted.lti-mod.zip")
+        val compatibility = listOf(Compatibility("target-a", listOf("stock-build")))
+        val identity = buildPackageZip(zip, compatibility = compatibility)
+        val quarantined = assertNotNull(repo.quarantine(zip.toString()))
+        assertTrue(repo.promote(quarantined, identity))
+        val current = repo.installed().single()
+        assertEquals(compatibility, current.compatibility)
+        assertTrue(repo.updateRecord(current.copy(compatibility = null)))
+
+        assertEquals(compatibility, repo.installed().single().compatibility)
+    }
+
     private lateinit var tempStoreDir: Path
     private lateinit var tempWorkDir: Path
 
@@ -87,6 +103,7 @@ class InstalledPluginRepositoryTest {
         id: String = "repo-test",
         version: String = "1.0.0",
         payloadBytes: ByteArray = "payload-data".toByteArray(Charsets.UTF_8),
+        compatibility: List<Compatibility> = emptyList(),
     ): PackageIdentity {
         val payloadSha = MessageDigest.getInstance("SHA-256")
             .digest(payloadBytes)
@@ -115,6 +132,7 @@ class InstalledPluginRepositoryTest {
             publisher = publisher,
             id = id,
             version = version,
+            compatibility = compatibility,
             settings = listOf(
                 SettingDefinition.BooleanSetting(
                     id = "opt_flag",

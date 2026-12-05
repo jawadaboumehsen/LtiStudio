@@ -294,7 +294,7 @@ class BackgroundSessionManager(private val notifier: SystemNotifier? = null, pri
 
     /** Reflects a workspace [BuildRun] in the background drawer and alerts on terminal transitions. */
     fun syncBuildRun(run: BuildRun) {
-        val totalStages = PipelineStageSequence.ORDER.size.coerceAtLeast(1)
+        val totalStages = PipelineStageSequence.stagesFor(run.workflowKind).size.coerceAtLeast(1)
         val completedStages = run.stages.count {
             it.state == StageState.EXECUTED || it.state == StageState.SKIPPED
         }
@@ -340,7 +340,7 @@ class BackgroundSessionManager(private val notifier: SystemNotifier? = null, pri
     ): String = when (run.state) {
         RunState.QUEUED -> "Waiting for execution slot…"
         RunState.RUNNING -> runningStageId?.let {
-            "Running ${PipelineStageSequence.label(it)} ($completedStages/$totalStages)"
+            "Running ${PipelineStageSequence.label(it, run.workflowKind)} ($completedStages/$totalStages)"
         } ?: "Stage $completedStages/$totalStages"
         RunState.PAUSED_WAITING_FOR_APP -> "Paused awaiting user/app input"
         RunState.CANCELLING -> "Cancelling running stage…"

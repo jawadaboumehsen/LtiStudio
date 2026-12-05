@@ -403,7 +403,16 @@ class ModuleHostSteps(
                     if (change.kind == EffectKind.DELETED) {
                         fs = SidecarEditor.withoutFsConfig(fs, partition, listOf(change.relativePath))
                         ctx = SidecarEditor.withoutFileContext(ctx, partition, listOf(change.relativePath))
-                    } else {
+                        val prefix = "${change.relativePath}/"
+                        val fsChildren = fs.lineSequence()
+                            .map { it.substringBefore(' ') }
+                            .filter { it.startsWith("$partition/$prefix") }
+                            .map { it.removePrefix("$partition/") }
+                            .toList()
+                        if (fsChildren.isNotEmpty()) {
+                            fs = SidecarEditor.withoutFsConfig(fs, partition, fsChildren)
+                        }
+                    } else if (change.kind == EffectKind.CREATED || change.kind == EffectKind.REPLACED) {
                         val entry = work.resolve(partition).resolve(change.relativePath)
                         val isDir = Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
                         val meta = metadata[change.operationId]

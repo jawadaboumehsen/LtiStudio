@@ -54,6 +54,7 @@ fun WorkspaceOverview(
     onReload: () -> Unit = {},
     onEditProfile: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    profileUpdateBanner: (@Composable () -> Unit)? = null,
     /** Live build plan and checks, before the workspace checklist. */
     preflight: (@Composable () -> Unit)? = null,
 ) {
@@ -99,6 +100,8 @@ fun WorkspaceOverview(
                     GlassLoadingPlaceholder("Loading workspace overview…")
                     return@Column
                 }
+
+                profileUpdateBanner?.invoke()
 
                 preflight?.invoke()
 

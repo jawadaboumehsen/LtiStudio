@@ -18,6 +18,7 @@ import org.ide.lti.core.domain.ports.WorkspaceProvisioningPort
 import org.ide.lti.core.domain.repository.run.RunRepository
 import org.ide.lti.core.domain.repository.snapshot.SnapshotRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
+import org.ide.lti.core.domain.workspace.WorkspaceManager
 import org.ide.lti.core.model.workspace.BuildSettings
 import org.ide.lti.core.model.workspace.ConfigurationDraft
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
@@ -40,6 +41,7 @@ class SaveConfigurationSnapshotUseCase(
     private val provisioningPort: WorkspaceProvisioningPort,
     private val admissionPort: WorkspaceAdmissionPort,
     private val materializerPort: SnapshotMaterializerPort,
+    private val workspaceManager: WorkspaceManager? = null,
 ) {
     suspend operator fun invoke(
         workspaceId: String,
@@ -131,6 +133,7 @@ class SaveConfigurationSnapshotUseCase(
                     // 4. Update workspace with effectiveSnapshotId
                     val updatedWorkspace = workspace.copy(effectiveSnapshotId = snapshot.id)
                     workspaceRepository.saveWorkspace(updatedWorkspace)
+                    workspaceManager?.syncIfCurrent(updatedWorkspace)
 
                     // 5. Clear intent marker
                     materializerPort.clearIntent(workspaceId, snapshot.id)

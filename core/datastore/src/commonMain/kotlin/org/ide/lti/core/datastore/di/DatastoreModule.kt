@@ -12,6 +12,7 @@ package org.ide.lti.core.datastore.di
 import com.russhwolf.settings.Settings
 import kotlinx.serialization.json.Json
 import org.ide.lti.core.datastore.LtiPreferencesDataSource
+import org.ide.lti.core.datastore.ProfileLibraryDataSource
 import org.ide.lti.core.datastore.RunFileStorage
 import org.ide.lti.core.datastore.RunRecordDataSource
 import org.ide.lti.core.datastore.SnapshotPreferencesDataSource
@@ -38,6 +39,7 @@ val DatastoreModule = module {
     single { ToolchainPreferencesDataSource(settings = get(), json = get(), storage = get()) }
     single { WorkspacePreferencesDataSource(settings = get(), json = get()) }
     single { TargetPreferencesDataSource(settings = get(), json = get()) }
+    single { ProfileLibraryDataSource(settings = get(), json = get()) }
     single { SnapshotPreferencesDataSource(settings = get(), json = get()) }
     single { StudioPresentationStore(settings = get(), json = get()) } bind org.ide.lti.core.domain.ports.StudioPresentationStorePort::class
     single { RunRecordDataSource(settings = get(), json = get(), fileStorage = get()) }

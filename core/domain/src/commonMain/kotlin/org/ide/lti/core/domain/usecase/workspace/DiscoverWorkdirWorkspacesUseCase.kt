@@ -109,6 +109,8 @@ class DiscoverWorkdirWorkspacesUseCase(
             ),
             layoutVersion = manifest.layoutVersion,
             effectiveSnapshotId = files.readFile(folder, CONFIG)?.let { configId(it) },
+            workflowKind = manifest.workflowKind,
+            profileRef = manifest.profileRef,
         ).also { repository.saveWorkspace(it) }
 
         val recents = repository.getRecentProjects().first()
@@ -127,6 +129,9 @@ class DiscoverWorkdirWorkspacesUseCase(
                     type = WorkspaceType.REMOTE_WSL,
                     targetBinding = workspace.targetBinding,
                     targetDisplayName = deviceName,
+                    workflowKind = workspace.workflowKind,
+                    profileRef = workspace.profileRef,
+                    readinessSummary = workspace.readinessSummary,
                 ),
             )
         }

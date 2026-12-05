@@ -32,8 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -43,7 +45,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
+import org.ide.lti.core.designsystem.component.actions.GlassPrimaryButton
+import org.ide.lti.core.designsystem.component.actions.GlassTextButton
 import org.ide.lti.core.designsystem.component.display.GlassCard
+import org.ide.lti.core.designsystem.component.feedback.GlassBanner
+import org.ide.lti.core.designsystem.component.feedback.GlassBannerAction
+import org.ide.lti.core.designsystem.component.feedback.GlassBannerSeverity
+import org.ide.lti.core.designsystem.component.feedback.GlassDialog
 import org.ide.lti.core.designsystem.component.layout.ContentHeader
 import org.ide.lti.core.designsystem.component.layout.IdeAppFrame
 import org.ide.lti.core.designsystem.component.layout.IdePipelineRail
@@ -68,6 +76,7 @@ import org.ide.lti.core.domain.ports.AppEnvironmentPort
 import org.ide.lti.core.domain.workbench.WorkbenchLog
 import org.ide.lti.core.domain.workspace.WorkspaceArtifactPaths
 import org.ide.lti.core.domain.workspace.WorkspaceManager
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.Workspace
 import org.ide.lti.core.ui.desktop.DetachablePanelId
@@ -223,55 +232,40 @@ private fun StudioContent(
     onRevealArtifact: (Workspace?, org.ide.lti.core.model.run.Artifact) -> Unit,
 ) {
     if (selectedStageId != null && uiState.entry is StudioEntry.Editor) {
-        val editor = stageEditorRegistry.editorFor(selectedStageId)
-        val descriptor = stageEditorRegistry.descriptorFor(selectedStageId)
-            ?: CanonicalStageDescriptors.descriptorFor(selectedStageId)
-            ?: CanonicalStageDescriptors.ALL.first()
-        val activeObjectId = selectedObjectId ?: descriptor.subobjects.firstOrNull()?.id?.value
-
-        if (editor != null) {
-            val context = StageEditorContext(
-                workspaceId = workspaceId,
-                selectedObjectId = activeObjectId?.let { StudioSubobjectId(it) },
-                onSelectedObjectChange = { objId -> viewModel.selectObject(selectedStageId, objId.value) },
-                onSaveRequested = { viewModel.saveWorkspace() },
-                onValidationRequested = { viewModel.validateWorkspace() },
-                onOpenPlugins = onOpenPlugins,
-            )
-            editor.Content(context = context, modifier = Modifier.fillMaxSize())
-        } else {
-            StageObjectEditor(
-                stage = descriptor,
-                objectId = activeObjectId,
-                validationErrors = uiState.validationReport.errors.filter {
-                    it.stageId == descriptor.stageId && it.objectId == activeObjectId
-                },
-                onSave = { viewModel.saveWorkspace() },
-            )
-        }
-    } else if (shellState.selectedWorkspaceSection == WorkspaceSection.Artifacts) {
-        ArtifactsPanel(
+        StudioStageEditorHost(
+            uiState = uiState,
+            stageEditorRegistry = stageEditorRegistry,
+            workspaceId = workspaceId,
+            selectedStageId = selectedStageId,
+            selectedObjectId = selectedObjectId,
+            viewModel = viewModel,
+            onOpenPlugins = onOpenPlugins,
+        )
+        return
+    }
+    when (shellState.selectedWorkspaceSection) {
+        WorkspaceSection.Artifacts -> ArtifactsPanel(
             runs = uiState.runs,
             workspace = currentWorkspace,
             onRevealArtifact = { artifact -> onRevealArtifact(currentWorkspace, artifact) },
             modifier = Modifier.fillMaxSize(),
         )
-    } else if (shellState.selectedWorkspaceSection == WorkspaceSection.RomConfig) {
-        WorkspaceConfigurationPanel(modifier = Modifier.fillMaxSize())
-    } else if (shellState.selectedWorkspaceSection == WorkspaceSection.RunHistory) {
-        RunPanel(
+
+        WorkspaceSection.RomConfig -> WorkspaceConfigurationPanel(modifier = Modifier.fillMaxSize())
+
+        WorkspaceSection.RunHistory -> RunPanel(
             viewModel = koinViewModel<BuildRunViewModel>(),
             onNavigateToSetup = onNavigateToSetup,
             onOpen = { stage, objectId -> openAt(viewModel, stage, objectId) },
             modifier = Modifier.fillMaxSize(),
         )
-    } else if (shellState.selectedWorkspaceSection == WorkspaceSection.Storage) {
-        WorkspaceStoragePanel(
+
+        WorkspaceSection.Storage -> WorkspaceStoragePanel(
             viewModel = koinViewModel<WorkspaceStorageViewModel> { parametersOf(workspaceId) },
             modifier = Modifier.fillMaxSize(),
         )
-    } else if (shellState.selectedWorkspaceSection == WorkspaceSection.RestorePoints) {
-        WorkspaceRestorePointsPanel(
+
+        WorkspaceSection.RestorePoints -> WorkspaceRestorePointsPanel(
             restoreIndex = uiState.restoreIndex,
             restoreMessage = uiState.restoreMessage,
             restoreOperation = uiState.restoreOperation,
@@ -279,33 +273,157 @@ private fun StudioContent(
             onRefresh = { viewModel.refreshRestorePoints() },
             modifier = Modifier.fillMaxSize(),
         )
+
+        else -> StudioOverviewSection(
+            uiState = uiState,
+            viewModel = viewModel,
+            workspaceId = workspaceId,
+            currentWorkspace = currentWorkspace,
+            onNavigateToSetup = onNavigateToSetup,
+            onOpenSettings = onOpenSettings,
+        )
+    }
+}
+
+@Composable
+private fun StudioStageEditorHost(
+    uiState: StudioUiState,
+    stageEditorRegistry: StageEditorRegistry,
+    workspaceId: String,
+    selectedStageId: StageId,
+    selectedObjectId: String?,
+    viewModel: StudioViewModel,
+    onOpenPlugins: () -> Unit,
+) {
+    val editor = stageEditorRegistry.editorFor(selectedStageId)
+    val descriptor = stageEditorRegistry.descriptorFor(selectedStageId)
+        ?: CanonicalStageDescriptors.descriptorFor(selectedStageId)
+        ?: CanonicalStageDescriptors.ALL.first()
+    val activeObjectId = selectedObjectId ?: descriptor.subobjects.firstOrNull()?.id?.value
+
+    if (editor != null) {
+        val context = StageEditorContext(
+            workspaceId = workspaceId,
+            selectedObjectId = activeObjectId?.let { StudioSubobjectId(it) },
+            onSelectedObjectChange = { objId -> viewModel.selectObject(selectedStageId, objId.value) },
+            onSaveRequested = { viewModel.saveWorkspace() },
+            onValidationRequested = { viewModel.validateWorkspace() },
+            onOpenPlugins = onOpenPlugins,
+        )
+        editor.Content(context = context, modifier = Modifier.fillMaxSize())
     } else {
-        WorkspaceOverview(
-            state = uiState.overviewState,
-            onAction = { action ->
-                dispatchOverviewAction(
-                    action = action,
-                    viewModel = viewModel,
-                    workspaceId = workspaceId,
-                    onNavigateToSetup = onNavigateToSetup,
-                    onOpenSettings = onOpenSettings,
-                )
+        StageObjectEditor(
+            stage = descriptor,
+            objectId = activeObjectId,
+            validationErrors = uiState.validationReport.errors.filter {
+                it.stageId == descriptor.stageId && it.objectId == activeObjectId
             },
-            onReload = { viewModel.onEntry(workspaceId) },
-            onEditProfile = { viewModel.selectWorkspaceSection(WorkspaceSection.RomConfig) },
-            onOpenHistory = { viewModel.selectWorkspaceSection(WorkspaceSection.RunHistory) },
-            preflight = {
-                PreflightCard(
-                    vm = koinViewModel<PreflightViewModel>(key = workspaceId) { parametersOf(workspaceId) },
-                    onOpen = { stage, objectId -> openAt(viewModel, stage, objectId) },
-                    onOpenSetup = onNavigateToSetup,
-                    resolveLink = { fix ->
-                        readinessStageLink(fix, uiState.railItems.map { it.stage.stageId }, uiState.validationReport)
+            onSave = { viewModel.saveWorkspace() },
+            workflowKind = uiState.workflowKind,
+        )
+    }
+}
+
+@Composable
+private fun StudioOverviewSection(
+    uiState: StudioUiState,
+    viewModel: StudioViewModel,
+    workspaceId: String,
+    currentWorkspace: Workspace?,
+    onNavigateToSetup: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    var showProfileDiffDialog by remember { mutableStateOf(false) }
+    val profileDiff = uiState.pendingProfileDiff
+    if (showProfileDiffDialog && profileDiff != null) {
+        GlassDialog(
+            onDismissRequest = { showProfileDiffDialog = false },
+            title = "Adopt Profile Revision ${profileDiff.availableRevision}",
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+                    val revLabel = "${profileDiff.profileName}: " +
+                        "rev ${profileDiff.pinnedRevision} -> rev ${profileDiff.availableRevision}"
+                    Text(
+                        text = revLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    profileDiff.changes.forEach { change ->
+                        Text(
+                            text = "• ${change.section}: ${change.summary}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                GlassPrimaryButton(
+                    onClick = {
+                        showProfileDiffDialog = false
+                        viewModel.adoptLatestProfileRevision()
                     },
-                )
+                ) {
+                    Text("Adopt Revision")
+                }
+            },
+            dismissButton = {
+                GlassTextButton(onClick = { showProfileDiffDialog = false }) {
+                    Text("Keep Pinned")
+                }
             },
         )
     }
+    val profileUpdateBanner: (@Composable () -> Unit)? = if (profileDiff != null) {
+        {
+            val bannerTitle = "Profile '${profileDiff.profileName}' updated " +
+                "(rev ${profileDiff.pinnedRevision} -> rev ${profileDiff.availableRevision})"
+            val bannerDesc = "This workspace keeps pinned settings until you review differences " +
+                "and adopt the new revision."
+            GlassBanner(
+                severity = GlassBannerSeverity.INFO,
+                title = bannerTitle,
+                description = bannerDesc,
+                primaryAction = GlassBannerAction("Review & Adopt") { showProfileDiffDialog = true },
+            )
+        }
+    } else {
+        null
+    }
+    if (uiState.workflowKind == WorkspaceWorkflowKind.ROM_PORTING) {
+        PortingWorkspaceOverview(
+            workspace = uiState.availableWorkspaces.firstOrNull { it.id == workspaceId }
+                ?: currentWorkspace?.takeIf { it.id == workspaceId },
+            onOpenStage = viewModel::selectStage,
+            profileUpdateBanner = profileUpdateBanner,
+        )
+        return
+    }
+    WorkspaceOverview(
+        state = uiState.overviewState.copy(workspaceTitle = "ROM Modding overview"),
+        onAction = { action ->
+            dispatchOverviewAction(
+                action = action,
+                viewModel = viewModel,
+                workspaceId = workspaceId,
+                onNavigateToSetup = onNavigateToSetup,
+                onOpenSettings = onOpenSettings,
+            )
+        },
+        onReload = { viewModel.onEntry(workspaceId) },
+        onEditProfile = { viewModel.selectWorkspaceSection(WorkspaceSection.RomConfig) },
+        onOpenHistory = { viewModel.selectWorkspaceSection(WorkspaceSection.RunHistory) },
+        profileUpdateBanner = profileUpdateBanner,
+        preflight = {
+            PreflightCard(
+                vm = koinViewModel<PreflightViewModel>(key = workspaceId) { parametersOf(workspaceId) },
+                onOpen = { stage, objectId -> openAt(viewModel, stage, objectId) },
+                onOpenSetup = onNavigateToSetup,
+                resolveLink = { fix ->
+                    readinessStageLink(fix, uiState.railItems.map { it.stage.stageId }, uiState.validationReport)
+                },
+            )
+        },
+    )
 }
 
 /** Opens [stage]'s editor, at [objectId] when one is named: where a finding is fixed. */
@@ -498,6 +616,9 @@ private fun StudioMainContent(
                 subtitle = headerSubtitle,
                 context = uiState.targetContext?.let { target -> { TopBarTargetSpecifier(target) } },
                 actions = {
+                    GlassTextButton(onClick = { onSelectWorkspaceSection(WorkspaceSection.Overview) }) {
+                        Text("Overview")
+                    }
                     val isValidating = uiState.validateOperation is OperationUiState.Running
                     TopBarActionButton(
                         label = "Validate",
@@ -727,6 +848,7 @@ private fun StageObjectEditor(
     validationErrors: List<ValidationError>,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
 ) {
     val listState = rememberLazyListState()
     GlassVerticalScrollBox(
@@ -765,7 +887,11 @@ private fun StageObjectEditor(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                val position = PipelineStageSequence.ORDER.indexOf(stage.stageId) + 1
+                                val position = PipelineStageSequence.stagesFor(workflowKind)
+                                    .indexOf(stage.stageId)
+                                    .takeIf { it >= 0 }
+                                    ?.plus(1)
+                                    ?: (PipelineStageSequence.ORDER.indexOf(stage.stageId) + 1)
                                 Text(
                                     text = "Pipeline Stage $position • Dedicated configuration editor placeholder",
                                     style = MaterialTheme.typography.bodyMedium,

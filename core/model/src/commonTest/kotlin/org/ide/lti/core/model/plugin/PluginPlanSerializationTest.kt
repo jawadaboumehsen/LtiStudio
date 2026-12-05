@@ -230,4 +230,57 @@ class PluginPlanSerializationTest {
         val decoded = PluginPlanTemplate.canonicalJson.decodeFromString<PluginManifest>(json)
         assertEquals(manifest, decoded)
     }
+
+    @Test
+    fun unicaTargetsBinaryPatchAndPropertyDeleteRoundTrip() {
+        val targets = listOf(
+            TargetSpec(brand = "samsung", androidVersion = "16", scope = ModScope.GENERAL, ssi = "essi"),
+            TargetSpec(brand = "samsung", androidVersion = "16", scope = ModScope.PLATFORM, platform = "exynos2100"),
+            TargetSpec(
+                brand = "samsung",
+                androidVersion = "16",
+                scope = ModScope.DEVICE,
+                device = "p3s",
+                firmwares = listOf("G998BXXSJHZC2"),
+            ),
+        )
+        val template = PluginPlanTemplate(
+            schemaVersion = 1,
+            publisher = "io.ltirom.mods",
+            id = "unica-ported-sample",
+            version = "1.0.0",
+            settings = emptyList(),
+            targets = targets,
+            operations = listOf(
+                Operation.PropertyPatch(
+                    id = "del_frp",
+                    target = PartitionPath("product", "etc/build.prop"),
+                    key = "ro.frp.pst",
+                    value = ValueRef.Literal(""),
+                    remove = true,
+                ),
+                Operation.BinaryPatch(
+                    id = "hex_raw",
+                    target = PartitionPath("vendor", "lib/libexynoscamera3.so"),
+                    findHex = "f0b12649",
+                    replaceHex = "00bf2649",
+                ),
+                Operation.ApkJarPatch(
+                    id = "smali_all",
+                    target = PartitionPath("system", "system/framework/services.jar"),
+                    edits = listOf(
+                        SmaliEdit(
+                            memberDescriptor = "Lcom/example/Hook;",
+                            unifiedDiff = "@@ @@\n-    const/4 v0, 0x0\n+    const/4 v0, 0x1",
+                            expectedSha256 = "",
+                            replaceAll = true,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val json = PluginPlanTemplate.canonicalJson.encodeToString(template)
+        val decoded = PluginPlanTemplate.canonicalJson.decodeFromString<PluginPlanTemplate>(json)
+        assertEquals(template, decoded)
+    }
 }

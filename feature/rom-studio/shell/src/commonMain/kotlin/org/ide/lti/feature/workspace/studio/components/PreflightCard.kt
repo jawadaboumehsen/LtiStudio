@@ -43,6 +43,7 @@ import org.ide.lti.core.domain.pipeline.stages.VintfEvidenceKind
 import org.ide.lti.core.domain.pipeline.stages.VintfStatus
 import org.ide.lti.core.domain.workspace.BaselineSku
 import org.ide.lti.core.domain.workspace.NextBuildFacts
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.Workspace
@@ -389,7 +390,8 @@ private fun FirmwareBaselines(state: PreflightUiState, vm: PreflightViewModel, o
 /** The other workspaces of this phone: their settings (not their firmware's) can be taken over in one click. */
 @Composable
 private fun SamePhone(state: PreflightUiState, vm: PreflightViewModel) {
-    if (state.samePhone.isEmpty()) return
+    val moddingWorkspaces = state.samePhone.filter { it.workflowKind == WorkspaceWorkflowKind.ROM_MODDING }
+    if (moddingWorkspaces.isEmpty()) return
     // Replacing four settings groups cannot be undone from here: it is confirmed first.
     var asked by remember { mutableStateOf<Workspace?>(null) }
     Text(
@@ -398,7 +400,7 @@ private fun SamePhone(state: PreflightUiState, vm: PreflightViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = FontSize.BodySmall,
     )
-    state.samePhone.forEach { other ->
+    moddingWorkspaces.forEach { other ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
             verticalAlignment = Alignment.CenterVertically,

@@ -88,6 +88,7 @@ class ApkJarMutationAdapter(
                 is ConcreteOperation.Delete,
                 is ConcreteOperation.PropertyPatch,
                 is ConcreteOperation.TextPatch,
+                is ConcreteOperation.BinaryPatch,
                 -> {
                     resolutionErrors.add(
                         patchError(
@@ -167,6 +168,7 @@ class ApkJarMutationAdapter(
                     is ConcreteOperation.Delete,
                     is ConcreteOperation.PropertyPatch,
                     is ConcreteOperation.TextPatch,
+                    is ConcreteOperation.BinaryPatch,
                     -> emptyList()
                 }
 

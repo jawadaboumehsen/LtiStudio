@@ -14,11 +14,13 @@ import org.ide.lti.core.domain.pipeline.configuration.ValidationError
 import org.ide.lti.core.domain.pipeline.configuration.ValidationReport
 import org.ide.lti.core.model.plugin.AssetRef
 import org.ide.lti.core.model.plugin.Condition
+import org.ide.lti.core.model.plugin.ModScope
 import org.ide.lti.core.model.plugin.Operation
 import org.ide.lti.core.model.plugin.PartitionPath
 import org.ide.lti.core.model.plugin.PluginPlanTemplate
 import org.ide.lti.core.model.plugin.SettingDefinition
 import org.ide.lti.core.model.plugin.SmaliEdit
+import org.ide.lti.core.model.plugin.TargetSpec
 import org.ide.lti.core.model.plugin.ValueRef
 import org.ide.lti.core.model.plugin.XmlChange
 import org.ide.lti.core.model.plugin.XmlChangeKind
@@ -50,8 +52,10 @@ object PluginPlanValidator {
     const val CODE_INVALID_METHOD_MATCH: String = "INVALID_METHOD_MATCH"
     const val CODE_INVALID_COMPATIBILITY: String = "INVALID_COMPATIBILITY"
     const val CODE_INVALID_XML_CHANGE: String = "INVALID_XML_CHANGE"
+    const val CODE_INVALID_HEX_PATCH: String = "INVALID_HEX_PATCH"
 
     private val SHA256_REGEX = Regex("^[0-9a-f]{64}$")
+    private val HEX_REGEX = Regex("^[0-9a-fA-F]+$")
     private val CLASS_DESCRIPTOR = Regex("""^L[^;\s]+;$""")
 
     /** The partitions an operation may target. */
@@ -97,7 +101,21 @@ object PluginPlanValidator {
                     "A compatible device or firmware is blank",
                 )
             }
+            template.targets.forEach { targetSpec(it) }
             return ValidationReport(errors = errors)
+        }
+
+        private fun targetSpec(spec: TargetSpec) {
+            val bad = when {
+                spec.brand.isBlank() -> "brand is blank"
+                spec.scope == ModScope.PLATFORM && spec.platform.isBlank() -> "platform target has blank platform"
+                spec.scope == ModScope.DEVICE && spec.device.isBlank() -> "device target has blank device"
+                spec.firmwares.any(String::isBlank) -> "firmwares list contains blank value"
+                else -> null
+            }
+            if (bad != null) {
+                error(template.id, "targets", CODE_INVALID_COMPATIBILITY, "Invalid target spec: $bad")
+            }
         }
 
         private fun error(objectId: String, fieldPath: String, code: String, message: String) {
@@ -184,8 +202,28 @@ object PluginPlanValidator {
                     // Empty = anchored by its unique context alone (files several plugins edit, like sepolicy).
                     sha256(op.expectedSha256, op.id, "expectedSha256", allowEmpty = true)
                 }
+                is Operation.BinaryPatch -> binaryPatch(op)
                 is Operation.ApkJarPatch -> apkJarPatch(op)
             }
+        }
+
+        private fun binaryPatch(op: Operation.BinaryPatch) {
+            partitionPath(op.target, op.id)
+            sha256(op.expectedSha256, op.id, "expectedSha256", allowEmpty = true)
+            val find = op.findHex
+            val replace = op.replaceHex
+            val problem = when {
+                find.isEmpty() || find.length % 2 != 0 || !HEX_REGEX.matches(find) ->
+                    "findHex must be non-empty even-length hexadecimal"
+                replace.isEmpty() || replace.length % 2 != 0 || !HEX_REGEX.matches(replace) ->
+                    "replaceHex must be non-empty even-length hexadecimal"
+                find.length != replace.length ->
+                    "replaceHex length (${replace.length}) must match findHex length (${find.length})"
+                find.equals(replace, ignoreCase = true) ->
+                    "findHex and replaceHex must differ"
+                else -> null
+            }
+            problem?.let { error(op.id, "findHex", CODE_INVALID_HEX_PATCH, it) }
         }
 
         private fun apkJarPatch(op: Operation.ApkJarPatch) {

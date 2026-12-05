@@ -29,6 +29,7 @@ val stagePatchModule: Module = module {
             catalog = getOrNull(),
             content = getOrNull(),
             preflight = getOrNull(),
+            targetRepository = getOrNull(),
         )
     }
 

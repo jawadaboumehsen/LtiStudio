@@ -139,6 +139,10 @@ data class SmaliEdit(
     val method: MethodMatch? = null,
     /** Structured changes to an XML member (a resource), applied instead of [unifiedDiff] when not empty. */
     val xml: List<XmlChange> = emptyList(),
+    /**
+     * Replace every matching occurrence of each hunk inside the matched method or member instead of requiring one hit.
+     */
+    val replaceAll: Boolean = false,
 )
 
 /** Elements of an XML document with this [tag] (qualified or local name; any when null) and all these [attributes]. */
@@ -174,6 +178,34 @@ data class MethodMatch(
     val strings: List<String> = emptyList(),
     val references: List<String> = emptyList(),
     val opcodes: List<String> = emptyList(),
+)
+
+/** UN1CA-style mod/patch layer in the brand -> Android release -> scope hierarchy. */
+@Serializable
+enum class ModScope(val wireName: String) {
+    /** Applies across a brand + Android version (UN1CA `unica/mods` & `unica/patches`), optionally one SSI. */
+    GENERAL("generic"),
+
+    /** Applies to a hardware/SoC platform (UN1CA `platform/<platform>/patches`, e.g. `exynos2100`). */
+    PLATFORM("platform"),
+
+    /** Applies to a specific device codename and optionally specific firmware builds (UN1CA `target/<codename>`). */
+    DEVICE("device"),
+}
+
+/**
+ * Describes what a mod/patch targets using UN1CA's taxonomy ([brand], [androidVersion], [scope], optional [ssi] or
+ * [platform], and optional [device] + [firmwares]).
+ */
+@Serializable
+data class TargetSpec(
+    val brand: String,
+    val androidVersion: String = "",
+    val scope: ModScope = ModScope.GENERAL,
+    val ssi: String = "",
+    val platform: String = "",
+    val device: String = "",
+    val firmwares: List<String> = emptyList(),
 )
 
 /** A device ([device] codename) a mod is made for, and its firmware versions ([firmwares]; empty means any). */
@@ -220,6 +252,7 @@ sealed interface Operation {
         val target: PartitionPath,
         val key: String,
         val value: ValueRef,
+        val remove: Boolean = false,
         override val condition: Condition = Condition.Always,
     ) : Operation
 
@@ -231,6 +264,18 @@ sealed interface Operation {
         val context: String,
         val replacement: ValueRef,
         val expectedSha256: String,
+        override val condition: Condition = Condition.Always,
+    ) : Operation
+
+    @Serializable
+    @SerialName("BinaryPatch")
+    data class BinaryPatch(
+        override val id: String,
+        val target: PartitionPath,
+        val findHex: String,
+        val replaceHex: String,
+        val expectedSha256: String = "",
+        val replaceAll: Boolean = false,
         override val condition: Condition = Condition.Always,
     ) : Operation
 
@@ -260,6 +305,7 @@ data class PluginManifest(
     val displayName: String,
     val license: String,
     val compatibleTargets: List<String>,
+    val targetSpecs: List<TargetSpec> = emptyList(),
     val requiredCapabilities: List<String> = emptyList(),
     val dependencies: List<DependencyRef> = emptyList(),
     val conflicts: List<DependencyRef> = emptyList(),
@@ -278,6 +324,8 @@ data class PluginPlanTemplate(
     val operations: List<Operation>,
     /** The devices and firmwares this mod is made for; empty means any. */
     val compatibility: List<Compatibility> = emptyList(),
+    /** UN1CA-style brand/Android/scope (general, platform, device) descriptors; empty falls back to [compatibility]. */
+    val targets: List<TargetSpec> = emptyList(),
 ) {
     fun canonicalDigest(): String {
         val jsonString = canonicalJson.encodeToString(serializer(), this)

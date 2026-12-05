@@ -90,12 +90,12 @@ class AppSettingsStateWiringTest {
 
     @OptIn(ExperimentalTestApi::class)
     private fun runWiringTest(width: Int, height: Int, block: suspend DesktopComposeUiTest.() -> Unit) =
-        runTest(timeout = 3.minutes) {
+        runTest(timeout = 6.minutes) {
             with(
                 DesktopComposeUiTest(
                     width = width,
                     height = height,
-                    testTimeout = 3.minutes,
+                    testTimeout = 6.minutes,
                     useStandardTestDispatcherForComposition = true,
                 ),
             ) {

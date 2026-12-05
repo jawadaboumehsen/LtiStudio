@@ -154,21 +154,29 @@ fun OverviewCallToAction(
 
 /** What the main button does, in words: the next step the overview leads to. */
 internal fun actionLabel(action: WorkspaceActionUi?): String = when (action) {
-    is WorkspaceActionUi.OpenStage -> when (action.stageId) {
-        StageId.FIRMWARE_ACQUISITION -> "Choose firmware"
-        StageId.PUBLISH_RELEASE -> "Publish release"
-        else -> "Open " + (stageTitle(action.stageId) ?: "stage")
-    }
-    is WorkspaceActionUi.OpenWorkspaceSection -> when (action.section) {
-        WorkspaceSection.RunHistory -> "Run the build"
-        WorkspaceSection.Artifacts -> "View artifacts"
-        WorkspaceSection.RomConfig, WorkspaceSection.TargetProfile -> "Set up the device"
-        WorkspaceSection.RestorePoints -> "View restore points"
-        WorkspaceSection.Storage -> "See disk usage"
-        WorkspaceSection.Overview -> "Overview"
-    }
+    is WorkspaceActionUi.OpenStage -> openStageActionLabel(action.stageId)
+    is WorkspaceActionUi.OpenWorkspaceSection -> workspaceSectionActionLabel(action.section)
     else -> "Continue"
 }
 
+private fun openStageActionLabel(stageId: StageId): String = when (stageId) {
+    StageId.FIRMWARE_ACQUISITION -> "Choose firmware"
+    StageId.PORT_COMPARE_COMPATIBILITY -> "Compare compatibility"
+    StageId.PORT_REVIEW_PARTITION_PLAN -> "Review partition plan"
+    StageId.PORT_ADAPT -> "Run adaptations"
+    StageId.PORT_VALIDATE -> "Validate port"
+    StageId.PUBLISH_RELEASE -> "Publish release"
+    else -> "Open " + (stageTitle(stageId) ?: "stage")
+}
+
+private fun workspaceSectionActionLabel(section: WorkspaceSection): String = when (section) {
+    WorkspaceSection.RunHistory -> "Run the build"
+    WorkspaceSection.Artifacts -> "View artifacts"
+    WorkspaceSection.RomConfig, WorkspaceSection.TargetProfile -> "Set up the device"
+    WorkspaceSection.RestorePoints -> "View restore points"
+    WorkspaceSection.Storage -> "See disk usage"
+    WorkspaceSection.Overview -> "Overview"
+}
+
 private fun stageTitle(id: StageId): String? =
-    org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors.ALL.firstOrNull { it.stageId == id }?.title
+    org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors.descriptorFor(id)?.title

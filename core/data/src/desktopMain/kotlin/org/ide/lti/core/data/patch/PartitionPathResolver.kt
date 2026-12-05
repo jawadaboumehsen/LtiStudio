@@ -30,6 +30,7 @@ internal fun ConcreteOperation.targetPartitionPath(): PartitionPath = when (this
     is ConcreteOperation.Delete -> target
     is ConcreteOperation.PropertyPatch -> target
     is ConcreteOperation.TextPatch -> target
+    is ConcreteOperation.BinaryPatch -> target
     is ConcreteOperation.ApkJarPatch -> target
 }
 

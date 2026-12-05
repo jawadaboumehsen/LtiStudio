@@ -49,8 +49,13 @@ sealed interface ConcreteOperation {
 
     data class Delete(override val id: String, val target: PartitionPath) : ConcreteOperation
 
-    data class PropertyPatch(override val id: String, val target: PartitionPath, val key: String, val value: String) :
-        ConcreteOperation
+    data class PropertyPatch(
+        override val id: String,
+        val target: PartitionPath,
+        val key: String,
+        val value: String,
+        val remove: Boolean = false,
+    ) : ConcreteOperation
 
     data class TextPatch(
         override val id: String,
@@ -58,6 +63,15 @@ sealed interface ConcreteOperation {
         val context: String,
         val replacement: String,
         val expectedSha256: String,
+    ) : ConcreteOperation
+
+    data class BinaryPatch(
+        override val id: String,
+        val target: PartitionPath,
+        val findHex: String,
+        val replaceHex: String,
+        val expectedSha256: String = "",
+        val replaceAll: Boolean = false,
     ) : ConcreteOperation
 
     data class ApkJarPatch(override val id: String, val target: PartitionPath, val edits: List<SmaliEdit>) :

@@ -31,7 +31,13 @@ object SmaliMethodEditor {
 
     private data class HunkLine(val marker: Char, val text: String)
 
-    fun apply(classSmali: String, match: MethodMatch, unifiedDiff: String, cls: String): EditResult {
+    fun apply(
+        classSmali: String,
+        match: MethodMatch,
+        unifiedDiff: String,
+        cls: String,
+        replaceAll: Boolean = false,
+    ): EditResult {
         val lines = classSmali.replace("\r\n", "\n").split("\n").toMutableList()
         val all = methods(lines)
         val candidates = all.filter { mismatch(it, match, lines) == null }
@@ -57,7 +63,7 @@ object SmaliMethodEditor {
         }
         var body = lines.subList(method.start, method.end + 1).toList()
         for (hunk in hunks) {
-            body = when (val applied = applyHunk(body, hunk, method.signature)) {
+            body = when (val applied = applyHunk(body, hunk, method.signature, replaceAll)) {
                 is HunkResult.Failed -> return applied.failure
                 is HunkResult.Applied -> applied.body
             }
@@ -75,7 +81,12 @@ object SmaliMethodEditor {
     private class Hit(val at: List<Int>, val captures: Map<String, String>)
 
     @Suppress("CyclomaticComplexMethod")
-    private fun applyHunk(body: List<String>, hunk: List<HunkLine>, signature: String): HunkResult {
+    private fun applyHunk(
+        body: List<String>,
+        hunk: List<HunkLine>,
+        signature: String,
+        replaceAll: Boolean = false,
+    ): HunkResult {
         val old = hunk.filter { it.marker != '+' && it.text.isNotBlank() }
         if (old.isEmpty() || old.first().text.trim() == GAP_LINE || old.last().text.trim() == GAP_LINE) {
             return HunkResult.Failed(
@@ -89,6 +100,47 @@ object SmaliMethodEditor {
         val patterns = old.map { line -> line.text.trim().takeUnless { it == GAP_LINE }?.let(::pattern) }
         val hits = significant.indices.mapNotNull { p -> matchAt(body, significant, patterns, p) }
         val anchor = old.first().text.trim()
+        if (replaceAll) {
+            if (hits.isNotEmpty()) {
+                val nonOverlapping = mutableListOf<Hit>()
+                var minStart = 0
+                for (h in hits) {
+                    if (h.at.first() >= minStart) {
+                        nonOverlapping += h
+                        minStart = h.at.last() + 1
+                    }
+                }
+                var updated = body
+                for (hit in nonOverlapping.asReversed()) {
+                    val replacement = buildReplacement(updated, hunk, hit)
+                        ?: return HunkResult.Failed(
+                            EditResult.Failed(
+                                ComponentPatchCodes.PATCH_CONTEXT_NOT_FOUND,
+                                "A replacement line in $signature uses a register no anchor line captured",
+                            ),
+                        )
+                    updated = updated.subList(0, hit.at.first()) + replacement +
+                        updated.subList(hit.at.last() + 1, updated.size)
+                }
+                return HunkResult.Applied(updated)
+            }
+            val removedLines = hunk.filter { it.marker == '-' }.map { it.text }
+            val addedLines = hunk.filter { it.marker == '+' }.map { it.text }
+            if (removedLines.size == 1 && addedLines.size == 1 && removedLines[0].isNotEmpty()) {
+                val find = removedLines[0]
+                val repl = addedLines[0]
+                if (body.any { find in it }) {
+                    return HunkResult.Applied(body.map { it.replace(find, repl) })
+                }
+            }
+            return HunkResult.Failed(
+                EditResult.Failed(
+                    ComponentPatchCodes.PATCH_CONTEXT_NOT_FOUND,
+                    "'$anchor' not found in $signature" +
+                        nearest(body, significant, patterns, old.map { it.text.trim() }),
+                ),
+            )
+        }
         val hit = when (hits.size) {
             0 -> return HunkResult.Failed(
                 EditResult.Failed(
@@ -107,17 +159,24 @@ object SmaliMethodEditor {
                 ),
             )
         }
+        val replacement = buildReplacement(body, hunk, hit)
+            ?: return HunkResult.Failed(
+                EditResult.Failed(
+                    ComponentPatchCodes.PATCH_CONTEXT_NOT_FOUND,
+                    "'${hunk.firstOrNull { line -> line.marker == '+' }?.text?.trim().orEmpty()}' " +
+                        "uses a register no anchor line captured",
+                ),
+            )
+        val kept = body.subList(0, hit.at.first()) + replacement
+        return HunkResult.Applied(kept + body.subList(hit.at.last() + 1, body.size))
+    }
+
+    private fun buildReplacement(body: List<String>, hunk: List<HunkLine>, hit: Hit): List<String>? {
         val replacement = mutableListOf<String>()
         var k = 0
         for (line in hunk) {
             when {
-                line.marker == '+' -> replacement += fill(line.text, hit.captures)
-                    ?: return HunkResult.Failed(
-                        EditResult.Failed(
-                            ComponentPatchCodes.PATCH_CONTEXT_NOT_FOUND,
-                            "'${line.text.trim()}' uses a register no anchor line captured",
-                        ),
-                    )
+                line.marker == '+' -> replacement += fill(line.text, hit.captures) ?: return null
 
                 line.text.isBlank() -> Unit
 
@@ -133,8 +192,7 @@ object SmaliMethodEditor {
                 else -> k++
             }
         }
-        val kept = body.subList(0, hit.at.first()) + replacement
-        return HunkResult.Applied(kept + body.subList(hit.at.last() + 1, body.size))
+        return replacement
     }
 
     /**

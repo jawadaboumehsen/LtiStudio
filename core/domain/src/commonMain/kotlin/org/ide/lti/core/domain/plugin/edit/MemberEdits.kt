@@ -61,10 +61,11 @@ object MemberEdits {
                     ComponentPatchCodes.SMALI_PREIMAGE_MISMATCH,
                     "Preimage mismatch for '$name': expected ${edit.expectedSha256}, actual $actual",
                 )
-            method != null -> existing?.let { SmaliMethodEditor.apply(it, method, edit.unifiedDiff, name) }
-                ?: missing(name)
+            method != null -> existing?.let {
+                SmaliMethodEditor.apply(it, method, edit.unifiedDiff, name, edit.replaceAll)
+            } ?: missing(name)
             edit.xml.isNotEmpty() -> existing?.let { XmlResourceEditor.apply(it, edit.xml, name) } ?: missing(name)
-            else -> SmaliTextEditor.apply(existing, edit.unifiedDiff, name)
+            else -> SmaliTextEditor.apply(existing, edit.unifiedDiff, name, edit.replaceAll)
         }
     }
 

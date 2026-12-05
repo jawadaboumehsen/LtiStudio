@@ -18,6 +18,7 @@ import org.ide.lti.core.domain.pipeline.configuration.ValidationReport
 import org.ide.lti.core.model.plugin.Compatibility
 import org.ide.lti.core.model.plugin.DependencyRef
 import org.ide.lti.core.model.plugin.PayloadEntry
+import org.ide.lti.core.model.plugin.TargetSpec
 import org.ide.lti.core.model.run.StageId
 import java.nio.file.Path
 
@@ -70,6 +71,7 @@ data class PackageInspection(
     val summary: String = "",
     /** The devices (and firmwares) the plan is made for; empty means any. */
     val compatibility: List<Compatibility> = emptyList(),
+    val targetSpecs: List<TargetSpec> = emptyList(),
     val payloads: List<PayloadEntry> = emptyList(),
 )
 
@@ -85,6 +87,9 @@ data class InstalledRecord(
     val displayName: String = "",
     val summary: String = "",
     val payloads: List<PayloadEntry> = emptyList(),
+    /** Null when compatibility could not be read; an empty list declares no device restriction. */
+    val compatibility: List<Compatibility>? = null,
+    val targetSpecs: List<TargetSpec> = emptyList(),
 )
 
 val InstalledRecord.key: String

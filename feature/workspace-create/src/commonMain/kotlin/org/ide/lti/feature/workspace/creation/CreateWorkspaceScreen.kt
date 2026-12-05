@@ -75,6 +75,9 @@ import org.ide.lti.core.designsystem.theme.SetupTokens
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.StrokeWidth
 import org.ide.lti.core.domain.ports.KeySource
+import org.ide.lti.core.model.profile.RomModdingProfile
+import org.ide.lti.core.model.profile.RomPortingProfile
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.setup.EnvironmentReadinessState
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.Workspace
@@ -98,9 +101,14 @@ fun CreateWorkspaceScreen(
     onNavigateToSetup: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    initialWorkflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
     viewModel: CreateWorkspaceViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialWorkflowKind) {
+        viewModel.setWorkflowKind(initialWorkflowKind)
+    }
 
     LaunchedEffect(uiState.createdWorkspace) {
         uiState.createdWorkspace?.let { ws ->
@@ -116,6 +124,13 @@ fun CreateWorkspaceScreen(
         onSelectTarget = viewModel::selectTarget,
         onNameChange = viewModel::setName,
         onKeySourceChange = viewModel::setKeySource,
+        onSelectWorkflowKind = viewModel::setWorkflowKind,
+        onSelectModdingProfile = viewModel::selectModdingProfile,
+        onSelectPortingProfile = viewModel::selectPortingProfile,
+        onInitialArchiveChange = viewModel::setInitialArchivePath,
+        onDonorArchiveChange = viewModel::setDonorArchivePath,
+        onVendorSkuChange = viewModel::setVendorSku,
+        onOdmSkuChange = viewModel::setOdmSku,
         onCancel = { if (uiState.isProvisioning) viewModel.cancel() else onBackClick() },
         onCreate = { viewModel.startCreation() },
         modifier = modifier,
@@ -143,6 +158,13 @@ fun CreateWorkspaceContent(
     onCancel: () -> Unit,
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectWorkflowKind: (WorkspaceWorkflowKind) -> Unit = {},
+    onSelectModdingProfile: (RomModdingProfile) -> Unit = {},
+    onSelectPortingProfile: (RomPortingProfile) -> Unit = {},
+    onInitialArchiveChange: (String) -> Unit = {},
+    onDonorArchiveChange: (String) -> Unit = {},
+    onVendorSkuChange: (String) -> Unit = {},
+    onOdmSkuChange: (String) -> Unit = {},
 ) {
     IdeAppFrame(
         modifier = modifier.testTag("CreateWorkspaceScreen"),
@@ -235,6 +257,21 @@ fun CreateWorkspaceContent(
                                 .verticalScroll(scrollState),
                             verticalArrangement = Arrangement.spacedBy(Spacing.Large),
                         ) {
+                            if (uiState.availableModdingProfiles.isNotEmpty() ||
+                                uiState.availablePortingProfiles.isNotEmpty() ||
+                                uiState.workflowKind == WorkspaceWorkflowKind.ROM_PORTING
+                            ) {
+                                WorkflowProfileWizardSection(
+                                    uiState = uiState,
+                                    onSelectWorkflowKind = onSelectWorkflowKind,
+                                    onSelectModdingProfile = onSelectModdingProfile,
+                                    onSelectPortingProfile = onSelectPortingProfile,
+                                    onInitialArchiveChange = onInitialArchiveChange,
+                                    onDonorArchiveChange = onDonorArchiveChange,
+                                    onVendorSkuChange = onVendorSkuChange,
+                                    onOdmSkuChange = onOdmSkuChange,
+                                )
+                            }
                             TargetPickerSection(uiState, onSelectTarget)
                             WorkspaceNameSection(uiState, onNameChange)
                             KeySourceSection(uiState, onKeySourceChange)
@@ -507,6 +544,159 @@ private fun CreateWorkspaceActions(uiState: CreateWorkspaceUiState, onCancel: ()
                 Text("Provisioning...")
             } else {
                 Text("Create Workspace")
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun WorkflowProfileWizardSection(
+    uiState: CreateWorkspaceUiState,
+    onSelectWorkflowKind: (WorkspaceWorkflowKind) -> Unit,
+    onSelectModdingProfile: (RomModdingProfile) -> Unit,
+    onSelectPortingProfile: (RomPortingProfile) -> Unit,
+    onInitialArchiveChange: (String) -> Unit,
+    onDonorArchiveChange: (String) -> Unit,
+    onVendorSkuChange: (String) -> Unit,
+    onOdmSkuChange: (String) -> Unit,
+) {
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = Spacing.CardPadding,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.Medium)) {
+            SectionTitle("Workflow & Profile")
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+            ) {
+                GlassChip(
+                    label = "Mod a ROM",
+                    selected = uiState.workflowKind == WorkspaceWorkflowKind.ROM_MODDING,
+                    enabled = !uiState.isProvisioning,
+                    onClick = { onSelectWorkflowKind(WorkspaceWorkflowKind.ROM_MODDING) },
+                )
+                GlassChip(
+                    label = "Port a ROM",
+                    selected = uiState.workflowKind == WorkspaceWorkflowKind.ROM_PORTING,
+                    enabled = !uiState.isProvisioning,
+                    onClick = { onSelectWorkflowKind(WorkspaceWorkflowKind.ROM_PORTING) },
+                )
+            }
+
+            if (uiState.workflowKind == WorkspaceWorkflowKind.ROM_MODDING) {
+                if (uiState.availableModdingProfiles.isNotEmpty()) {
+                    Text(
+                        text = "ROM Modding Profile",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    ) {
+                        uiState.availableModdingProfiles.forEach { prof ->
+                            GlassChip(
+                                label = "${prof.name} (rev ${prof.revision})",
+                                selected = prof.id == uiState.selectedModdingProfile?.id,
+                                enabled = !uiState.isProvisioning,
+                                onClick = { onSelectModdingProfile(prof) },
+                            )
+                        }
+                    }
+                }
+                uiState.selectedModdingProfile?.let { prof ->
+                    val buildSummary = prof.supportedBuilds.joinToString {
+                        "${it.model} ${it.regionOrCsc} (API ${it.apiLevel} · ${it.buildDisplay})"
+                    }.ifBlank { "${prof.targetModel} (${prof.codename})" }
+                    Text(
+                        text = "Supported stock builds: $buildSummary",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                GlassTextField(
+                    value = uiState.initialArchivePath,
+                    onValueChange = onInitialArchiveChange,
+                    placeholder = "Stock firmware archive path (optional now, or configure in Acquire stage)",
+                    enabled = !uiState.isProvisioning,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                if (uiState.availablePortingProfiles.isNotEmpty()) {
+                    Text(
+                        text = "ROM Porting Profile",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+                    ) {
+                        uiState.availablePortingProfiles.forEach { prof ->
+                            GlassChip(
+                                label = "${prof.name} (rev ${prof.revision})",
+                                selected = prof.id == uiState.selectedPortingProfile?.id,
+                                enabled = !uiState.isProvisioning,
+                                onClick = { onSelectPortingProfile(prof) },
+                            )
+                        }
+                    }
+                }
+                uiState.selectedPortingProfile?.let { port ->
+                    val pairTitle = "${port.targetModel} (${port.targetCodename}) <- " +
+                        "${port.donorModel} (${port.donorFirmwareFamily})"
+                    GlassBanner(
+                        severity = GlassBannerSeverity.INFO,
+                        title = pairTitle,
+                        description = "Layout: ${port.systemExtLayout.name} • Target API " +
+                            "${port.supportedTargetBuilds.firstOrNull()?.apiLevel ?: 35} <- Donor API " +
+                            "${port.donorSdkVersion} • Initial findings ready after archive selection.",
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                ) {
+                    GlassTextField(
+                        value = uiState.initialArchivePath,
+                        onValueChange = onInitialArchiveChange,
+                        label = "Target archive",
+                        placeholder = "Target stock archive / Odin dir",
+                        enabled = !uiState.isProvisioning,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GlassTextField(
+                        value = uiState.donorArchivePath,
+                        onValueChange = onDonorArchiveChange,
+                        label = "Donor archive",
+                        placeholder = "Donor firmware archive path",
+                        enabled = !uiState.isProvisioning,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+                ) {
+                    GlassTextField(
+                        value = uiState.selectedVendorSku,
+                        onValueChange = onVendorSkuChange,
+                        label = "Vendor SKU",
+                        placeholder = "Vendor SKU (e.g. p3s)",
+                        enabled = !uiState.isProvisioning,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GlassTextField(
+                        value = uiState.selectedOdmSku,
+                        onValueChange = onOdmSkuChange,
+                        label = "ODM SKU",
+                        placeholder = "ODM SKU (e.g. AUT)",
+                        enabled = !uiState.isProvisioning,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

@@ -128,6 +128,7 @@ data class ModUpdateReview(
             is Operation.Delete -> op.target
             is Operation.PropertyPatch -> op.target
             is Operation.TextPatch -> op.target
+            is Operation.BinaryPatch -> op.target
             is Operation.ApkJarPatch -> op.target
         }.let { "${it.partition}/${it.relativePath}" }
 
@@ -141,26 +142,36 @@ data class ModUpdateReview(
             is Operation.Delete -> "delete"
             is Operation.PropertyPatch -> "property"
             is Operation.TextPatch -> "text edit"
+            is Operation.BinaryPatch -> "binary patch"
             is Operation.ApkJarPatch -> "APK/JAR edit"
         }
 
         private fun devices(old: PluginPlanTemplate, new: PluginPlanTemplate): List<String> {
+            val targetsDiffer = old.targets != new.targets &&
+                (old.targets.isNotEmpty() || new.targets.isNotEmpty())
+            val targetChange = if (targetsDiffer) {
+                val a = formatTargetSummary(old.targets, old.compatibility)
+                val b = formatTargetSummary(new.targets, new.compatibility)
+                if (a != b) listOf("targets: $a → $b") else null
+            } else {
+                null
+            }
+            if (targetChange != null) return targetChange
             fun of(t: PluginPlanTemplate) = t.compatibility.associate { it.device to it.firmwares.toSet() }
             val before = of(old)
             val after = of(new)
-            if (before.isEmpty() != after.isEmpty()) {
-                return listOf(
-                    if (after.isEmpty()) "now made for any device" else "now only for ${list(after.keys)}",
-                )
-            }
-            return (before.keys + after.keys).sorted().mapNotNull { device ->
-                val a = before[device]
-                val b = after[device]
-                when {
-                    a == null -> "now also for $device"
-                    b == null -> "no longer for $device"
-                    a != b -> "$device firmwares: ${list(a)} → ${list(b)}"
-                    else -> null
+            return if (before.isEmpty() != after.isEmpty()) {
+                listOf(if (after.isEmpty()) "now made for any device" else "now only for ${list(after.keys)}")
+            } else {
+                (before.keys + after.keys).sorted().mapNotNull { device ->
+                    val a = before[device]
+                    val b = after[device]
+                    when {
+                        a == null -> "now also for $device"
+                        b == null -> "no longer for $device"
+                        a != b -> "$device firmwares: ${list(a)} → ${list(b)}"
+                        else -> null
+                    }
                 }
             }
         }

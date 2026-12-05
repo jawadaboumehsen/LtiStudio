@@ -30,9 +30,11 @@ import org.ide.lti.core.domain.plugin.LabModules
 import org.ide.lti.core.domain.plugin.LabRow
 import org.ide.lti.core.domain.plugin.ModLab
 import org.ide.lti.core.domain.plugin.PluginCatalogPort
+import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
 import org.ide.lti.core.domain.workbench.LogLevel
 import org.ide.lti.core.domain.workbench.WorkbenchRunner
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
 import org.ide.lti.core.model.workspace.PackageType
@@ -79,22 +81,30 @@ class Preflight(
     private val host: HostStepPort? = null,
     /** The installed plugins, for the mod check: each enabled mod's file anchors against the assembled tree. */
     private val catalog: PluginCatalogPort? = null,
+    private val workspaces: WorkspaceRepository? = null,
 ) {
     suspend fun check(workspaceId: String): List<PreflightFinding> = report(workspaceId).findings
 
     suspend fun report(workspaceId: String): PreflightReport {
         val snapshot = checkNotNull(settings.current(workspaceId)) { "The workspace has no configuration yet" }
         val device = checkNotNull(settings.device(workspaceId)) { "The workspace has no device configuration" }
-        val validation = DeviceConfigReadiness.check(device, snapshot).filter { it.severity == Severity.ERROR }.map {
-            PreflightFinding(
-                it.code,
-                it.message,
-                fix = it.stageId?.let { stage ->
-                    val label = if (it.objectId == "integrity") "Open firmware integrity" else "Open ${it.fieldPath}"
-                    PreflightFix.Open(label, stage, it.objectId.orEmpty())
-                },
-            )
-        }
+        val workflowKind = workspaces?.getWorkspace(workspaceId)?.workflowKind ?: WorkspaceWorkflowKind.ROM_MODDING
+        val validation = DeviceConfigReadiness.check(device, snapshot, workflowKind)
+            .filter { it.severity == Severity.ERROR }
+            .map {
+                PreflightFinding(
+                    it.code,
+                    it.message,
+                    fix = it.stageId?.let { stage ->
+                        val label = if (it.objectId == "integrity") {
+                            "Open firmware integrity"
+                        } else {
+                            "Open ${it.fieldPath}"
+                        }
+                        PreflightFix.Open(label, stage, it.objectId.orEmpty())
+                    },
+                )
+            }
         val (found, vintf) = runner.read(workspaceId) {
             // The tools a check script needs by path (a build gets them from its pinned tools); missing: left out.
             val base = withVintfTools(StageContext(ws, snapshot, device))

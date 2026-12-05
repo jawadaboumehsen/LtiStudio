@@ -11,6 +11,7 @@ package org.ide.lti.feature.workspace.studio
 
 import org.ide.lti.core.domain.pipeline.configuration.Severity
 import org.ide.lti.core.domain.pipeline.configuration.ValidationReport
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
@@ -19,18 +20,18 @@ import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.PublishProvider
 import org.ide.lti.core.model.workspace.Workspace
 
-private const val PRIORITY_SOURCE_BLOCKING = 10
-private const val PRIORITY_SOURCE_ERROR = 15
-private const val PRIORITY_DEBLOAT_ERROR = 20
-private const val PRIORITY_PATCHES_ERROR = 25
+internal const val PRIORITY_SOURCE_BLOCKING = 10
+internal const val PRIORITY_SOURCE_ERROR = 15
+internal const val PRIORITY_DEBLOAT_ERROR = 20
+internal const val PRIORITY_PATCHES_ERROR = 25
 private const val PRIORITY_SIGNING_ERROR = 30
-private const val PRIORITY_PUBLICATION_ERROR = 35
+internal const val PRIORITY_PUBLICATION_ERROR = 35
 private const val PRIORITY_SIGNING_WARNING = 50
-private const val PRIORITY_SOURCE_WARNING = 60
+internal const val PRIORITY_SOURCE_WARNING = 60
 private const val PRIORITY_DEBLOAT_WARNING = 65
 private const val PRIORITY_PATCHES_WARNING = 70
 private const val PRIORITY_PUBLICATION_WARNING = 75
-private const val PRIORITY_DEFAULT_READY = 100
+internal const val PRIORITY_DEFAULT_READY = 100
 
 private const val OWN_DEVICE = "This workspace"
 private const val RECENT_RUNS = 5
@@ -58,22 +59,39 @@ object WorkspaceOverviewMapper {
         val subtitle = resolveSubtitle(targetDevice, workspace)
         val targetSummary = resolveTargetSummary(workspace, targetDevice, draft)
 
-        val readinessItems = listOf(
-            resolveSourceItem(hasExplicitValidSource, validationReport),
-            resolveDebloatItem(draft, validationReport),
-            resolvePatchesItem(draft, validationReport),
-            resolveSigningItem(signingVerified, validationReport),
-            resolvePublicationItem(draft, validationReport),
-        )
+        val readinessItems = if (workspace?.workflowKind == WorkspaceWorkflowKind.ROM_PORTING) {
+            PortingOverviewMapper.readinessItems(
+                workspace = workspace,
+                validationReport = validationReport,
+                signingItem = resolveSigningItem(signingVerified, validationReport),
+            )
+        } else {
+            listOf(
+                resolveSourceItem(hasExplicitValidSource, validationReport),
+                resolveDebloatItem(draft, validationReport),
+                resolvePatchesItem(draft, validationReport),
+                resolveSigningItem(signingVerified, validationReport),
+                resolvePublicationItem(draft, validationReport),
+            )
+        }
 
         val reviewCount = readinessItems.count { it.reviewRequired }
         val buildState = resolveBuildState(runs)
-        val nextAction = resolveNextAction(
-            readinessItems = readinessItems,
-            hasTargetBinding = workspace?.targetBinding != null || targetDevice != null,
-            hasExplicitValidSource = hasExplicitValidSource,
-            built = buildState is BuildStateUi.Succeeded,
-        )
+        val nextAction = if (workspace?.workflowKind == WorkspaceWorkflowKind.ROM_PORTING) {
+            PortingOverviewMapper.resolveNextAction(
+                workspace = workspace,
+                readinessItems = readinessItems,
+                hasTargetBinding = workspace.targetBinding != null || targetDevice != null,
+                built = buildState is BuildStateUi.Succeeded,
+            )
+        } else {
+            resolveNextAction(
+                readinessItems = readinessItems,
+                hasTargetBinding = workspace?.targetBinding != null || targetDevice != null,
+                hasExplicitValidSource = hasExplicitValidSource,
+                built = buildState is BuildStateUi.Succeeded,
+            )
+        }
 
         val recentActivity = resolveRecentActivity(runs)
 
@@ -552,7 +570,7 @@ object WorkspaceOverviewMapper {
     }
 
     private fun stageTitle(id: StageId): String =
-        org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors.ALL.firstOrNull { it.stageId == id }?.title
+        org.ide.lti.feature.rom.studio.api.CanonicalStageDescriptors.descriptorFor(id)?.title
             ?: id.name
 
     private fun resolveRecentActivity(runs: List<BuildRun>): List<ActivityItemUi> = runs.take(RECENT_RUNS).map { run ->

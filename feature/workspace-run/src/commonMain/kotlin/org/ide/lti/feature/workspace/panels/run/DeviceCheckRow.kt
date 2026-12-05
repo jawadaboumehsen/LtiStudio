@@ -21,25 +21,36 @@ import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.domain.pipeline.PipelineStageSequence
 import org.ide.lti.core.domain.pipeline.configuration.ValidationError
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 
 /** One line of the checklist: a stage (or the device itself) and its first blocking problem, if any. */
 internal data class DeviceCheckRow(val label: String, val problem: String?)
 
-/** Device identity first, then the eight stages in pipeline order, each with its first problem. */
-internal fun deviceChecklist(issues: List<ValidationError>): List<DeviceCheckRow> {
+/** Device identity first, then the workflow stages in pipeline order, each with its first problem. */
+internal fun deviceChecklist(
+    issues: List<ValidationError>,
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+): List<DeviceCheckRow> {
     val device = DeviceCheckRow("Device", issues.firstOrNull { it.stageId == null }?.message)
-    val stages = PipelineStageSequence.ORDER.map { stage ->
-        DeviceCheckRow(stageLabel(stage), issues.firstOrNull { it.stageId == stage }?.message)
+    val stages = PipelineStageSequence.stagesFor(workflowKind).map { stage ->
+        DeviceCheckRow(stageLabel(stage, workflowKind), issues.firstOrNull { it.stageId == stage }?.message)
     }
     return listOf(device) + stages
 }
 
-internal fun stageLabel(stage: StageId): String = PipelineStageSequence.label(stage)
+internal fun stageLabel(
+    stage: StageId,
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+): String = PipelineStageSequence.label(stage, workflowKind)
 
 /** Why Start is disabled: what is missing in the device configuration, stage by stage. */
 @Composable
-internal fun DeviceReadinessChecklist(issues: List<ValidationError>, modifier: Modifier = Modifier) {
+internal fun DeviceReadinessChecklist(
+    issues: List<ValidationError>,
+    modifier: Modifier = Modifier,
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+) {
     GlassCard(modifier = modifier.fillMaxWidth(), contentPadding = Spacing.Medium) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall)) {
             Text(
@@ -47,7 +58,7 @@ internal fun DeviceReadinessChecklist(issues: List<ValidationError>, modifier: M
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            deviceChecklist(issues).forEach { row ->
+            deviceChecklist(issues, workflowKind).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Small)) {
                     Text(
                         text = if (row.problem == null) "✓" else "✕",

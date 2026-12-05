@@ -10,6 +10,7 @@
 package org.ide.lti.core.domain.workspace
 
 import org.ide.lti.core.domain.pipeline.PipelineStageSequence
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.run.StageOutcome
@@ -41,12 +42,24 @@ object PipelineStageDependencies {
     val EDGES: List<PipelineStageDependencyEdge> =
         PipelineStageSequence.ORDER.zipWithNext { from, to -> PipelineStageDependencyEdge(from, to) }
 
-    fun upstreamOf(stageId: StageId): List<StageId> = EDGES.filter { it.to == stageId }.map { it.from }
+    fun edgesFor(workflowKind: WorkspaceWorkflowKind): List<PipelineStageDependencyEdge> =
+        PipelineStageSequence.stagesFor(workflowKind).zipWithNext { from, to ->
+            PipelineStageDependencyEdge(from, to)
+        }
 
-    fun downstreamOf(stageId: StageId): List<StageId> = EDGES.filter { it.from == stageId }.map { it.to }
+    fun upstreamOf(
+        stageId: StageId,
+        workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    ): List<StageId> = edgesFor(workflowKind).filter { it.to == stageId }.map { it.from }
+
+    fun downstreamOf(
+        stageId: StageId,
+        workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    ): List<StageId> = edgesFor(workflowKind).filter { it.from == stageId }.map { it.to }
 
     /** The stage's column in the drawing: its place in the run. */
-    fun columnOf(stageId: StageId): Int = PipelineStageSequence.ORDER.indexOf(stageId)
+    fun columnOf(stageId: StageId, workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING): Int =
+        PipelineStageSequence.stagesFor(workflowKind).indexOf(stageId)
 }
 
 /** Structured timing and outcome model for a single tool invocation inside a stage. */
@@ -162,7 +175,10 @@ object RunTimeline {
         val outcomesByStage = run.stages.associateBy { it.stageId }
         val ran = run.stages.filter { it.state != StageState.SKIPPED && it.state != StageState.NOT_RUN }
         val totalExecuted = ran.sumOf { it.durationMs ?: 0L }
-        val maxThroughOrder = run.throughStage?.let { PipelineStageSequence.orderOf(it) }
+        val sequence = PipelineStageSequence.stagesFor(run.workflowKind)
+        val maxThroughOrder = run.throughStage?.let {
+            PipelineStageSequence.orderOf(it, run.workflowKind)
+        }
         val bottleneckStageId = ran
             .filter { (it.durationMs ?: 0L) > 0L }
             .maxByOrNull { it.durationMs ?: 0L }
@@ -171,9 +187,9 @@ object RunTimeline {
         val stepsByStage = run.steps.groupBy { it.stageId }
         val allStepNodes = mutableListOf<TimelineStepNode>()
 
-        val stageNodes = PipelineStageSequence.ORDER.map { stageId ->
+        val stageNodes = sequence.map { stageId ->
             val outcome = outcomesByStage[stageId]
-            val order = PipelineStageSequence.orderOf(stageId)
+            val order = PipelineStageSequence.orderOf(stageId, run.workflowKind)
             val beyondTarget = maxThroughOrder != null && order > maxThroughOrder
             val status = resolveStatus(outcome, beyondTarget)
             val stageDuration = outcome?.durationMs
@@ -194,10 +210,10 @@ object RunTimeline {
             TimelineStageNode(
                 stageId = stageId,
                 order = order,
-                column = PipelineStageDependencies.columnOf(stageId),
+                column = PipelineStageDependencies.columnOf(stageId, run.workflowKind),
                 // One row: the stages run one after another.
                 lane = 0,
-                label = PipelineStageSequence.label(stageId),
+                label = PipelineStageSequence.label(stageId, run.workflowKind),
                 status = status,
                 outcomeState = outcome?.state,
                 durationMs = stageDuration,
@@ -206,7 +222,7 @@ object RunTimeline {
                 whyRan = outcome?.whyRan,
                 cacheKey = outcome?.cacheKey,
                 message = outcome?.message,
-                upstream = PipelineStageDependencies.upstreamOf(stageId),
+                upstream = PipelineStageDependencies.upstreamOf(stageId, run.workflowKind),
                 steps = stageStepNodes,
                 slowestSteps = slowestForStage,
                 isBottleneck = stageId == bottleneckStageId,

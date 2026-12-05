@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import dev.chrisbanes.haze.glass.hazeGlass
 import org.ide.lti.core.designsystem.component.actions.GlassIconButton
 import org.ide.lti.core.designsystem.component.primitives.GlassSurface
@@ -245,6 +246,8 @@ fun GlassTextField(
                                         text = placeholder,
                                         style = textStyle,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = config.maxLines,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 innerTextField()

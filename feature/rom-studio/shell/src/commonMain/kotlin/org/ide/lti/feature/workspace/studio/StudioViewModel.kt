@@ -36,9 +36,12 @@ import org.ide.lti.core.domain.pipeline.toolkit.RestoreIndex
 import org.ide.lti.core.domain.ports.StudioPresentationStorePort
 import org.ide.lti.core.domain.repository.target.WorkspaceDeviceRepository
 import org.ide.lti.core.domain.usecase.build.ObserveRunUseCase
+import org.ide.lti.core.domain.usecase.profile.AdoptProfileRevisionUseCase
+import org.ide.lti.core.domain.usecase.profile.ProfileRevisionDiff
 import org.ide.lti.core.domain.workbench.RestoreWorkbench
 import org.ide.lti.core.domain.workspace.WorkspaceManager
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.studio.StudioPresentation
@@ -98,6 +101,8 @@ data class StudioUiState(
     val restoreIndex: RestoreIndex = RestoreIndex.Empty,
     val restoreMessage: String? = null,
     val restoreOperation: String? = null,
+    val workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    val pendingProfileDiff: ProfileRevisionDiff? = null,
 )
 
 /**
@@ -122,6 +127,7 @@ class StudioViewModel(
     private val settingsStore: WorkspaceSettingsStore? = null,
     private val observeRuns: ObserveRunUseCase? = null,
     private val restore: RestoreWorkbench? = null,
+    private val adoptProfileRevision: AdoptProfileRevisionUseCase? = null,
 ) : ViewModel() {
 
     /** The workspace's own device configuration, when known; shown by the overview instead of an id. */
@@ -132,9 +138,11 @@ class StudioViewModel(
     /** The workspace last asked for (set at once, while its entry is still being read). */
     private var requestedWorkspaceId = initialWorkspaceId
 
-    private fun activeDescriptors(): List<StageDescriptor> {
-        val registeredMap = stageEditorRegistry.allDescriptors().associateBy { it.stageId }
-        return CanonicalStageDescriptors.ALL.map { canonical ->
+    private fun activeDescriptors(
+        workflowKind: WorkspaceWorkflowKind = _uiState.value.workflowKind,
+    ): List<StageDescriptor> {
+        val registeredMap = stageEditorRegistry.allDescriptors(workflowKind).associateBy { it.stageId }
+        return CanonicalStageDescriptors.descriptorsFor(workflowKind).map { canonical ->
             registeredMap[canonical.stageId] ?: canonical
         }
     }
@@ -143,14 +151,14 @@ class StudioViewModel(
         StudioUiState(
             workspaceId = initialWorkspaceId,
             presentation = StudioPresentation(workspaceId = initialWorkspaceId),
-            railItems = computeRailItems(descriptors = activeDescriptors()),
+            railItems = computeRailItems(descriptors = CanonicalStageDescriptors.ALL),
             validationReport = ValidationReport(errors = emptyList()),
         ),
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     private val _shellState = MutableStateFlow(
-        buildInitialShellState(initialWorkspaceId, activeDescriptors()),
+        buildInitialShellState(initialWorkspaceId, CanonicalStageDescriptors.ALL),
     )
     val shellState: StateFlow<WorkspaceShellUiState> = _shellState.asStateFlow()
 
@@ -222,7 +230,14 @@ class StudioViewModel(
             viewModelScope.launch {
                 workspaceManager.getWorkspaces().collect { workspaces ->
                     _uiState.update { current ->
-                        val updatedState = current.copy(availableWorkspaces = workspaces)
+                        val kind = workspaces.firstOrNull { it.id == current.workspaceId }?.workflowKind
+                            ?: current.workflowKind
+                        val descriptors = activeDescriptors(kind)
+                        val updatedState = current.copy(
+                            availableWorkspaces = workspaces,
+                            workflowKind = kind,
+                            railItems = computeRailItems(current.entry, current.validationReport, descriptors),
+                        )
                         updatedState.copy(overviewState = recomputeOverview(updatedState))
                     }
                     _shellState.update { buildShellState(_uiState.value) }
@@ -241,9 +256,16 @@ class StudioViewModel(
         // Only the newest entry applies: a slow read for the workspace left a moment ago never switches back to it.
         val request = ++entryRequest
         viewModelScope.launch {
-            val descriptors = activeDescriptors()
+            val workspace = workspaceManager?.repository?.getWorkspace(workspaceId)
             val stored = studioPresentationStore.get(workspaceId)
+            val profileDiff = runCatchingCancellable {
+                adoptProfileRevision?.checkForUpdates(workspaceId)
+            }.getOrNull()
             if (request != entryRequest) return@launch
+            val workflowKind = workspace?.workflowKind
+                ?: _uiState.value.availableWorkspaces.firstOrNull { it.id == workspaceId }?.workflowKind
+                ?: WorkspaceWorkflowKind.ROM_MODDING
+            val descriptors = activeDescriptors(workflowKind)
             val entry = resolveStudioEntry(
                 presentation = stored,
                 requestedStageId = requestedStageId,
@@ -261,10 +283,13 @@ class StudioViewModel(
                 studioPresentationStore.put(updatedPresentation)
             }
 
+            if (request != entryRequest) return@launch
             _uiState.update { current ->
                 val railItems = computeRailItems(entry, current.validationReport, descriptors)
                 val updated = current.copy(
                     workspaceId = workspaceId,
+                    workflowKind = workflowKind,
+                    pendingProfileDiff = profileDiff,
                     entry = entry,
                     presentation = updatedPresentation,
                     railItems = railItems,
@@ -603,12 +628,20 @@ class StudioViewModel(
         val store = settingsStore ?: return ValidationReport(errors = emptyList())
         // The device the screen already watches covers a read that failed (the service busy for a moment).
         val device = store.device(workspaceId) ?: device
+        val workspace = workspaceManager?.repository?.getWorkspace(workspaceId)
+            ?: _uiState.value.availableWorkspaces.firstOrNull { it.id == workspaceId }
         val missing = when {
             snapshot == null -> "This workspace has no saved build settings yet."
             device == null -> "This workspace has no device configuration."
             else -> null
         }
-        return buildValidation(missing, snapshot, device)
+        return buildValidation(
+            missing = missing,
+            snapshot = snapshot,
+            device = device,
+            workflowKind = workspace?.workflowKind ?: _uiState.value.workflowKind,
+            portingState = workspace?.portingState,
+        )
     }
 
     fun saveWorkspace() {
@@ -665,7 +698,7 @@ class StudioViewModel(
         recomputeOverviewState(uiState, device)
 
     private fun buildShellState(uiState: StudioUiState): WorkspaceShellUiState =
-        buildWorkspaceShellState(_shellState.value, uiState, device, activeDescriptors())
+        buildWorkspaceShellState(_shellState.value, uiState, device, activeDescriptors(uiState.workflowKind))
 
     fun setSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
@@ -692,6 +725,31 @@ class StudioViewModel(
         viewModelScope.launch {
             delay(2.seconds)
             _uiState.update { it.copy(saveRequestedNotification = null) }
+        }
+    }
+
+    fun adoptLatestProfileRevision() {
+        val id = _uiState.value.workspaceId
+        if (id.isBlank()) return
+        viewModelScope.launch {
+            val result = adoptProfileRevision?.adoptLatestRevision(id) ?: return@launch
+            result.onSuccess { ref ->
+                _uiState.update {
+                    it.copy(
+                        pendingProfileDiff = null,
+                        saveRequestedNotification = "Adopted profile '${ref.profileName}' rev ${ref.revision}.",
+                    )
+                }
+                refreshValidation(id)
+                delay(2.seconds)
+                _uiState.update { it.copy(saveRequestedNotification = null) }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(saveRequestedNotification = "Could not adopt profile update: ${err.message ?: "error"}")
+                }
+                delay(2.seconds)
+                _uiState.update { it.copy(saveRequestedNotification = null) }
+            }
         }
     }
 

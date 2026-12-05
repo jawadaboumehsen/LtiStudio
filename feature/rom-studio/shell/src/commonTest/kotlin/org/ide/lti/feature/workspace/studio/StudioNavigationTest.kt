@@ -40,7 +40,9 @@ import org.ide.lti.core.domain.ports.StepStatus
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
 import org.ide.lti.core.domain.workbench.RestoreWorkbench
 import org.ide.lti.core.domain.workbench.WorkbenchRunner
+import org.ide.lti.core.domain.workspace.WorkspaceManager
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.run.StepCommand
 import org.ide.lti.core.model.studio.ScrollAnchor
@@ -76,6 +78,43 @@ class StudioNavigationTest {
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun portingEntryUsesSavedWorkflowBeforeWorkspaceListArrives() = runTest(testDispatcher) {
+        val porting = Workspace(
+            id = "port",
+            name = "Port",
+            path = "/port",
+            workflowKind = WorkspaceWorkflowKind.ROM_PORTING,
+        )
+        val repository = object : WorkspaceRepository by OneWorkspace {
+            override fun getWorkspaces(): Flow<List<Workspace>> = flowOf(emptyList())
+            override suspend fun getWorkspace(id: String): Workspace? =
+                porting.takeIf { it.id == id } ?: OneWorkspace.getWorkspace(id)
+        }
+        val viewModel = StudioViewModel(
+            studioPresentationStore = InMemoryStudioPresentationStore(),
+            workspaceManager = WorkspaceManager(repository, backgroundScope),
+        )
+
+        viewModel.onEntry(porting.id, requestedStageId = StageId.PORT_COMPARE_COMPATIBILITY)
+        advanceUntilIdle()
+        assertEquals(
+            CanonicalStageDescriptors.PORTING_ALL.map { it.stageId },
+            viewModel.shellState.value.pipelineItems.map { it.stageId },
+        )
+        assertEquals(
+            StageId.PORT_COMPARE_COMPATIBILITY,
+            assertIs<StudioEntry.Editor>(viewModel.uiState.value.entry).stageId,
+        )
+
+        viewModel.onEntry(OneWorkspace.ID)
+        advanceUntilIdle()
+        assertEquals(
+            CanonicalStageDescriptors.ALL.map { it.stageId },
+            viewModel.shellState.value.pipelineItems.map { it.stageId },
+        )
     }
 
     @Test

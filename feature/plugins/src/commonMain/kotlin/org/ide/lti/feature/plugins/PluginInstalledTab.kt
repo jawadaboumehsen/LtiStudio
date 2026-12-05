@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +72,11 @@ import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.StrokeWidth
 import org.ide.lti.core.designsystem.theme.codeFontFamily
 import org.ide.lti.core.domain.plugin.InstalledRecord
+import org.ide.lti.core.domain.plugin.PluginCompatibilityGroup
+import org.ide.lti.core.domain.plugin.PluginCompatibilityGroups
 import org.ide.lti.core.domain.plugin.TrustDecision
 import org.ide.lti.core.domain.plugin.key
+import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.feature.plugins.components.PluginDetailRow
 import org.ide.lti.feature.plugins.components.PluginFooterBar
 import org.jetbrains.compose.resources.painterResource
@@ -89,18 +93,45 @@ internal fun PluginInstalledTab(
     onUninstall: (InstalledRecord) -> Unit,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
+    targets: List<TargetDevice> = emptyList(),
 ) {
     if (loading && records.isEmpty()) {
         GlassLoadingPlaceholder("Loading installed packages…", modifier.padding(Spacing.Large))
         return
     }
-    val filtered = records.filter { record ->
-        searchQuery.isBlank() ||
-            record.identity.publisher.contains(searchQuery, ignoreCase = true) ||
-            record.identity.id.contains(searchQuery, ignoreCase = true) ||
-            record.displayName.contains(searchQuery, ignoreCase = true) ||
-            record.identity.version.contains(searchQuery, ignoreCase = true)
+    val grouping = remember(targets) { PluginCompatibilityGroups(targets) }
+    val groups = remember(records, grouping) {
+        grouping.group(
+            records,
+            targetSpecs = InstalledRecord::targetSpecs,
+            compatibility = InstalledRecord::compatibility,
+        )
     }
+    val filteredGroups = remember(groups, grouping, searchQuery) {
+        val terms = searchQuery.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        groups.mapValues { (group, packages) ->
+            packages.filter { record ->
+                val fields = listOf(
+                    group.label,
+                    record.identity.publisher,
+                    record.identity.id,
+                    record.displayName,
+                    record.identity.version,
+                ) + grouping.firmwareVersions(group, record.compatibility) + record.targetSpecs.flatMap { spec ->
+                    listOf(
+                        spec.brand,
+                        spec.androidVersion,
+                        spec.scope.name,
+                        spec.ssi,
+                        spec.platform,
+                        spec.device,
+                    ) + spec.firmwares
+                }
+                terms.all { term -> fields.any { it.contains(term, ignoreCase = true) } }
+            }
+        }.filterValues { it.isNotEmpty() }
+    }
+    val filtered = remember(filteredGroups) { filteredGroups.values.flatten() }
 
     var selectedKey by remember { mutableStateOf<String?>(null) }
     val selectedRecord = resolveInstalledSelection(filtered, selectedKey)
@@ -164,7 +195,7 @@ internal fun PluginInstalledTab(
                         GlassTextField(
                             value = searchQuery,
                             onValueChange = onSearchChange,
-                            placeholder = "Search plugins...",
+                            placeholder = "Search plugins or targets…",
                             leading = TextFieldLeadingSlot.Icon(AppIcons.Search),
                             modifier = Modifier.width(ComponentSize.PluginSearchFieldWidth),
                         )
@@ -191,7 +222,7 @@ internal fun PluginInstalledTab(
 
                     // Table
                     InstalledMasterTable(
-                        filtered = filtered,
+                        groups = filteredGroups,
                         selectedRecord = selectedRecord,
                         references = references,
                         searchQuery = searchQuery,
@@ -222,7 +253,7 @@ internal fun PluginInstalledTab(
 
 @Composable
 private fun InstalledMasterTable(
-    filtered: List<InstalledRecord>,
+    groups: Map<PluginCompatibilityGroup, List<InstalledRecord>>,
     selectedRecord: InstalledRecord?,
     references: Map<String, List<String>>,
     searchQuery: String,
@@ -234,7 +265,7 @@ private fun InstalledMasterTable(
             .fillMaxHeight()
             .ideCardSurface(),
     ) {
-        if (filtered.isEmpty()) {
+        if (groups.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(Spacing.Large),
                 contentAlignment = Alignment.Center,
@@ -262,21 +293,29 @@ private fun InstalledMasterTable(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        itemsIndexed(
-                            items = filtered,
-                            key = { _, r -> r.rowKey },
-                            contentType = { _, _ -> "installed_plugin_row" },
-                        ) { index, record ->
-                            val isSelected = record.rowKey == selectedRecord?.rowKey
-                            val refs = references[record.rowKey].orEmpty()
-
-                            InstalledTableRow(
-                                index = index,
-                                record = record,
-                                isSelected = isSelected,
-                                referencesCount = refs.size,
-                                onClick = { onSelectKey(record.rowKey) },
-                            )
+                        groups.forEach { (group, packages) ->
+                            item(key = "group:${group.label}", contentType = "installed_group_header") {
+                                Text(
+                                    text = group.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(Spacing.Medium).semantics { heading() },
+                                )
+                            }
+                            itemsIndexed(
+                                items = packages,
+                                key = { _, record -> "package:${group.label}:${record.rowKey}" },
+                                contentType = { _, _ -> "installed_plugin_row" },
+                            ) { index, record ->
+                                InstalledTableRow(
+                                    index = index,
+                                    record = record,
+                                    isSelected = record.rowKey == selectedRecord?.rowKey,
+                                    referencesCount = references[record.rowKey].orEmpty().size,
+                                    onClick = { onSelectKey(record.rowKey) },
+                                )
+                            }
                         }
                     }
                 }

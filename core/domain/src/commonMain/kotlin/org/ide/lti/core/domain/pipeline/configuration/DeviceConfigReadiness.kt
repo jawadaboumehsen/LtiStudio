@@ -9,6 +9,8 @@
  */
 package org.ide.lti.core.domain.pipeline.configuration
 
+import org.ide.lti.core.domain.pipeline.PipelineStageSequence
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.AcquisitionMode
@@ -39,7 +41,7 @@ object DeviceConfigReadiness {
         "odm_dlkm",
         "system_dlkm",
     )
-    private val KNOWN_BOOT = setOf("boot", "init_boot", "vendor_boot", "dtbo")
+    private val KNOWN_BOOT = setOf("boot", "init_boot", "vendor_boot", "dtbo", "recovery")
     private val CODENAME = Regex("[A-Za-z0-9_]+")
     private val SHA256 = Regex("[0-9a-f]{64}")
 
@@ -61,24 +63,44 @@ object DeviceConfigReadiness {
      * The problems a run that stops after [throughStage] meets: a later stage's settings cannot stop it (Extract
      * can then give the facts that finish them). Device problems (no stage) always count. Null runs every stage.
      */
-    fun upTo(issues: List<ValidationError>, throughStage: StageId?): List<ValidationError> =
-        if (throughStage == null) issues else issues.filter { it.stageId == null || it.stageId <= throughStage }
+    fun upTo(
+        issues: List<ValidationError>,
+        throughStage: StageId?,
+        workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    ): List<ValidationError> {
+        val stages = PipelineStageSequence.stagesFor(workflowKind)
+        val maxIndex = throughStage?.let { stages.indexOf(it) }?.takeIf { it >= 0 }
+        return issues.filter { err ->
+            val stage = err.stageId
+            isDeviceIssue(err) || stage == null || (
+                stage in stages && (throughStage == null || (maxIndex != null && stages.indexOf(stage) <= maxIndex))
+                )
+        }
+    }
 
     /** Blocking problems with [target] and [snapshot]; empty means the build may start. */
-    fun check(target: TargetDevice, snapshot: ConfigurationSnapshot): List<ValidationError> {
+    fun check(
+        target: TargetDevice,
+        snapshot: ConfigurationSnapshot,
+        workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    ): List<ValidationError> {
         val problems = Problems()
         problems.identity(target)
-        problems.firmware(target, snapshot)
+        if (workflowKind == WorkspaceWorkflowKind.ROM_MODDING) {
+            problems.firmware(target, snapshot)
+        }
         problems.layout(target)
         problems.superPartition(target)
         problems.bootChain(target)
         problems.signing(snapshot)
         // Every stage a build runs: a problem in one stops the run there, so the build must not start.
-        problems.list += StageSettingsValidator.validateAcquisition(snapshot.acquisition, target).errors
-        problems.list += StageSettingsValidator.validateExtraction(snapshot.extraction, target).errors
-        problems.list += StageSettingsValidator.validateAssembly(snapshot.assembly, target).errors
-        problems.list += StageSettingsValidator.validateDebloat(snapshot.debloat).errors
-        problems.list += StageSettingsValidator.validateCustomization(snapshot.customization).errors
+        if (workflowKind == WorkspaceWorkflowKind.ROM_MODDING) {
+            problems.list += StageSettingsValidator.validateAcquisition(snapshot.acquisition, target).errors
+            problems.list += StageSettingsValidator.validateExtraction(snapshot.extraction, target).errors
+            problems.list += StageSettingsValidator.validateAssembly(snapshot.assembly, target).errors
+            problems.list += StageSettingsValidator.validateDebloat(snapshot.debloat).errors
+            problems.list += StageSettingsValidator.validateCustomization(snapshot.customization).errors
+        }
         problems.list += StageSettingsValidator.validateBuild(snapshot.build, target).errors
         problems.list += StageSettingsValidator.validateRelease(snapshot.release, target).errors
         return problems.list.filter { it.severity == Severity.ERROR }

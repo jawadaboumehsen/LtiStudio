@@ -180,6 +180,7 @@ class InstalledPluginRepository(
                     displayName = pkg.manifest.displayName,
                     summary = summaryOf(pkg.readme),
                     compatibility = pkg.template.compatibility,
+                    targetSpecs = pkg.template.targets.ifEmpty { pkg.manifest.targetSpecs },
                     payloads = pkg.manifest.payloads,
                 )
             }
@@ -266,6 +267,8 @@ class InstalledPluginRepository(
             displayName = inspection.displayName,
             summary = inspection.summary,
             payloads = inspection.payloads,
+            compatibility = inspection.compatibility,
+            targetSpecs = inspection.targetSpecs,
         )
         val recordJson = json.encodeToString(InstalledRecord.serializer(), record)
         atomicWrite(recordFile, recordJson)
@@ -302,13 +305,18 @@ class InstalledPluginRepository(
      */
     private suspend fun withPackageFacts(record: InstalledRecord, versionDir: Path): InstalledRecord {
         val inspection = inspect(versionDir.resolve("package.lti-mod.zip"))
-        val digest = inspection.identity?.contentDigest ?: return record
+        val digest = inspection.identity?.contentDigest ?: return record.copy(compatibility = null)
         val named = if (record.displayName.isNotBlank()) {
             record
         } else {
             record.copy(displayName = inspection.displayName, summary = inspection.summary)
         }
-        val current = named.copy(identity = named.identity.copy(contentDigest = digest), payloads = inspection.payloads)
+        val current = named.copy(
+            identity = named.identity.copy(contentDigest = digest),
+            payloads = inspection.payloads,
+            compatibility = inspection.compatibility,
+            targetSpecs = inspection.targetSpecs,
+        )
         if (current.identity != record.identity) updateRecord(current)
         return current
     }

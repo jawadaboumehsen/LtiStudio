@@ -216,4 +216,24 @@ class ModCheckTest {
         // The copied asset is not read here: the edit can neither pass nor fail.
         assertTrue(edit.notChecked && !edit.failed, edit.failure)
     }
+
+    @Test
+    fun checksBinaryPatchPropertyDeleteAndRecursiveDirectoryDelete() {
+        val tree = workTree()
+        File(tree, "system/etc/prop.conf").writeText("ro.a=1\nro.frp.pst=/dev/block/frp\nro.b=2\n")
+        File(tree, "vendor/lib").mkdirs()
+        File(tree, "vendor/lib/libcam.so").writeBytes(byteArrayOf(0xF0.toByte(), 0xB1.toByte(), 0x26, 0x49))
+        File(tree, "system/app/LegacyApp/oat/arm64").mkdirs()
+        File(tree, "system/app/LegacyApp/oat/arm64/LegacyApp.odex").writeText("odex")
+
+        val mod = romMod("p", "unica-ops", "1.0.0") {
+            operations {
+                propertyDelete("del_prop", Partition.SYSTEM, "etc/prop.conf", "ro.frp.pst")
+                binaryPatch("hex", Partition.VENDOR, "lib/libcam.so", "f0b12649", "00bf2649")
+                delete("del_dir", Partition.SYSTEM, "app/LegacyApp")
+            }
+        }
+        val results = checked(tree, mod)
+        assertEquals(listOf(null, null, null), results.map { it.failure })
+    }
 }

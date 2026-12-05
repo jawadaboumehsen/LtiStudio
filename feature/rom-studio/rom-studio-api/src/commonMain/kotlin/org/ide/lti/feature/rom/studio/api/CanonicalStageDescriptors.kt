@@ -157,6 +157,47 @@ object CanonicalStageDescriptors {
         ),
     )
 
+    val PORT_COMPARE: StageDescriptor = StageDescriptor(
+        stageId = StageId.PORT_COMPARE_COMPATIBILITY,
+        title = "Compare Compatibility",
+        iconKey = StudioIconKey.EXTRACT,
+        subobjects = listOf(
+            StudioSubobject(StudioSubobjectId("port-compatibility"), "ABI, layout & VINTF"),
+            StudioSubobject(StudioSubobjectId("port-sku-selection"), "Vendor & ODM SKUs"),
+            StudioSubobject(StudioSubobjectId("port-findings"), "Findings & fixes"),
+        ),
+    )
+
+    val PORT_PARTITION_PLAN: StageDescriptor = StageDescriptor(
+        stageId = StageId.PORT_REVIEW_PARTITION_PLAN,
+        title = "Review Partition Plan",
+        iconKey = StudioIconKey.ASSEMBLE,
+        subobjects = listOf(
+            StudioSubobject(StudioSubobjectId("port-partitions"), "Output partition rules"),
+            StudioSubobject(StudioSubobjectId("port-system-ext"), "system_ext layout rule"),
+        ),
+    )
+
+    val PORT_ADAPT: StageDescriptor = StageDescriptor(
+        stageId = StageId.PORT_ADAPT,
+        title = "Adaptations",
+        iconKey = StudioIconKey.PATCH,
+        subobjects = listOf(
+            StudioSubobject(StudioSubobjectId("port-adapt-order"), "Adaptation sequence"),
+            StudioSubobject(StudioSubobjectId("port-custom-overrides"), "Optional customizations"),
+        ),
+    )
+
+    val PORT_VALIDATE: StageDescriptor = StageDescriptor(
+        stageId = StageId.PORT_VALIDATE,
+        title = "Validate Port",
+        iconKey = StudioIconKey.BUILD,
+        subobjects = listOf(
+            StudioSubobject(StudioSubobjectId("port-vintf-sku"), "SKU & VINTF gate"),
+            StudioSubobject(StudioSubobjectId("port-device-evidence"), "Package & device evidence"),
+        ),
+    )
+
     val ALL: List<StageDescriptor> = listOf(
         ACQUIRE,
         EXTRACT,
@@ -168,7 +209,25 @@ object CanonicalStageDescriptors {
         PUBLISH,
     )
 
-    private val byStageId: Map<StageId, StageDescriptor> = ALL.associateBy { it.stageId }
+    val PORTING_ALL: List<StageDescriptor> = listOf(
+        ACQUIRE,
+        EXTRACT,
+        PORT_COMPARE,
+        PORT_PARTITION_PLAN,
+        ASSEMBLE,
+        PORT_ADAPT,
+        PORT_VALIDATE,
+        BUILD,
+        PUBLISH,
+    )
+
+    private val byStageId: Map<StageId, StageDescriptor> = (ALL + PORTING_ALL).associateBy { it.stageId }
+
+    fun descriptorsFor(workflowKind: org.ide.lti.core.model.profile.WorkspaceWorkflowKind): List<StageDescriptor> =
+        when (workflowKind) {
+            org.ide.lti.core.model.profile.WorkspaceWorkflowKind.ROM_MODDING -> ALL
+            org.ide.lti.core.model.profile.WorkspaceWorkflowKind.ROM_PORTING -> PORTING_ALL
+        }
 
     fun descriptorFor(stageId: StageId): StageDescriptor? = byStageId[stageId]
 

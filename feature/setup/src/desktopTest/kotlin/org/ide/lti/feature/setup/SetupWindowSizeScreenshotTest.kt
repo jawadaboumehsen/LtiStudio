@@ -239,7 +239,7 @@ class SetupWindowSizeScreenshotTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun testCompact900x600_ProjectsTab_AllThemes() = runDesktopComposeUiTest(width = 900, height = 600) {
+    fun testCompact900x600_ProjectsTab_AllThemes() = runExtendedDesktopComposeUiTest(width = 900, height = 600) {
         val testProject = RecentProject(
             workspaceId = "ws_test_compact",
             name = "Kernel_AOSP",
@@ -267,7 +267,8 @@ class SetupWindowSizeScreenshotTest {
                 }
             }
             onNodeWithText("Kernel_AOSP").assertIsDisplayed()
-            onNodeWithText("New Workspace").assertIsDisplayed()
+            onNodeWithText("Mod a ROM").assertIsDisplayed()
+            onNodeWithText("Port a ROM").assertIsDisplayed()
             onNodeWithText("Open Workspace").assertIsDisplayed()
 
             val image = onRoot().captureToImage()
@@ -312,7 +313,7 @@ class SetupWindowSizeScreenshotTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun testStandard1120x700_ProjectsTab_AllThemes() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testStandard1120x700_ProjectsTab_AllThemes() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val testProject = RecentProject(
             workspaceId = "ws_test_standard",
             name = "Android_Vendor",
@@ -340,7 +341,8 @@ class SetupWindowSizeScreenshotTest {
                 }
             }
             onNodeWithText("Android_Vendor").assertIsDisplayed()
-            onNodeWithText("New Workspace").assertIsDisplayed()
+            onNodeWithText("Mod a ROM").assertIsDisplayed()
+            onNodeWithText("Port a ROM").assertIsDisplayed()
             onNodeWithText("Open Workspace").assertIsDisplayed()
 
             val image = onRoot().captureToImage()
@@ -352,7 +354,7 @@ class SetupWindowSizeScreenshotTest {
     }
 
     @Test
-    fun testStandard1120x700_ToolsTab_AllThemes() = runDesktopComposeUiTest(width = 1120, height = 700) {
+    fun testStandard1120x700_ToolsTab_AllThemes() = runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
         val toolsPageState = createTestToolsPageState()
         val state = SetupUiState(
             toolchainSetupState = createReadyToolchainState(),
@@ -387,101 +389,15 @@ class SetupWindowSizeScreenshotTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun testWide1440x900_EnvironmentWithSummaryPanel_AllThemes() = runDesktopComposeUiTest(width = 1440, height = 900) {
-        val state = SetupUiState(
-            toolchainSetupState = createReadyToolchainState(),
-            selectedTab = SetupTab.ENVIRONMENT,
-        )
-
-        for (appTheme in testThemes) {
-            setContent {
-                LtiTheme(appTheme = appTheme, effectsEnabled = true) {
-                    Box(Modifier.fillMaxSize()) {
-                        GlassBackdrop()
-                        SetupScreenContent(
-                            state = state,
-                            actions = SetupUiActions(),
-                            iconsOnly = true,
-                        )
-                    }
-                }
-            }
-            onNodeWithTag("SetupRightRail").assertExists()
-            val image = onRoot().captureToImage()
-            assertEquals(1440, image.width)
-            assertEquals(900, image.height)
-            saveScreenshotReport("setup_wide_1440x900_environment_${appTheme.id}", image)
-            setContent {}
-        }
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // 4. Maximized / 4K Window Profile (1920 x 1080 dp) - Content Clamping
-    // ---------------------------------------------------------------------------------------------
-
-    @Test
-    fun testMaximized1920x1080_ContentClamping_AllThemes() = runDesktopComposeUiTest(width = 1920, height = 1080) {
-        val testProjects = (1..5).map { index ->
-            RecentProject(
-                workspaceId = "ws_max_$index",
-                name = "AOSP_Build_$index",
-                path = "C:/RomDev/AOSP_Build_$index",
-                lastOpened = Clock.System.now(),
+    fun testWide1440x900_EnvironmentWithSummaryPanel_AllThemes() =
+        runExtendedDesktopComposeUiTest(width = 1440, height = 900) {
+            val state = SetupUiState(
+                toolchainSetupState = createReadyToolchainState(),
+                selectedTab = SetupTab.ENVIRONMENT,
             )
-        }
-        val state = SetupUiState(
-            recentProjects = testProjects,
-            filteredProjects = testProjects,
-            selectedTab = SetupTab.PROJECTS,
-            toolchainSetupState = createReadyToolchainState(),
-        )
 
-        for (appTheme in testThemes) {
-            setContent {
-                LtiTheme(appTheme = appTheme, effectsEnabled = true) {
-                    Box(Modifier.fillMaxSize()) {
-                        GlassBackdrop()
-                        SetupScreenContent(
-                            state = state,
-                            actions = SetupUiActions(),
-                            iconsOnly = true,
-                        )
-                    }
-                }
-            }
-            onNodeWithText("AOSP_Build_1").assertIsDisplayed()
-            val image = onRoot().captureToImage()
-            assertEquals(1920, image.width)
-            assertEquals(1080, image.height)
-            saveScreenshotReport("setup_maximized_1920x1080_projects_${appTheme.id}", image)
-            setContent {}
-        }
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // 5. Accessibility Scaled Profile (900 x 600 dp @ 2.0x Font Scale)
-    // ---------------------------------------------------------------------------------------------
-
-    @Test
-    fun testAccessibilityScaled900x600_2xFontScale_AllThemes() = runDesktopComposeUiTest(width = 900, height = 600) {
-        val testProject = RecentProject(
-            workspaceId = "ws_scaled",
-            name = "Scaled_Workspace",
-            path = "C:/RomDev/Scaled_Workspace",
-            lastOpened = Clock.System.now(),
-        )
-        val state = SetupUiState(
-            recentProjects = listOf(testProject),
-            filteredProjects = listOf(testProject),
-            selectedTab = SetupTab.PROJECTS,
-            toolchainSetupState = createReadyToolchainState(),
-        )
-
-        for (appTheme in testThemes) {
-            setContent {
-                CompositionLocalProvider(
-                    LocalDensity provides Density(density = 1.0f, fontScale = 2.0f),
-                ) {
+            for (appTheme in testThemes) {
+                setContent {
                     LtiTheme(appTheme = appTheme, effectsEnabled = true) {
                         Box(Modifier.fillMaxSize()) {
                             GlassBackdrop()
@@ -493,61 +409,151 @@ class SetupWindowSizeScreenshotTest {
                         }
                     }
                 }
+                onNodeWithTag("SetupRightRail").assertExists()
+                val image = onRoot().captureToImage()
+                assertEquals(1440, image.width)
+                assertEquals(900, image.height)
+                saveScreenshotReport("setup_wide_1440x900_environment_${appTheme.id}", image)
+                setContent {}
             }
-            onNodeWithText("New Workspace").assertIsDisplayed()
-            onNodeWithText("Open Workspace").assertIsDisplayed()
-
-            val image = onRoot().captureToImage()
-            assertEquals(900, image.width)
-            assertEquals(600, image.height)
-            saveScreenshotReport("setup_a11y_2x_900x600_projects_${appTheme.id}", image)
-            setContent {}
         }
-    }
+
+    // ---------------------------------------------------------------------------------------------
+    // 4. Maximized / 4K Window Profile (1920 x 1080 dp) - Content Clamping
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun testMaximized1920x1080_ContentClamping_AllThemes() =
+        runExtendedDesktopComposeUiTest(width = 1920, height = 1080) {
+            val testProjects = (1..5).map { index ->
+                RecentProject(
+                    workspaceId = "ws_max_$index",
+                    name = "AOSP_Build_$index",
+                    path = "C:/RomDev/AOSP_Build_$index",
+                    lastOpened = Clock.System.now(),
+                )
+            }
+            val state = SetupUiState(
+                recentProjects = testProjects,
+                filteredProjects = testProjects,
+                selectedTab = SetupTab.PROJECTS,
+                toolchainSetupState = createReadyToolchainState(),
+            )
+
+            for (appTheme in testThemes) {
+                setContent {
+                    LtiTheme(appTheme = appTheme, effectsEnabled = true) {
+                        Box(Modifier.fillMaxSize()) {
+                            GlassBackdrop()
+                            SetupScreenContent(
+                                state = state,
+                                actions = SetupUiActions(),
+                                iconsOnly = true,
+                            )
+                        }
+                    }
+                }
+                onNodeWithText("AOSP_Build_1").assertIsDisplayed()
+                val image = onRoot().captureToImage()
+                assertEquals(1920, image.width)
+                assertEquals(1080, image.height)
+                saveScreenshotReport("setup_maximized_1920x1080_projects_${appTheme.id}", image)
+                setContent {}
+            }
+        }
+
+    // ---------------------------------------------------------------------------------------------
+    // 5. Accessibility Scaled Profile (900 x 600 dp @ 2.0x Font Scale)
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun testAccessibilityScaled900x600_2xFontScale_AllThemes() =
+        runExtendedDesktopComposeUiTest(width = 900, height = 600) {
+            val testProject = RecentProject(
+                workspaceId = "ws_scaled",
+                name = "Scaled_Workspace",
+                path = "C:/RomDev/Scaled_Workspace",
+                lastOpened = Clock.System.now(),
+            )
+            val state = SetupUiState(
+                recentProjects = listOf(testProject),
+                filteredProjects = listOf(testProject),
+                selectedTab = SetupTab.PROJECTS,
+                toolchainSetupState = createReadyToolchainState(),
+            )
+
+            for (appTheme in testThemes) {
+                setContent {
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(density = 1.0f, fontScale = 2.0f),
+                    ) {
+                        LtiTheme(appTheme = appTheme, effectsEnabled = true) {
+                            Box(Modifier.fillMaxSize()) {
+                                GlassBackdrop()
+                                SetupScreenContent(
+                                    state = state,
+                                    actions = SetupUiActions(),
+                                    iconsOnly = true,
+                                )
+                            }
+                        }
+                    }
+                }
+                onNodeWithText("Mod a ROM").assertIsDisplayed()
+                onNodeWithText("Open Workspace").assertIsDisplayed()
+
+                val image = onRoot().captureToImage()
+                assertEquals(900, image.width)
+                assertEquals(600, image.height)
+                saveScreenshotReport("setup_a11y_2x_900x600_projects_${appTheme.id}", image)
+                setContent {}
+            }
+        }
 
     // ---------------------------------------------------------------------------------------------
     // 6. Modal Overlays & Bottom Sheets (1120 x 700 dp)
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun testStandard1120x700_TerminalHandoffSheet_AllThemes() = runDesktopComposeUiTest(width = 1120, height = 700) {
-        val handoff = UserRepairHandoff(
-            actionId = "bootstrap:apt",
-            description = "Root privileges required for package installation",
-            terminalCommand = "sudo apt-get update && sudo apt-get install -y cmake build-essential",
-            packages = listOf("cmake", "build-essential"),
-            distro = "Ubuntu-24.04",
-        )
-        val state = SetupUiState(
-            isHandoffSheetVisible = true,
-            handoffSheetState = TerminalHandoffState.Idle,
-            activeOperation = SetupOperation(
-                executionState = SetupOperationState.AWAITING_USER_ACTION,
-                awaitingHandoff = handoff,
-            ),
-            toolchainSetupState = createReadyToolchainState(),
-        )
+    fun testStandard1120x700_TerminalHandoffSheet_AllThemes() =
+        runExtendedDesktopComposeUiTest(width = 1120, height = 700) {
+            val handoff = UserRepairHandoff(
+                actionId = "bootstrap:apt",
+                description = "Root privileges required for package installation",
+                terminalCommand = "sudo apt-get update && sudo apt-get install -y cmake build-essential",
+                packages = listOf("cmake", "build-essential"),
+                distro = "Ubuntu-24.04",
+            )
+            val state = SetupUiState(
+                isHandoffSheetVisible = true,
+                handoffSheetState = TerminalHandoffState.Idle,
+                activeOperation = SetupOperation(
+                    executionState = SetupOperationState.AWAITING_USER_ACTION,
+                    awaitingHandoff = handoff,
+                ),
+                toolchainSetupState = createReadyToolchainState(),
+            )
 
-        for (appTheme in testThemes) {
-            setContent {
-                LtiTheme(appTheme = appTheme, effectsEnabled = true) {
-                    Box(Modifier.fillMaxSize()) {
-                        GlassBackdrop()
-                        SetupScreenContent(
-                            state = state,
-                            actions = SetupUiActions(),
-                            iconsOnly = true,
-                        )
+            for (appTheme in testThemes) {
+                setContent {
+                    LtiTheme(appTheme = appTheme, effectsEnabled = true) {
+                        Box(Modifier.fillMaxSize()) {
+                            GlassBackdrop()
+                            SetupScreenContent(
+                                state = state,
+                                actions = SetupUiActions(),
+                                iconsOnly = true,
+                            )
+                        }
                     }
                 }
+                onNodeWithText("Copy command").assertIsDisplayed()
+                onNodeWithText("Close for now").assertIsDisplayed()
+                val image = onRoot().captureToImage()
+                assertEquals(1120, image.width)
+                assertEquals(700, image.height)
+                saveScreenshotReport("setup_overlay_handoff_sheet_${appTheme.id}", image)
+                setContent {}
             }
-            onNodeWithText("Copy command").assertIsDisplayed()
-            onNodeWithText("Close for now").assertIsDisplayed()
-            val image = onRoot().captureToImage()
-            assertEquals(1120, image.width)
-            assertEquals(700, image.height)
-            saveScreenshotReport("setup_overlay_handoff_sheet_${appTheme.id}", image)
-            setContent {}
         }
-    }
 }

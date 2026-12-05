@@ -242,6 +242,7 @@ fun PluginManagerContent(
                                 PluginInstalledTab(
                                     records = state.installedPackages,
                                     loading = state.isInstalledLoading,
+                                    targets = state.compatibilityTargets,
                                     references = state.packageReferences,
                                     searchQuery = state.searchQuery,
                                     onSearchChange = actions.onSearchQueryChange,

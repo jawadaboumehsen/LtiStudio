@@ -316,14 +316,17 @@ class WorkspaceDeviceViewModel(
      */
     private suspend fun bindRevision(workspaceId: String, revision: Int): Boolean = runCatching {
         val workspace = workspaceManager.repository.getWorkspace(workspaceId) ?: return true
-        workspaceManager.repository.saveWorkspace(
+        workspaceManager.saveWorkspace(
             workspace.copy(targetBinding = TargetBinding(workspaceId, revision)),
-        )
+        ).getOrThrow()
+        true
     }.onFailure { e -> if (e is CancellationException) throw e }.isSuccess
 
     private fun issuesOf(device: TargetDevice?): List<ValidationError> {
         val base = snapshot ?: return emptyList()
-        return device?.let { DeviceConfigReadiness.check(it, base) }.orEmpty()
+        val workflowKind = workspaceManager.currentWorkspace.value?.workflowKind
+            ?: org.ide.lti.core.model.profile.WorkspaceWorkflowKind.ROM_MODDING
+        return device?.let { DeviceConfigReadiness.check(it, base, workflowKind) }.orEmpty()
     }
 }
 

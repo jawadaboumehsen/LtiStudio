@@ -27,6 +27,7 @@ import org.ide.lti.core.domain.repository.snapshot.SnapshotRepository
 import org.ide.lti.core.domain.repository.target.WorkspaceDeviceRepository
 import org.ide.lti.core.domain.repository.workspace.WorkspaceRepository
 import org.ide.lti.core.domain.usecase.workspace.SaveConfigurationSnapshotUseCase
+import org.ide.lti.core.model.profile.DefaultProfileCatalog
 import org.ide.lti.core.model.target.TargetDevice
 import org.ide.lti.core.model.workspace.ConfigurationSnapshot
 import kotlin.time.Duration.Companion.milliseconds
@@ -45,6 +46,10 @@ interface WorkspaceSettingsStore {
     ): Result<ConfigurationSnapshot>
 
     suspend fun device(workspaceId: String): TargetDevice?
+
+    /** Effective target Android release (donor Android version for ROM porting workspaces). */
+    suspend fun effectiveAndroidVersion(workspaceId: String): String =
+        current(workspaceId)?.acquisition?.firmware?.androidVersion.orEmpty()
 
     /** The id of each workspace whose settings were just saved. */
     val changes: Flow<String> get() = emptyFlow()
@@ -84,6 +89,12 @@ class SnapshotSettingsStore(
 
     override suspend fun device(workspaceId: String): TargetDevice? =
         runCatching { devices.get(workspaceId) }.getOrNull()
+
+    override suspend fun effectiveAndroidVersion(workspaceId: String): String =
+        DefaultProfileCatalog.effectiveAndroidVersion(
+            workspaces.getWorkspace(workspaceId),
+            current(workspaceId)?.acquisition?.firmware?.androidVersion.orEmpty(),
+        )
 
     // An unreadable device (service down) is not an update: the editor keeps the device it has and reads again later.
     override fun deviceUpdates(workspaceId: String): Flow<TargetDevice?> = devices.observe(workspaceId)

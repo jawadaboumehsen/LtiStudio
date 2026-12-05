@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -58,6 +60,7 @@ import org.ide.lti.core.designsystem.component.actions.GlassIconButton
 import org.ide.lti.core.designsystem.component.actions.GlassPrimaryButton
 import org.ide.lti.core.designsystem.component.actions.GlassSecondaryButton
 import org.ide.lti.core.designsystem.component.actions.GlassTextButton
+import org.ide.lti.core.designsystem.component.display.GlassCard
 import org.ide.lti.core.designsystem.component.display.GlassChip
 import org.ide.lti.core.designsystem.component.display.GlassEmptyState
 import org.ide.lti.core.designsystem.component.display.GlassEmptyStateOrientation
@@ -85,12 +88,14 @@ import org.ide.lti.core.designsystem.icon.AppIcons
 import org.ide.lti.core.designsystem.theme.AlphaTokens
 import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.FontSize
+import org.ide.lti.core.designsystem.theme.GlassDimens
 import org.ide.lti.core.designsystem.theme.GlassShapes
 import org.ide.lti.core.designsystem.theme.IconSize
 import org.ide.lti.core.designsystem.theme.SetupTokens
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.StrokeWidth
 import org.ide.lti.core.designsystem.theme.codeFontFamily
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.workspace.RecentProject
 import org.ide.lti.feature.setup.PendingWorkspaceRequest
 import org.ide.lti.feature.setup.ProjectsHeaderStatusPresentation
@@ -120,6 +125,16 @@ fun ProjectsStepContent(
     focusSearchOnMount: Boolean = false,
     lazyListState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
+    var area by rememberSaveable { mutableStateOf(WorkspaceWorkflowKind.ROM_MODDING) }
+    val visibleProjects = remember(state.filteredProjects, area) {
+        state.filteredProjects.filter { it.workflowKind == area }
+    }
+    val areaCount = state.recentProjects.count { it.workflowKind == area }
+    val createInArea = if (area == WorkspaceWorkflowKind.ROM_PORTING) {
+        actions.onCreatePortingWorkspace
+    } else {
+        actions.onCreateModdingWorkspace
+    }
     val copyToClipboard = rememberCopyToClipboard()
     val rootFocusRequester = remember { FocusRequester() }
 
@@ -141,7 +156,7 @@ fun ProjectsStepContent(
             .fillMaxHeight()
             .focusRequester(rootFocusRequester)
             .focusable()
-            .onKeyEvent { event -> handleWorkspaceKeyEvent(event, actions, searchFocusRequester) }
+            .onKeyEvent { event -> handleWorkspaceKeyEvent(event, actions, searchFocusRequester, createInArea) }
             .padding(
                 start = Spacing.ScreenHorizontal,
                 end = Spacing.ScreenHorizontal,
@@ -154,10 +169,17 @@ fun ProjectsStepContent(
         // browsing projects never hides that verification is still running or needs attention.
         val headerStatus = SetupPresentationMapper.mapProjectsHeaderStatus(state.toolchainSetupState)
         WorkspaceHeaderSection(
-            onCreateWorkspace = actions.onCreateWorkspace,
+            onOpenProfiles = actions.onOpenProfiles,
             onOpenFolder = actions.onOpenFolder,
             headerStatus = headerStatus,
             onNavigateToEnvironment = onNavigateToEnvironment,
+        )
+
+        WorkspaceAreaCards(
+            area = area,
+            onSelect = { area = it },
+            onCreateModding = actions.onCreateModdingWorkspace,
+            onCreatePorting = actions.onCreatePortingWorkspace,
         )
 
         GlassHorizontalDivider()
@@ -195,15 +217,15 @@ fun ProjectsStepContent(
         WorkspaceSearchSection(
             searchQuery = state.searchQuery,
             onSearchQueryChange = actions.onSearchQueryChange,
-            totalCount = state.recentProjects.size,
-            shownCount = state.filteredProjects.size,
+            totalCount = areaCount,
+            shownCount = visibleProjects.size,
             searchFocusRequester = searchFocusRequester,
         )
 
         // 3. Virtualized Recents List / Distinct Empty State
         if (state.projectsLoading && state.recentProjects.isEmpty()) {
             WorkspaceListLoadingSkeleton()
-        } else if (state.filteredProjects.isEmpty()) {
+        } else if (visibleProjects.isEmpty()) {
             WorkspaceEmptyStateSection(searchQuery = state.searchQuery)
         } else {
             if (state.projectsLoading) {
@@ -225,7 +247,7 @@ fun ProjectsStepContent(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Small),
                 ) {
                     items(
-                        items = state.filteredProjects,
+                        items = visibleProjects,
                         key = { it.workspaceId },
                         contentType = { "workspace_row" },
                     ) { project ->
@@ -252,11 +274,12 @@ private fun handleWorkspaceKeyEvent(
     event: KeyEvent,
     actions: SetupUiActions,
     searchFocusRequester: FocusRequester,
+    onCreateWorkspace: () -> Unit,
 ): Boolean {
     if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
         return when (event.key) {
             Key.N -> {
-                actions.onCreateWorkspace()
+                onCreateWorkspace()
                 true
             }
 
@@ -410,9 +433,19 @@ private fun WorkspaceRowItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
             ) {
+                GlassChip(
+                    label = project.workflowKind.displayName,
+                    selected = project.workflowKind == org.ide.lti.core.model.profile.WorkspaceWorkflowKind.ROM_PORTING,
+                )
                 project.targetDisplayName?.takeIf { it.isNotBlank() }?.let { targetName ->
                     GlassChip(
                         label = targetName,
+                        selected = false,
+                    )
+                }
+                project.readinessSummary?.takeIf { it.isNotBlank() }?.let { summary ->
+                    GlassChip(
+                        label = summary,
                         selected = false,
                     )
                 }
@@ -555,7 +588,7 @@ private fun formatRelativeTime(instant: Instant): String {
 
 @Composable
 private fun WorkspaceHeaderSection(
-    onCreateWorkspace: () -> Unit,
+    onOpenProfiles: () -> Unit,
     onOpenFolder: () -> Unit,
     modifier: Modifier = Modifier,
     headerStatus: ProjectsHeaderStatusPresentation? = null,
@@ -578,7 +611,7 @@ private fun WorkspaceHeaderSection(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Open a workspace or create a new one",
+                text = "Choose a workflow to see its workspaces",
                 fontSize = SetupTokens.TextBody,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -613,47 +646,101 @@ private fun WorkspaceHeaderSection(
         }
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.SmallMedium),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
             verticalArrangement = Arrangement.spacedBy(Spacing.Small),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             GlassSecondaryButton(onClick = onOpenFolder) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                ) {
-                    Icon(
-                        painter = AppIcons.FolderOpenPainterResource(),
-                        contentDescription = null,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                    Text("Open Workspace", fontSize = SetupTokens.TextBody)
-                    Text(
-                        text = "Ctrl+O",
-                        fontSize = SetupTokens.TextMetadata,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text("Open Workspace", fontSize = SetupTokens.TextBody)
             }
 
-            GlassPrimaryButton(onClick = onCreateWorkspace) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                ) {
-                    Icon(
-                        painter = AppIcons.AddPainterResource(),
-                        contentDescription = null,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                    Text("New Workspace", fontSize = SetupTokens.TextBody)
-                    Text(
-                        text = "Ctrl+N",
-                        fontSize = SetupTokens.TextMetadata,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            GlassSecondaryButton(onClick = onOpenProfiles) {
+                Text("Profiles", fontSize = SetupTokens.TextBody)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceAreaCards(
+    area: WorkspaceWorkflowKind,
+    onSelect: (WorkspaceWorkflowKind) -> Unit,
+    onCreateModding: () -> Unit,
+    onCreatePorting: () -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+        maxItemsInEachRow = 2,
+    ) {
+        WorkspaceAreaCard(
+            title = "ROM Modding",
+            description = "Customize stock firmware for its original device.",
+            createLabel = "Mod a ROM",
+            selected = area == WorkspaceWorkflowKind.ROM_MODDING,
+            onSelect = { onSelect(WorkspaceWorkflowKind.ROM_MODDING) },
+            onCreate = {
+                onSelect(WorkspaceWorkflowKind.ROM_MODDING)
+                onCreateModding()
+            },
+            modifier = Modifier.widthIn(min = GlassDimens.OverviewTargetCardWidth).weight(1f),
+        )
+        WorkspaceAreaCard(
+            title = "ROM Porting",
+            description = "Adapt donor firmware for a different target device.",
+            createLabel = "Port a ROM",
+            selected = area == WorkspaceWorkflowKind.ROM_PORTING,
+            onSelect = { onSelect(WorkspaceWorkflowKind.ROM_PORTING) },
+            onCreate = {
+                onSelect(WorkspaceWorkflowKind.ROM_PORTING)
+                onCreatePorting()
+            },
+            modifier = Modifier.widthIn(min = GlassDimens.OverviewTargetCardWidth).weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun WorkspaceAreaCard(
+    title: String,
+    description: String,
+    createLabel: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onCreate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassCard(
+        modifier = modifier.selectable(selected = selected, onClick = onSelect),
+        contentPadding = Spacing.Medium,
+        tint = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = AlphaTokens.Glow)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(Spacing.ExtraSmall),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (selected) {
+                    GlassPrimaryButton(onClick = onCreate) { Text(createLabel) }
+                } else {
+                    GlassSecondaryButton(onClick = onCreate) { Text(createLabel) }
                 }
             }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -669,7 +756,7 @@ private fun WorkspaceSearchSection(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -692,20 +779,27 @@ private fun WorkspaceSearchSection(
         }
 
         Box(
-            modifier = Modifier.widthIn(max = ComponentSize.CommandPaletteMaxWidth),
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd,
         ) {
-            GlassTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                placeholder = "Search workspaces... (Ctrl+F)",
-                leading = TextFieldLeadingSlot.Icon(AppIcons.Search),
-                trailing = if (searchQuery.isNotBlank()) {
-                    TextFieldTrailingSlot.Clear(onClear = { onSearchQueryChange("") })
-                } else {
-                    TextFieldTrailingSlot.None
-                },
-                focusRequester = searchFocusRequester,
-            )
+            Box(
+                modifier = Modifier
+                    .widthIn(max = ComponentSize.CommandPaletteMaxWidth)
+                    .fillMaxWidth(),
+            ) {
+                GlassTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    placeholder = "Search workspaces... (Ctrl+F)",
+                    leading = TextFieldLeadingSlot.Icon(AppIcons.Search),
+                    trailing = if (searchQuery.isNotBlank()) {
+                        TextFieldTrailingSlot.Clear(onClear = { onSearchQueryChange("") })
+                    } else {
+                        TextFieldTrailingSlot.None
+                    },
+                    focusRequester = searchFocusRequester,
+                )
+            }
         }
     }
 }

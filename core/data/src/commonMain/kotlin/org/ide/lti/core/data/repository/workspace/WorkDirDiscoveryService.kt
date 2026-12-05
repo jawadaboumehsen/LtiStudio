@@ -72,6 +72,8 @@ class WorkDirDiscoveryService(
                                     // A workspace bound to itself owns its device; its id is not a device name.
                                     targetDisplayName = manifest.targetBinding.profileId
                                         .takeIf { it != manifest.id },
+                                    workflowKind = manifest.workflowKind,
+                                    profileRef = manifest.profileRef,
                                 ),
                             )
                         } catch (_: Exception) {

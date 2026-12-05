@@ -140,11 +140,17 @@ object ModCheck {
             ?: files.requireFile(key, op.destination.relativePath)
             ?: files.preimage(key, op.expectedSha256, op.destination.relativePath).also { files.put(key, Entry.Opaque) }
 
-        is Operation.Delete -> files.requireFile(key, op.target.relativePath)
-            ?: files.put(key, Entry.Deleted).let { null }
+        is Operation.Delete -> files.requireEntry(key, op.target.relativePath)
+            ?: files.putDeleted(key).let { null }
 
         is Operation.PropertyPatch -> files.requireFile(key, op.target.relativePath)
-            ?: files.edit(key) { FileEdits.propertyPatch(it, op.key, value(mod, op.value)) }
+            ?: files.edit(key) {
+                if (op.remove) {
+                    FileEdits.propertyDelete(it, op.key)
+                } else {
+                    FileEdits.propertyPatch(it, op.key, value(mod, op.value))
+                }
+            }
 
         is Operation.TextPatch -> files.requireFile(key, op.target.relativePath)
             ?: files.edit(key) { text ->
@@ -158,6 +164,13 @@ object ModCheck {
                     op.target.relativePath,
                 )
             }
+
+        is Operation.BinaryPatch -> files.requireFile(key, op.target.relativePath)
+            ?: if (op.expectedSha256.isNotEmpty()) {
+                files.preimage(key, op.expectedSha256, op.target.relativePath)
+            } else {
+                null
+            } ?: files.editBinary(key, op.findHex, op.replaceHex, op.replaceAll, op.target.relativePath)
 
         else -> null
     }
@@ -178,10 +191,12 @@ object ModCheck {
         is Operation.Delete -> op.target
         is Operation.PropertyPatch -> op.target
         is Operation.TextPatch -> op.target
+        is Operation.BinaryPatch -> op.target
         is Operation.ApkJarPatch -> op.target
     }
 
-    private fun inPlace(op: Operation) = op is Operation.PropertyPatch || op is Operation.TextPatch
+    private fun inPlace(op: Operation) =
+        op is Operation.PropertyPatch || op is Operation.TextPatch || op is Operation.BinaryPatch
 
     /** A value a plan sets: a literal, or a setting's default (what a first build uses); a fact stands as a name. */
     private fun value(mod: PluginPlanTemplate, ref: ValueRef): String = when (ref) {
@@ -221,6 +236,7 @@ object ModCheck {
     /** What an earlier operation left at a path: its text, a file whose content is not known, or nothing. */
     private sealed interface Entry {
         data class Text(val content: String) : Entry
+        data class Binary(val bytes: ByteArray) : Entry
         data object Opaque : Entry
         data object Deleted : Entry
     }
@@ -273,26 +289,79 @@ object ModCheck {
             entries[key] = entry
         }
 
-        private fun exists(key: String): Boolean = when (entries[key]) {
-            is Entry.Text, Entry.Opaque -> true
-            Entry.Deleted -> false
-            null -> files.getValue(key).isFile
+        fun putDeleted(key: String) {
+            val prefix = "$key/"
+            entries.keys.filter { it.startsWith(prefix) }.forEach { entries[it] = Entry.Deleted }
+            entries[key] = Entry.Deleted
+        }
+
+        private fun isDeletedByAncestor(key: String): Boolean {
+            if (entries[key] == Entry.Deleted) return true
+            val partition = key.substringBefore(':')
+            var rel = key.substringAfter(':', "")
+            var resolved: Boolean? = null
+            while ('/' in rel && resolved == null) {
+                rel = rel.substringBeforeLast('/')
+                when (entries["$partition:$rel"]) {
+                    Entry.Deleted -> resolved = true
+                    null -> Unit
+                    else -> resolved = false
+                }
+            }
+            return resolved == true
+        }
+
+        private fun exists(key: String, allowDirectory: Boolean = false): Boolean {
+            if (isDeletedByAncestor(key)) return false
+            return when (entries[key]) {
+                is Entry.Text, is Entry.Binary, Entry.Opaque -> true
+                Entry.Deleted -> false
+                null -> files.getValue(key).let { f -> if (allowDirectory) f.exists() else f.isFile }
+            }
         }
 
         fun requireFile(key: String, relative: String): String? =
             if (exists(key)) null else "${FileMutationCodes.TARGET_MISSING}: file '$relative' is not in the tree"
 
+        fun requireEntry(key: String, relative: String): String? = if (exists(key, allowDirectory = true)) {
+            null
+        } else {
+            "${FileMutationCodes.TARGET_MISSING}: file '$relative' is not in the tree"
+        }
+
         /** The file's text now, or null when an earlier operation left content that is not known. */
         private fun text(key: String): String? = when (val entry = entries[key]) {
             is Entry.Text -> entry.content
+            is Entry.Binary -> entry.bytes.decodeToString()
             Entry.Opaque, Entry.Deleted -> null
             null -> files.getValue(key).readText()
         }
 
         fun sha256(key: String): String? = when (val entry = entries[key]) {
             is Entry.Text -> hash(entry.content.toByteArray())
+            is Entry.Binary -> hash(entry.bytes)
             Entry.Opaque, Entry.Deleted -> null
             null -> files.getValue(key).inputStream().use { hash(it.readBytes()) }
+        }
+
+        fun editBinary(
+            key: String,
+            findHex: String,
+            replaceHex: String,
+            replaceAll: Boolean,
+            relative: String,
+        ): String? {
+            val current = when (val entry = entries[key]) {
+                is Entry.Binary -> entry.bytes
+                is Entry.Text -> entry.content.toByteArray()
+                Entry.Opaque, Entry.Deleted ->
+                    return "${EditCheck.NOT_CHECKED}: an earlier copy left this file; its contents are not read"
+                null -> files.getValue(key).readBytes()
+            }
+            return when (val result = FileEdits.binaryPatch(current, findHex, replaceHex, replaceAll, relative)) {
+                is FileEdits.BinaryEditResult.Changed -> null.also { entries[key] = Entry.Binary(result.bytes) }
+                is FileEdits.BinaryEditResult.Failed -> "${result.code}: ${result.message}"
+            }
         }
 
         fun preimage(key: String, expected: String, relative: String): String? {

@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import org.ide.lti.core.designsystem.component.actions.GlassButton
 import org.ide.lti.core.designsystem.component.actions.GlassButtonVariant
@@ -32,6 +35,8 @@ import org.ide.lti.core.designsystem.theme.FontSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.ideFontFamily
 import org.ide.lti.core.domain.plugin.InstalledRecord
+import org.ide.lti.core.domain.plugin.PluginCompatibilityGroups
+import org.ide.lti.core.domain.plugin.compatibilitySummary
 import org.ide.lti.core.domain.plugin.key
 import org.ide.lti.core.model.workspace.CustomizationSettings
 import org.ide.lti.core.model.workspace.PluginLockfileEntry
@@ -44,7 +49,20 @@ internal fun PatchCatalog(
     onOpenPlugins: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    val activePins = settings.enabledPackages.mapNotNull(settings::lockedEntry).associateBy { it.packageKey }
+    val activePins = remember(settings.enabledPackages, settings.lockfile) {
+        settings.enabledPackages.mapNotNull(settings::lockedEntry).associateBy { it.packageKey }
+    }
+    val records = remember(facts.installed, facts.installedVersions, activePins) {
+        facts.installed.associateWith { newest ->
+            val pin = activePins[newest.key]
+            if (pin == null) newest else facts.installedVersions.firstOrNull { it.matches(pin) }
+        }
+    }
+    val groups = remember(records, facts.compatibilityTargets) {
+        PluginCompatibilityGroups(facts.compatibilityTargets).group(records.keys.toList()) {
+            records[it]?.compatibility
+        }
+    }
     IdeSectionCard(
         modifier = Modifier.testTag("PatchCatalog"),
         title = "Installed plugins",
@@ -75,8 +93,17 @@ internal fun PatchCatalog(
                 fontSize = FontSize.Micro,
             )
         }
-        facts.installed.forEach { newest ->
-            CatalogPluginRow(newest, activePins[newest.key], settings, facts, onToggle)
+        groups.forEach { (group, packages) ->
+            Text(
+                text = group.label,
+                fontSize = FontSize.BodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.Small).semantics { heading() },
+            )
+            packages.forEach { newest ->
+                CatalogPluginRow(newest, records[newest], activePins[newest.key], settings, facts, onToggle)
+            }
         }
     }
 }
@@ -84,12 +111,12 @@ internal fun PatchCatalog(
 @Composable
 private fun CatalogPluginRow(
     newest: InstalledRecord,
+    record: InstalledRecord?,
     pin: PluginLockfileEntry?,
     settings: CustomizationSettings,
     facts: PatchFacts,
     onToggle: (String) -> Unit,
 ) {
-    val record = if (pin == null) newest else facts.installedVersions.firstOrNull { it.matches(pin) }
     val enabled = pin != null || newest.key in settings.enabledPackages
     val incompatibility = facts.incompatible[newest.key]
     Row(
@@ -107,6 +134,9 @@ private fun CatalogPluginRow(
             )
             if (record != null) {
                 record.summary.takeIf { it.isNotBlank() }?.let { IdeHintText(it, fontSize = FontSize.Micro) }
+                if (record.compatibility.orEmpty().any { it.firmwares.isNotEmpty() }) {
+                    IdeHintText(record.compatibilitySummary(), fontSize = FontSize.Micro)
+                }
                 incompatibility?.let { PatchProblem("This plugin $it") }
                 IdeHintText(
                     "v${record.identity.version} by ${record.identity.publisher}" +

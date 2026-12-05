@@ -35,6 +35,7 @@ import org.ide.lti.core.designsystem.theme.ComponentSize
 import org.ide.lti.core.designsystem.theme.Spacing
 import org.ide.lti.core.designsystem.theme.codeFontFamily
 import org.ide.lti.core.domain.plugin.InstalledRecord
+import org.ide.lti.core.domain.plugin.compatibilitySummary
 import org.ide.lti.core.domain.plugin.key
 
 @Composable
@@ -65,6 +66,16 @@ internal fun PluginDetailsDialog(record: InstalledRecord, references: List<Strin
                             DetailRow("Package ID", record.identity.id)
                             DetailRow("Version", record.identity.version)
                             DetailRow("Content Digest", record.identity.contentDigest)
+                        }
+                    }
+
+                    item {
+                        DetailSection(title = "Supported firmware") {
+                            Text(
+                                text = record.compatibilitySummary(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
 

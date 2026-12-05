@@ -9,6 +9,7 @@
  */
 package org.ide.lti.core.data.di
 
+import org.ide.lti.core.data.repository.profile.RomProfileRepositoryImpl
 import org.ide.lti.core.data.repository.setup.ToolchainSelectionRepositoryImpl
 import org.ide.lti.core.data.repository.setup.ToolchainSetupRepositoryImpl
 import org.ide.lti.core.data.repository.snapshot.SnapshotRepositoryImpl
@@ -20,6 +21,7 @@ import org.ide.lti.core.data.repository.workspace.WorkspaceRepositoryImpl
 import org.ide.lti.core.data.utils.NetworkMonitor
 import org.ide.lti.core.data.utils.TimeZoneMonitor
 import org.ide.lti.core.datastore.di.DatastoreModule
+import org.ide.lti.core.domain.repository.profile.RomProfileRepository
 import org.ide.lti.core.domain.repository.setup.ToolchainSelectionRepository
 import org.ide.lti.core.domain.repository.setup.ToolchainSetupRepository
 import org.ide.lti.core.domain.repository.snapshot.SnapshotRepository
@@ -50,6 +52,7 @@ val DataModule = module {
         )
     }
     singleOf(::TargetRepositoryImpl) { bind<TargetRepository>() }
+    single<RomProfileRepository> { RomProfileRepositoryImpl(dataSource = get()) }
     single<WorkspaceDeviceRepository> { WorkspaceFolderDeviceRepository(workspaces = get(), files = get()) }
     single<ToolchainSelectionRepository> { ToolchainSelectionRepositoryImpl(preferencesDataSource = get()) }
     single<ToolchainSetupRepository> {

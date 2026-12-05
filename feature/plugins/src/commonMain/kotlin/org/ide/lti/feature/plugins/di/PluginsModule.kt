@@ -25,6 +25,7 @@ val pluginsModule = module {
             workspaceUsage = getOrNull(),
             modUpdates = getOrNull(),
             dropCoordinator = getOrNull(),
+            targetRepository = getOrNull(),
         )
     }
 }

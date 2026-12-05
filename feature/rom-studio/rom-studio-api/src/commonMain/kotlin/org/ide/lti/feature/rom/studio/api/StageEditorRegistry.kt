@@ -9,6 +9,7 @@
  */
 package org.ide.lti.feature.rom.studio.api
 
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 
 /**
@@ -18,6 +19,7 @@ import org.ide.lti.core.model.run.StageId
 interface StageEditorRegistry {
     fun editorFor(stageId: StageId): StageEditor?
     fun allEditors(): List<StageEditor>
+    fun allEditors(workflowKind: WorkspaceWorkflowKind): List<StageEditor> = allEditors()
 }
 
 fun StageEditorRegistry.descriptorFor(stageId: StageId): StageDescriptor? =
@@ -25,6 +27,9 @@ fun StageEditorRegistry.descriptorFor(stageId: StageId): StageDescriptor? =
 
 fun StageEditorRegistry.allDescriptors(): List<StageDescriptor> =
     allEditors().map { it.descriptor }
+
+fun StageEditorRegistry.allDescriptors(workflowKind: WorkspaceWorkflowKind): List<StageDescriptor> =
+    allEditors(workflowKind).map { it.descriptor }
 
 fun StageEditorRegistry.owningStage(subobjectId: StudioSubobjectId): StageDescriptor? =
     allDescriptors().firstOrNull { it.subobject(subobjectId) != null }

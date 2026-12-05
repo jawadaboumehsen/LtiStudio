@@ -20,6 +20,8 @@ import org.ide.lti.core.data.plugin.InstalledPluginCatalog
 import org.ide.lti.core.data.plugin.InstalledPluginRepository
 import org.ide.lti.core.data.plugin.PluginIndexAdapter
 import org.ide.lti.core.data.plugin.author.AuthorTaskProcessAdapter
+import org.ide.lti.core.data.porting.LocalFirmwareTreeInspector
+import org.ide.lti.core.data.porting.LocalPortAssemblyExecutor
 import org.ide.lti.core.data.remote.EnvironmentReadinessAdapter
 import org.ide.lti.core.data.remote.RemoteWorkspaceProvisioner
 import org.ide.lti.core.data.remote.ResourceVendoredFileAdapter
@@ -41,6 +43,8 @@ import org.ide.lti.core.domain.plugin.AuthorProjectTrustPort
 import org.ide.lti.core.domain.plugin.MarketplaceIndexPort
 import org.ide.lti.core.domain.plugin.PluginCatalogPort
 import org.ide.lti.core.domain.plugin.PluginInstallPort
+import org.ide.lti.core.domain.porting.FirmwareTreeInspectorPort
+import org.ide.lti.core.domain.porting.PortAssemblyExecutorPort
 import org.ide.lti.core.domain.ports.AppEnvironmentPort
 import org.ide.lti.core.domain.ports.EnvironmentReadinessPort
 import org.ide.lti.core.domain.ports.PipelineExecutionPort
@@ -85,7 +89,15 @@ import org.koin.dsl.module
 
 internal actual val platformRepositoryModule =
     module {
-        singleOf(::DesktopFileSystemRepository) { bind<FileSystemRepository>() }
+        single<FileSystemRepository> { DesktopFileSystemRepository() }
+        single<FirmwareTreeInspectorPort> {
+            val setup = getOrNull<ToolchainProvisioningService>()
+            LocalFirmwareTreeInspector { setup?.state?.value?.activeDistro }
+        }
+        single<PortAssemblyExecutorPort> {
+            val setup = getOrNull<ToolchainProvisioningService>()
+            LocalPortAssemblyExecutor { setup?.state?.value?.activeDistro }
+        }
         singleOf(::ConnectedDeviceRepositoryImpl) { bind<ConnectedDeviceRepository>() }
         // Explicit lambdas: `singleOf` resolves every constructor parameter through Koin, including
         single<EnvironmentReadinessPort> {
@@ -197,7 +209,15 @@ internal actual val platformRepositoryModule =
         single { PhoneProbe(runner = get()) }
         single { SizeAdvisor(runner = get()) }
         single { CompressionGoal(advisor = get(), boot = get(), settings = get(), runner = get()) }
-        single { Preflight(runner = get(), settings = get(), host = getOrNull(), catalog = getOrNull()) }
+        single {
+            Preflight(
+                runner = get(),
+                settings = get(),
+                host = getOrNull(),
+                catalog = getOrNull(),
+                workspaces = getOrNull(),
+            )
+        }
         single { ModUpdates(catalog = get(), usage = get(), preflight = getOrNull()) }
         single<BuildProfileStore> { FileBuildProfileStore() }
         single { BuildProfiles(store = get(), settings = get()) }

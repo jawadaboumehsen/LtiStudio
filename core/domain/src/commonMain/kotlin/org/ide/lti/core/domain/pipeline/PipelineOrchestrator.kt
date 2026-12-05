@@ -41,6 +41,7 @@ import org.ide.lti.core.domain.repository.run.RunRepository
 import org.ide.lti.core.domain.setup.ToolGroupCatalog
 import org.ide.lti.core.domain.tools.ToolStorePort
 import org.ide.lti.core.domain.tools.ToolUsageCoordinator
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
@@ -98,8 +99,11 @@ class PipelineOrchestrator(
     private val appClosing: () -> Boolean = { false },
 ) {
     /** The stages this run executes: all of them, or up to and including [BuildRun.throughStage]. */
-    private fun stagesOf(run: BuildRun?): List<StageDefinition> {
-        val all = registry.executableStages()
+    private fun stagesOf(
+        run: BuildRun?,
+        workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    ): List<StageDefinition> {
+        val all = registry.executableStages(workflowKind)
         val last = run?.throughStage?.let { through -> all.indexOfFirst { it.id == through } } ?: -1
         return if (last >= 0) all.take(last + 1) else all
     }
@@ -217,7 +221,7 @@ class PipelineOrchestrator(
         values[RuntimeKeys.RUN_TIMESTAMP] = now.epochSeconds.toString()
         values[RuntimeKeys.DEVICE_REVISION] = ctx.target.revision.toString()
         val driver = Driver(PREVIEW_ID, PREVIEW_ID, FlowCollector {}, run, values).also { it.baseContext = ctx }
-        val stages = stagesOf(run)
+        val stages = stagesOf(run, ctx.workspace.workflowKind)
         var previousKey = ""
         for ((index, stage) in stages.withIndex()) {
             val key = computeStageCacheKey(driver, stage, previousKey)
@@ -309,7 +313,7 @@ class PipelineOrchestrator(
             check(runRepository.claimDriver(runId, driverInstanceId, now.toEpochMilliseconds())) {
                 "Cannot drive run $runId: lease held by another active driver"
             }
-            val stages = stagesOf(existing)
+            val stages = stagesOf(existing, ctx.workspace.workflowKind)
             val outcomes = buildStageOutcomes(stages, existing?.stages.orEmpty())
             val runtimeValues = initRuntimeValues(existing?.runtimeValues.orEmpty(), ctx.runtimeValues, startedAt)
             if (RuntimeKeys.DISK_FREE_BEFORE !in runtimeValues) {
@@ -378,7 +382,7 @@ class PipelineOrchestrator(
             val wasPaused = latestRun.state == RunState.PAUSED_WAITING_FOR_APP
             val runtimeValues = initRuntimeValues(latestRun.runtimeValues, ctx.runtimeValues, latestRun.startedAt)
 
-            val stages = stagesOf(latestRun)
+            val stages = stagesOf(latestRun, ctx.workspace.workflowKind)
             val outcomes = buildStageOutcomes(stages, latestRun.stages)
 
             val driver =
@@ -1106,7 +1110,10 @@ class PipelineOrchestrator(
         if (stage.id !in WORK_GROUP) return isCacheValid(driver, stage, cacheKey)
         val check = driver.workGroup
             ?: workGroupCheck(driver, stages, index, previousKey).also { driver.workGroup = it }
-        return check.cachedThrough?.let { order(stage.id) <= order(it) } == true
+        val workflowKind = driver.ws.workflowKind
+        return check.cachedThrough?.let { cachedId ->
+            order(stage.id, workflowKind) <= order(cachedId, workflowKind)
+        } == true
     }
 
     /**
@@ -1126,11 +1133,16 @@ class PipelineOrchestrator(
         val recorded = executionPort.readFile(driver.ws, WORK_RECORD)?.trim().orEmpty()
         val leftAfter = StageId.entries.firstOrNull { it.name == recorded.substringBefore(' ') }
         val last = lastWorkEditor(stages, index)
-        val stopsBefore = leftAfter != null && last != null && order(last) < order(leftAfter)
+        val workflowKind = driver.ws.workflowKind
+        val stopsBefore = leftAfter != null &&
+            last != null &&
+            order(last, workflowKind) < order(leftAfter, workflowKind)
         val group = if (leftAfter == null || last == null || stopsBefore) {
             emptyList()
         } else {
-            stages.drop(index).takeWhile { it.id in WORK_GROUP && order(it.id) <= order(leftAfter) }
+            stages.drop(index).takeWhile { stageDef ->
+                stageDef.id in WORK_GROUP && order(stageDef.id, workflowKind) <= order(leftAfter, workflowKind)
+            }
         }
         val stale = staleStage(driver, group, previousKey)
         val unchanged = group.isNotEmpty() && stale == null &&
@@ -1169,7 +1181,8 @@ class PipelineOrchestrator(
         return null
     }
 
-    private fun order(id: StageId): Int = registry.executableStages().indexOfFirst { it.id == id }
+    private fun order(id: StageId, workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING): Int =
+        registry.executableStages(workflowKind).indexOfFirst { it.id == id }
 
     /** After the last stage of this run that edits work/, what it left there (read back by [workGroupCheck]). */
     private suspend fun recordWorkTree(driver: Driver, stages: List<StageDefinition>, index: Int) {
@@ -1238,7 +1251,7 @@ class PipelineOrchestrator(
         val ctx = driver.context()
         val executedStages = driver.run.stages.map { it.stageId }.toSet()
         artifactCollector.writeRecord(ctx, driver.run.id, executedStages)
-        val plannedStages = stagesOf(driver.run).map { it.id }
+        val plannedStages = stagesOf(driver.run, driver.ws.workflowKind).map { it.id }
         val baseArtifacts = artifactCollector.collectArtifacts(ctx, plannedStages)
         val endedAt = clock.now()
         val provenanceArtifact = artifactCollector.writeProvenance(
@@ -1343,7 +1356,7 @@ class PipelineOrchestrator(
      * skip them and build on a tree without their changes. An empty record never matches a key.
      */
     private suspend fun invalidateLaterStages(driver: Driver, stage: StageDefinition) {
-        val all = registry.executableStages()
+        val all = registry.executableStages(driver.ws.workflowKind)
         all.drop(all.indexOfFirst { it.id == stage.id } + 1).forEach { later -> clearCache(driver, later) }
     }
 
@@ -1386,7 +1399,13 @@ class PipelineOrchestrator(
 private const val KEY_SHOWN = 12
 
 /** Stages that edit work/ and run together from Assemble (see `workGroupCheck`). */
-private val WORK_GROUP = setOf(StageId.WORK_TREE_ASSEMBLY, StageId.DEBLOAT, StageId.MODULE_APPLICATION)
+private val WORK_GROUP = setOf(
+    StageId.WORK_TREE_ASSEMBLY,
+    StageId.DEBLOAT,
+    StageId.MODULE_APPLICATION,
+    StageId.PORT_ADAPT,
+    StageId.PORT_VALIDATE,
+)
 
 /** Every stage that edits work/: the group, and Build (it replaces its `ro.lti.*` lines, adds fstab lines once). */
 private val WORK_EDITORS = WORK_GROUP + StageId.BUILD_FLASHABLE_ZIP

@@ -12,13 +12,26 @@ package org.ide.lti.feature.workspace.creation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import androidx.savedstate.read
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.workspace.Workspace
 
 const val CREATE_WORKSPACE_ROUTE = "workspace/create"
+private const val MODE_ARG = "mode"
+private const val CREATE_WORKSPACE_ROUTE_PATTERN = "$CREATE_WORKSPACE_ROUTE?$MODE_ARG={$MODE_ARG}"
+
+fun NavController.navigateToCreateWorkspace(
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    navOptions: NavOptions? = null,
+) {
+    navigate("$CREATE_WORKSPACE_ROUTE?$MODE_ARG=${workflowKind.name}", navOptions)
+}
 
 fun NavController.navigateToCreateWorkspace(navOptions: NavOptions? = null) {
-    navigate(CREATE_WORKSPACE_ROUTE, navOptions)
+    navigateToCreateWorkspace(WorkspaceWorkflowKind.ROM_MODDING, navOptions)
 }
 
 fun NavGraphBuilder.createWorkspaceScreen(
@@ -27,8 +40,21 @@ fun NavGraphBuilder.createWorkspaceScreen(
     onNavigateToSetup: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
 ) {
-    composable(route = CREATE_WORKSPACE_ROUTE) {
+    composable(
+        route = CREATE_WORKSPACE_ROUTE_PATTERN,
+        arguments = listOf(
+            navArgument(MODE_ARG) {
+                type = NavType.StringType
+                defaultValue = WorkspaceWorkflowKind.ROM_MODDING.name
+            },
+        ),
+    ) { backStackEntry ->
+        val rawMode = backStackEntry.arguments?.read { getStringOrNull(MODE_ARG) }
+        val initialMode = runCatching {
+            rawMode?.let { WorkspaceWorkflowKind.valueOf(it) }
+        }.getOrNull() ?: WorkspaceWorkflowKind.ROM_MODDING
         CreateWorkspaceScreen(
+            initialWorkflowKind = initialMode,
             onBackClick = onBackClick,
             onWorkspaceCreated = onWorkspaceCreated,
             onNavigateToSetup = onNavigateToSetup ?: onBackClick,

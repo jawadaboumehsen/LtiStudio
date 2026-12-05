@@ -14,6 +14,9 @@ import org.ide.lti.core.domain.pipeline.configuration.Severity
 import org.ide.lti.core.domain.pipeline.configuration.StageSettingsValidator
 import org.ide.lti.core.domain.pipeline.configuration.ValidationError
 import org.ide.lti.core.domain.pipeline.configuration.ValidationReport
+import org.ide.lti.core.model.profile.PortFindingSeverity
+import org.ide.lti.core.model.profile.PortingWorkspaceState
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.BuildRun
 import org.ide.lti.core.model.run.RunState
 import org.ide.lti.core.model.run.StageId
@@ -30,6 +33,11 @@ internal fun recomputeOverviewState(uiState: StudioUiState, device: TargetDevice
             (it.stageId == StageId.FIRMWARE_ACQUISITION || it.fieldPath.startsWith("acquisition"))
     }
     val signed = snapshot?.build?.signing?.signPackage == true
+    val acquiredValid = if (workspace?.workflowKind == WorkspaceWorkflowKind.ROM_PORTING) {
+        workspace.portingState?.latestReport?.packagingAllowed == true
+    } else {
+        snapshot != null && !acquisitionErrors
+    }
     return WorkspaceOverviewMapper.map(
         workspace = workspace,
         targetDevice = device,
@@ -37,7 +45,7 @@ internal fun recomputeOverviewState(uiState: StudioUiState, device: TargetDevice
         validationReport = uiState.validationReport,
         runs = uiState.runs,
         signingVerified = signed && signedBuildOf(uiState.runs, snapshot.id),
-        hasExplicitValidSource = snapshot != null && !acquisitionErrors,
+        hasExplicitValidSource = acquiredValid,
     )
 }
 
@@ -149,6 +157,8 @@ internal fun buildValidation(
     missing: String?,
     snapshot: ConfigurationSnapshot?,
     device: TargetDevice?,
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    portingState: PortingWorkspaceState? = null,
 ): ValidationReport = if (missing != null || snapshot == null || device == null) {
     ValidationReport(
         errors = listOf(
@@ -163,11 +173,67 @@ internal fun buildValidation(
         ),
     )
 } else {
-    // Publish is not part of a build (the build check leaves it out), but its stage still shows its errors.
     val publish = StageSettingsValidator.validatePublish(snapshot.publish).errors.filter {
         it.severity == Severity.ERROR
     }
-    ValidationReport(errors = DeviceConfigReadiness.check(device, snapshot) + publish)
+    val portingErrors = if (workflowKind == WorkspaceWorkflowKind.ROM_PORTING) {
+        portingValidationErrors(portingState)
+    } else {
+        emptyList()
+    }
+    ValidationReport(errors = DeviceConfigReadiness.check(device, snapshot, workflowKind) + portingErrors + publish)
+}
+
+private fun portingValidationErrors(portingState: PortingWorkspaceState?): List<ValidationError> {
+    val report = portingState?.latestReport ?: return listOf(
+        ValidationError(
+            stageId = StageId.PORT_COMPARE_COMPATIBILITY,
+            objectId = "port-compare",
+            fieldPath = "porting.compare",
+            code = "PORT_COMPARE_REQUIRED",
+            severity = Severity.ERROR,
+            message = "Run target & donor compatibility comparison first.",
+        ),
+    )
+    return buildList {
+        if (!report.packagingAllowed) {
+            val firstBlocking = report.findings.firstOrNull { it.severity == PortFindingSeverity.BLOCKING }
+            add(
+                ValidationError(
+                    stageId = StageId.PORT_COMPARE_COMPATIBILITY,
+                    objectId = "port-compare",
+                    fieldPath = "porting.blockers",
+                    code = "PORT_COMPARE_BLOCKED",
+                    severity = Severity.ERROR,
+                    message = firstBlocking?.title ?: "Compatibility check has blockers.",
+                ),
+            )
+        }
+        if (portingState.approvedPartitionPlan.isEmpty()) {
+            add(
+                ValidationError(
+                    stageId = StageId.PORT_REVIEW_PARTITION_PLAN,
+                    objectId = "port-partitions",
+                    fieldPath = "porting.partitionPlan",
+                    code = "PORT_PLAN_UNAPPROVED",
+                    severity = Severity.ERROR,
+                    message = "Approve the partition plan before running adaptations.",
+                ),
+            )
+        }
+        if (portingState.assembledTreeDigest.isNullOrBlank()) {
+            add(
+                ValidationError(
+                    stageId = StageId.PORT_ADAPT,
+                    objectId = "port-adapt",
+                    fieldPath = "porting.adapt",
+                    code = "PORT_ADAPT_REQUIRED",
+                    severity = Severity.ERROR,
+                    message = "Assemble and adapt the porting work tree before validation.",
+                ),
+            )
+        }
+    }
 }
 
 private fun uninitializedTargetContext(): TargetContextUi = TargetContextUi(

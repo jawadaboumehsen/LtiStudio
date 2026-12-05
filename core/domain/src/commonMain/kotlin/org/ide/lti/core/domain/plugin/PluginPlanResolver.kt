@@ -96,7 +96,19 @@ object PluginPlanResolver {
         private fun checkCompatibility() {
             val device = input.targetFacts[DEVICE_CODENAME].orEmpty()
             val firmware = input.targetFacts[FIRMWARE_VERSION].orEmpty()
-            incompatibility(input.template, device, firmware)?.let {
+            val brand = input.targetFacts["device.brand"].orEmpty()
+            val androidVersion = input.targetFacts["android.version"].orEmpty()
+            val ssi = input.targetFacts["target.ssi"].orEmpty()
+            val platform = input.targetFacts["target.platform"].orEmpty()
+            incompatibility(
+                template = input.template,
+                device = device,
+                firmware = firmware,
+                brand = brand,
+                androidVersion = androidVersion,
+                ssi = ssi,
+                platform = platform,
+            )?.let {
                 error(input.template.id, "compatibility", INCOMPATIBLE_TARGET, "'${input.template.id}' $it")
             }
         }
@@ -218,7 +230,8 @@ object PluginPlanResolver {
                 id = op.id,
                 target = op.target,
                 key = op.key,
-                value = bindValueRef(op.value, op.id),
+                value = if (op.remove) "" else bindValueRef(op.value, op.id),
+                remove = op.remove,
             )
             is Operation.TextPatch -> ConcreteOperation.TextPatch(
                 id = op.id,
@@ -226,6 +239,14 @@ object PluginPlanResolver {
                 context = op.context,
                 replacement = bindValueRef(op.replacement, op.id),
                 expectedSha256 = op.expectedSha256,
+            )
+            is Operation.BinaryPatch -> ConcreteOperation.BinaryPatch(
+                id = op.id,
+                target = op.target,
+                findHex = op.findHex,
+                replaceHex = op.replaceHex,
+                expectedSha256 = op.expectedSha256,
+                replaceAll = op.replaceAll,
             )
             is Operation.ApkJarPatch -> ConcreteOperation.ApkJarPatch(
                 id = op.id,
@@ -264,13 +285,101 @@ object PluginPlanResolver {
  * Why [template] cannot be used on [device] (codename) with [firmware] (version), as "is made for …, not …", or
  * null when it can. A plan that names no compatible device fits any.
  */
-fun incompatibility(template: PluginPlanTemplate, device: String, firmware: String): String? {
-    val supported = template.compatibility
-    val fits = supported.isEmpty() ||
-        supported.any { it.device == device && (it.firmwares.isEmpty() || firmware in it.firmwares) }
-    if (fits) return null
-    val made = supported.joinToString("; ") { c ->
-        c.device + c.firmwares.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")").orEmpty()
+fun incompatibility(
+    template: PluginPlanTemplate,
+    device: String,
+    firmware: String,
+    brand: String = "",
+    androidVersion: String = "",
+    ssi: String = "",
+    platform: String = "",
+): String? {
+    val resolvedBrand = brand.ifBlank { inferBrand(device) }
+    val resolvedAndroid = androidVersion.ifBlank { inferAndroidVersion(device, firmware) }
+    val resolvedPlatform = platform.ifBlank { inferPlatform(device) }
+    val resolvedSsi = ssi.ifBlank { inferSsi(device) }
+    val fitsLegacy = template.compatibility.any {
+        it.device == device && (it.firmwares.isEmpty() || firmware in it.firmwares)
     }
-    return "is made for $made, not $device ($firmware)"
+
+    val specs = template.targets
+    return if (specs.isNotEmpty()) {
+        val fitsSpec = specs.any { spec ->
+            matchesSpec(
+                spec = spec,
+                device = device,
+                firmware = firmware,
+                brand = resolvedBrand,
+                androidVersion = resolvedAndroid,
+                ssi = resolvedSsi,
+                platform = resolvedPlatform,
+            )
+        }
+        if (fitsSpec || fitsLegacy) {
+            null
+        } else {
+            val made = formatTargetSummary(specs, template.compatibility)
+            "is made for $made, not $device ($firmware)"
+        }
+    } else {
+        val supported = template.compatibility
+        val fits = supported.isEmpty() || fitsLegacy
+        if (fits) {
+            null
+        } else {
+            val made = supported.joinToString("; ") { c ->
+                c.device + c.firmwares.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")").orEmpty()
+            }
+            "is made for $made, not $device ($firmware)"
+        }
+    }
+}
+
+private fun matchesSpec(
+    spec: org.ide.lti.core.model.plugin.TargetSpec,
+    device: String,
+    firmware: String,
+    brand: String,
+    androidVersion: String,
+    ssi: String,
+    platform: String,
+): Boolean {
+    val brandOk = brand.isEmpty() || spec.brand.equals(brand, ignoreCase = true)
+    val androidOk = spec.androidVersion.isEmpty() || androidVersion.isEmpty() || spec.androidVersion == androidVersion
+    val ssiOk = spec.ssi.isEmpty() || ssi.isEmpty() || spec.ssi.equals(ssi, ignoreCase = true)
+    val scopeOk = when (spec.scope) {
+        org.ide.lti.core.model.plugin.ModScope.GENERAL -> true
+        org.ide.lti.core.model.plugin.ModScope.PLATFORM -> {
+            val normalizedTarget = platform.lowercase().replace(" ", "").replace("_", "").replace("-", "")
+            val normalizedSpec = spec.platform.lowercase().replace(" ", "").replace("_", "").replace("-", "")
+            normalizedTarget.isNotEmpty() && normalizedSpec in normalizedTarget
+        }
+        org.ide.lti.core.model.plugin.ModScope.DEVICE ->
+            spec.device == device && (spec.firmwares.isEmpty() || firmware in spec.firmwares)
+    }
+    return brandOk && androidOk && ssiOk && scopeOk
+}
+
+private fun inferBrand(device: String): String = when (device) {
+    "PQ84P01", "NX769J" -> "redmagic"
+    "p3s", "r9s", "o1s", "t2s", "r0s", "g0s", "b0s", "b0q", "pa2q", "a54x", "a56x", "a73xq" -> "samsung"
+    else -> ""
+}
+
+private fun inferAndroidVersion(device: String, firmware: String): String = when {
+    firmware == "G990EXXSOHZH4" -> "16"
+    firmware == "G998BXXSJHZC2" -> "15"
+    device == "PQ84P01" && firmware.startsWith("REDMAGICOS10.") -> "15"
+    else -> ""
+}
+
+private fun inferPlatform(device: String): String = when (device) {
+    "p3s", "r9s", "o1s", "t2s" -> "exynos2100"
+    else -> ""
+}
+
+private fun inferSsi(device: String): String = when (device) {
+    "p3s", "r9s", "o1s", "t2s", "r0s", "g0s", "b0s" -> "essi"
+    "b0q", "r9q", "pa2q", "a73xq" -> "qssi"
+    else -> ""
 }

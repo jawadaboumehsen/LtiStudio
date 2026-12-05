@@ -10,6 +10,8 @@
 package org.ide.lti.core.model.workspace
 
 import kotlinx.serialization.Serializable
+import org.ide.lti.core.model.profile.ProfileRevisionRef
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.target.TargetBinding
 
 /**
@@ -24,4 +26,6 @@ data class WorkspaceManifest(
     val targetBinding: TargetBinding,
     val createdAt: String,
     val appVersion: String,
+    val workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+    val profileRef: ProfileRevisionRef? = null,
 )

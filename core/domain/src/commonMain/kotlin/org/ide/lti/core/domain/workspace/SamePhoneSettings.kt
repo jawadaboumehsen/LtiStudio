@@ -22,23 +22,40 @@ import org.ide.lti.core.model.workspace.Workspace
  * stock trees).
  */
 class SamePhoneSettings(private val workspaces: WorkspaceRepository, private val settings: WorkspaceSettingsStore) {
-    /** The other workspaces whose device has [workspaceId]'s codename. */
+    /** Other workspaces with the same workflow and device codename. */
     suspend fun others(workspaceId: String): List<Workspace> {
-        val codename = runCatchingCancellable {
-            settings.device(
-                workspaceId,
-            )?.codename
-        }.getOrNull() ?: return emptyList()
-        return workspaces.getWorkspaces().first().filter { ws ->
-            ws.id != workspaceId && runCatchingCancellable { settings.device(ws.id)?.codename }.getOrNull() == codename
+        val current = workspaces.getWorkspace(workspaceId)
+        val codename = if (current != null) deviceCodename(workspaceId) else null
+        return if (current == null || codename == null) {
+            emptyList()
+        } else {
+            workspaces.getWorkspaces().first().filter { ws ->
+                ws.id != workspaceId && ws.workflowKind == current.workflowKind && deviceCodename(ws.id) == codename
+            }
         }
     }
 
-    /** Copies [from]'s settings into [to] (see the class); fails when [from] has none. */
-    suspend fun carry(from: String, to: String): Result<ConfigurationSnapshot> {
-        val source = settings.current(from) ?: return Result.failure(IllegalStateException("$from has no settings"))
-        return settings.update(to) { mine -> carried(source, mine) }
+    /** Copies settings only between distinct workspaces for the same device and workflow. */
+    suspend fun carry(from: String, to: String): Result<ConfigurationSnapshot> = runCatchingCancellable {
+        val sourceWorkspace = checkNotNull(workspaces.getWorkspace(from)) { "Source workspace no longer exists." }
+        val destinationWorkspace =
+            checkNotNull(workspaces.getWorkspace(to)) {
+                "Destination workspace no longer exists."
+            }
+        require(from != to) { "Choose a different source workspace." }
+        require(sourceWorkspace.workflowKind == destinationWorkspace.workflowKind) {
+            "Settings can only be copied between workspaces of the same workflow."
+        }
+        val codename = deviceCodename(from)
+        require(codename != null && codename == deviceCodename(to)) {
+            "Settings can only be copied between workspaces for the same device."
+        }
+        val source = checkNotNull(settings.current(from)) { "$from has no settings" }
+        settings.update(to) { mine -> carried(source, mine) }.getOrThrow()
     }
+
+    private suspend fun deviceCodename(workspaceId: String): String? =
+        runCatchingCancellable { settings.device(workspaceId)?.codename }.getOrNull()?.takeIf { it.isNotBlank() }
 
     companion object {
         /** [mine] with [source]'s phone settings, without what belongs to [source]'s firmware. */

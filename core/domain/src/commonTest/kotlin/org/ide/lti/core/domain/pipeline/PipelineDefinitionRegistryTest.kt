@@ -20,13 +20,13 @@ import kotlin.test.assertTrue
 class PipelineDefinitionRegistryTest {
 
     @Test
-    fun `each of the 8 IDs encodes to its exact name string`() {
+    fun `each of the 12 IDs encodes to its exact name string`() {
         val json = Json { encodeDefaults = true }
         StageId.entries.forEach { id ->
             val encoded = json.encodeToString(id)
             assertEquals("\"${id.name}\"", encoded)
         }
-        assertEquals(8, StageId.entries.size)
+        assertEquals(12, StageId.entries.size)
     }
 
     @Test

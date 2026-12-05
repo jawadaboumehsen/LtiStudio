@@ -18,6 +18,7 @@ import androidx.navigation.navArgument
 import androidx.savedstate.read
 
 const val CONFIGURATION_ROUTE = "configuration_route"
+const val PROFILES_ROUTE = "profiles_route"
 private const val TARGET_ID_ARG = "targetId"
 private const val MODE_ARG = "mode"
 private const val CONFIGURATION_ROUTE_PATTERN =
@@ -49,6 +50,10 @@ fun NavController.navigateToCreateConfiguration(navOptions: NavOptions? = null) 
     navigate(configurationRoute(mode = ConfigurationNavMode.CREATE), navOptions)
 }
 
+fun NavController.navigateToProfiles(navOptions: NavOptions? = null) {
+    navigate(PROFILES_ROUTE, navOptions)
+}
+
 fun NavGraphBuilder.configurationScreen(onBackClick: () -> Unit) {
     composable(
         route = CONFIGURATION_ROUTE_PATTERN,
@@ -75,5 +80,11 @@ fun NavGraphBuilder.configurationScreen(onBackClick: () -> Unit) {
             initialTargetId = targetId,
             initialMode = mode,
         )
+    }
+}
+
+fun NavGraphBuilder.profilesScreen(onBackClick: () -> Unit) {
+    composable(route = PROFILES_ROUTE) {
+        ProfilesLibraryScreen(onBackClick = onBackClick)
     }
 }

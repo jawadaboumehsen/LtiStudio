@@ -371,4 +371,88 @@ class PluginPlanResolverTest {
         assertTrue(errors.any { it.code == PluginPlanResolver.ILLEGAL_SETTING_VALUE && it.objectId == "opt_enum" })
         assertTrue(errors.any { it.code == PluginPlanResolver.MISSING_TARGET_FACT && it.objectId == "op_prop_fact" })
     }
+
+    @Test
+    fun targetSpecMatchesGeneralPlatformAndDeviceScopes() {
+        val generalSamsung = org.ide.lti.core.model.plugin.PluginPlanTemplate(
+            schemaVersion = 1,
+            publisher = "io.ltirom.mods",
+            id = "samsung-a16-mod",
+            version = "1.0.0",
+            settings = emptyList(),
+            operations = emptyList(),
+            targets = listOf(
+                org.ide.lti.core.model.plugin.TargetSpec(
+                    brand = "samsung",
+                    androidVersion = "16",
+                    scope = org.ide.lti.core.model.plugin.ModScope.GENERAL,
+                    ssi = "essi",
+                ),
+            ),
+        )
+        assertEquals(null, incompatibility(generalSamsung, device = "r9s", firmware = "G990EXXSOHZH4"))
+        assertEquals(
+            null,
+            incompatibility(generalSamsung, device = "p3s", firmware = "G998BXXSJHZC2", androidVersion = "16"),
+        )
+        assertTrue(incompatibility(generalSamsung, device = "PQ84P01", firmware = "REDMAGICOS10.5.15_NP05J_GB") != null)
+        assertTrue(
+            incompatibility(generalSamsung, device = "p3s", firmware = "G998BXXSJHZC2", androidVersion = "15") != null,
+        )
+
+        val exynos2100 = generalSamsung.copy(
+            targets = listOf(
+                org.ide.lti.core.model.plugin.TargetSpec(
+                    brand = "samsung",
+                    androidVersion = "16",
+                    scope = org.ide.lti.core.model.plugin.ModScope.PLATFORM,
+                    platform = "exynos2100",
+                ),
+            ),
+        )
+        assertEquals(
+            null,
+            incompatibility(exynos2100, device = "p3s", firmware = "G998BXXSJHZC2", androidVersion = "16"),
+        )
+        assertTrue(incompatibility(exynos2100, device = "r0s", firmware = "ANY", androidVersion = "16") != null)
+    }
+
+    @Test
+    fun resolvesBinaryPatchAndPropertyDeleteOperations() {
+        val template = org.ide.lti.core.model.plugin.PluginPlanTemplate(
+            schemaVersion = 1,
+            publisher = "io.ltirom.mods",
+            id = "binary-and-prop-delete",
+            version = "1.0.0",
+            settings = emptyList(),
+            operations = listOf(
+                org.ide.lti.core.model.plugin.Operation.PropertyPatch(
+                    id = "del",
+                    target = org.ide.lti.core.model.plugin.PartitionPath("product", "etc/build.prop"),
+                    key = "ro.frp.pst",
+                    value = org.ide.lti.core.model.plugin.ValueRef.Literal(""),
+                    remove = true,
+                ),
+                org.ide.lti.core.model.plugin.Operation.BinaryPatch(
+                    id = "hex",
+                    target = org.ide.lti.core.model.plugin.PartitionPath("vendor", "lib/libexynoscamera3.so"),
+                    findHex = "f0b12649",
+                    replaceHex = "00bf2649",
+                ),
+            ),
+        )
+        val result = PluginPlanResolver.resolve(
+            ResolutionInput(
+                template = template,
+                packageContentDigest = "sha256:pkg",
+                upstreamCheckpointDigest = "sha256:up",
+            ),
+        )
+        val resolved = assertIs<ResolutionResult.Resolved>(result)
+        val propOp = assertIs<ConcreteOperation.PropertyPatch>(resolved.plan.operations[0])
+        assertTrue(propOp.remove)
+        val binOp = assertIs<ConcreteOperation.BinaryPatch>(resolved.plan.operations[1])
+        assertEquals("f0b12649", binOp.findHex)
+        assertEquals("00bf2649", binOp.replaceHex)
+    }
 }

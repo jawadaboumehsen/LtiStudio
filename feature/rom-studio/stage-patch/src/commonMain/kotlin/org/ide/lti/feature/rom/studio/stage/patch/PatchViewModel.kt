@@ -44,6 +44,7 @@ import org.ide.lti.core.domain.plugin.incompatibility
 import org.ide.lti.core.domain.plugin.key
 import org.ide.lti.core.domain.plugin.newestPerPlugin
 import org.ide.lti.core.domain.plugin.toInstalledPackage
+import org.ide.lti.core.domain.repository.target.TargetRepository
 import org.ide.lti.core.domain.workbench.ContentWorkbench
 import org.ide.lti.core.domain.workspace.StageSettingsSync
 import org.ide.lti.core.domain.workspace.WorkspaceSettingsStore
@@ -69,6 +70,7 @@ data class PatchFacts(
     val loadError: String? = null,
     val installedVersions: List<InstalledRecord> = installed,
     val plansLoading: Boolean = false,
+    val compatibilityTargets: List<TargetDevice> = emptyList(),
 ) {
     val canChangePlugins: Boolean get() = loaded && !loading && loadError == null
 }
@@ -84,6 +86,7 @@ class PatchViewModel(
     private val preflight: Preflight? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val targetRepository: TargetRepository? = null,
 ) : ViewModel() {
 
     private val _lab = MutableStateFlow(LabState())
@@ -183,6 +186,11 @@ class PatchViewModel(
     val facts: StateFlow<PatchFacts> = _facts.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            targetRepository?.getAvailableTargets()?.collect { targets ->
+                _facts.update { it.copy(compatibilityTargets = targets) }
+            }
+        }
         // The saved settings load after this view model starts.
         viewModelScope.launch {
             settings.collect {
@@ -321,21 +329,31 @@ class PatchViewModel(
 
     /** The workspace's device and firmware against each plugin's plan; nothing while either is unknown. */
     private suspend fun incompatibleOf(installed: List<InstalledRecord>): Map<String, String> {
-        val device = runCatchingCancellable { store?.device(workspaceId)?.codename }.getOrNull()
-        val firmware = runCatchingCancellable {
-            store?.current(
-                workspaceId,
-            )?.acquisition?.firmware?.version
-        }.getOrNull()
+        val targetObj = runCatchingCancellable { store?.device(workspaceId) }.getOrNull()
+        val device = targetObj?.codename ?: return emptyMap()
+        val snapshot = runCatchingCancellable { store?.current(workspaceId) }.getOrNull()
+        val firmware = snapshot?.acquisition?.firmware?.version
+        val androidVersion = runCatchingCancellable { store?.effectiveAndroidVersion(workspaceId) }
+            .getOrNull()
+            .orEmpty()
+            .ifBlank { snapshot?.acquisition?.firmware?.androidVersion.orEmpty() }
+        val platform = targetObj.socPlatform
         val current = settings.value
         val pins = current.enabledPackages.mapNotNull(current::lockedEntry).associateBy { it.packageKey }
-        if (device == null) return emptyMap()
         return withContext(ioDispatcher) {
             installed.mapNotNull { record ->
                 ensureActive()
                 val version = pins[record.key]?.version ?: record.identity.version
                 val plan = catalog?.templateFor(record.identity.publisher, record.identity.id, version)
-                plan?.let { incompatibility(it, device, firmware.orEmpty()) }?.let { record.key to it }
+                plan?.let {
+                    incompatibility(
+                        template = it,
+                        device = device,
+                        firmware = firmware.orEmpty(),
+                        androidVersion = androidVersion,
+                        platform = platform,
+                    )
+                }?.let { record.key to it }
             }.toMap()
         }
     }

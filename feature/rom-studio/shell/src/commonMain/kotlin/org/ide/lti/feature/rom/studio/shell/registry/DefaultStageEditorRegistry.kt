@@ -10,6 +10,7 @@
 package org.ide.lti.feature.rom.studio.shell.registry
 
 import org.ide.lti.core.domain.pipeline.PipelineStageSequence
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.StageId
 import org.ide.lti.feature.rom.studio.api.StageEditor
 import org.ide.lti.feature.rom.studio.api.StageEditorRegistry
@@ -62,6 +63,9 @@ class DefaultStageEditorRegistry(editors: List<StageEditor>, enforceFullPipeline
         // Returned in canonical pipeline sequence order
         return PipelineStageSequence.ORDER.mapNotNull { editorMap[it] }
     }
+
+    override fun allEditors(workflowKind: WorkspaceWorkflowKind): List<StageEditor> =
+        PipelineStageSequence.stagesFor(workflowKind).mapNotNull { editorMap[it] }
 
     fun validateSubobject(stageId: StageId, subobjectId: StudioSubobjectId) {
         val editor = editorFor(stageId) ?: return

@@ -239,6 +239,7 @@ private fun targetOf(op: Operation): String = when (op) {
     is Operation.Delete -> op.target
     is Operation.PropertyPatch -> op.target
     is Operation.TextPatch -> op.target
+    is Operation.BinaryPatch -> op.target
     is Operation.ApkJarPatch -> op.target
 }.let { "${it.partition}/${it.relativePath}" }
 
@@ -252,9 +253,15 @@ private fun describe(op: Operation): String = when (op) {
 
     is Operation.Delete -> "delete ${targetOf(op)}"
 
-    is Operation.PropertyPatch -> "${targetOf(op)}: ${op.key}=${valueOf(op.value)}"
+    is Operation.PropertyPatch -> if (op.remove) {
+        "${targetOf(op)}: delete ${op.key}"
+    } else {
+        "${targetOf(op)}: ${op.key}=${valueOf(op.value)}"
+    }
 
     is Operation.TextPatch -> "${targetOf(op)}: at \"${op.context.take(CONTEXT_PREVIEW)}…\""
+
+    is Operation.BinaryPatch -> "binary ${targetOf(op)} (${op.findHex.take(12)}…)"
 
     is Operation.ApkJarPatch -> "smali ${targetOf(op)} (${op.edits.size} edits)"
 }

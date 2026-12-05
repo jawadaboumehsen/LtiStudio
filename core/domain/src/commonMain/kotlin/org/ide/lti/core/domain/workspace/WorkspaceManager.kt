@@ -76,6 +76,9 @@ class WorkspaceManager(val repository: WorkspaceRepository, private val coroutin
                 type = workspace.type,
                 targetBinding = workspace.targetBinding,
                 targetDisplayName = previous?.targetDisplayName,
+                workflowKind = workspace.workflowKind,
+                profileRef = workspace.profileRef,
+                readinessSummary = workspace.readinessSummary,
             )
             // The workspace is open either way: a failed recents update is not an open failure.
             runCatchingCancellable { repository.addRecentProject(recentProject) }
@@ -110,6 +113,28 @@ class WorkspaceManager(val repository: WorkspaceRepository, private val coroutin
             openWorkspaceByPath(selectedPath).map { it }
         } else {
             Result.success(null)
+        }
+    }
+
+    /**
+     * Saves [workspace] to [repository] and keeps [currentWorkspace] synchronized if it is active.
+     */
+    suspend fun saveWorkspace(workspace: Workspace): Result<Unit> = runCatchingCancellable {
+        repository.saveWorkspace(workspace)
+    }.fold(
+        onSuccess = {
+            syncIfCurrent(workspace)
+            Result.success(Unit)
+        },
+        onFailure = { Result.failure(it) },
+    )
+
+    /**
+     * Updates [currentWorkspace] if [workspace] shares its ID with the currently active workspace.
+     */
+    fun syncIfCurrent(workspace: Workspace) {
+        if (_currentWorkspace.value?.id == workspace.id) {
+            _currentWorkspace.value = workspace
         }
     }
 

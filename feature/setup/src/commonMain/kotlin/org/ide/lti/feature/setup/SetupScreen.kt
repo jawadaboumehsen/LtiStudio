@@ -119,8 +119,11 @@ fun SetupScreen(
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
     onCreateWorkspace: () -> Unit = {},
+    onCreateModdingWorkspace: () -> Unit = onCreateWorkspace,
+    onCreatePortingWorkspace: () -> Unit = onCreateWorkspace,
     onOpenConfigurations: () -> Unit = {},
     onOpenManageTargets: () -> Unit = onOpenConfigurations,
+    onOpenProfiles: () -> Unit = onOpenManageTargets,
     onOpenHelp: () -> Unit = {},
     initialTab: SetupTab? = null,
     viewModel: SetupViewModel = koinViewModel(),
@@ -152,7 +155,16 @@ fun SetupScreen(
     }
     var isHelpSheetOpen by remember { mutableStateOf(false) }
 
-    val nav = rememberSetupNav(onOpenWorkspace, onOpenSettings, onCreateWorkspace, onOpenManageTargets, onOpenHelp)
+    val nav = rememberSetupNav(
+        onOpenWorkspace = onOpenWorkspace,
+        onOpenSettings = onOpenSettings,
+        onCreateWorkspace = onCreateWorkspace,
+        onCreateModdingWorkspace = onCreateModdingWorkspace,
+        onCreatePortingWorkspace = onCreatePortingWorkspace,
+        onOpenProfiles = onOpenProfiles,
+        onOpenManageTargets = onOpenManageTargets,
+        onOpenHelp = onOpenHelp,
+    )
     val handleOpenWorkspace = nav.openWorkspace
 
     val uiState =
@@ -184,77 +196,14 @@ fun SetupScreen(
             isToolchainBound = viewModel.isToolchainBound,
         )
 
-    // Keyed on initialTab too: the tab actions write activeTab, whose state is new for each initialTab.
-    val uiActions = remember(viewModel, handleOpenWorkspace, initialTab) {
-        SetupUiActions(
-            onSearchQueryChange = viewModel::onSearchQueryChange,
-            onRemoveRecentProject = viewModel::removeRecentProject,
-            onOpenFolder = { viewModel.openFolder(handleOpenWorkspace) },
-            onRecentProjectClick = { viewModel.openRecentProject(it, handleOpenWorkspace) },
-            onSelectWorkspace = viewModel::selectWorkspace,
-            onCheckEnvironment = viewModel::checkEnvironmentStatus,
-            onReconnect = viewModel::reconnectPendingAttempt,
-            onRetrySetupStep = viewModel::retrySetupStep,
-            onProvisionAvbKey = viewModel::onProvisionAvbKey,
-            onSelectTarget = viewModel::selectTarget,
-            onSelectCockpitTab = viewModel::selectCockpitTab,
-            onToolSearchQueryChange = viewModel::onToolSearchQueryChange,
-            onSelectToolCategory = viewModel::selectToolCategory,
-            onSelectToolPackage = viewModel::selectToolPackage,
-            onNavigateToEnvironment = {
-                activeTab = SetupTab.ENVIRONMENT
-                viewModel.navigateToEnvironment()
-            },
-            onOpenSettings = { nav.openSettingsState.value() },
-            onSelectTab = { tab ->
-                activeTab = tab
-                viewModel.selectTab(tab)
-            },
-            onSelectDestination = { dest ->
-                val tab =
-                    when (dest) {
-                        SetupDestination.WORKSPACES -> SetupTab.PROJECTS
-                        SetupDestination.ENVIRONMENT -> SetupTab.ENVIRONMENT
-                        SetupDestination.TOOLS -> SetupTab.TOOLS
-                        SetupDestination.RECOVERY -> SetupTab.RECOVERY
-                    }
-                activeTab = tab
-                viewModel.selectTab(tab)
-            },
-            onDismissEnvironmentNotice = viewModel::dismissEnvironmentNotice,
-            onResetToolchainCache = viewModel::previewResetToolchainCache,
-            onCreateWorkspace = { nav.createWorkspaceState.value() },
-            onOpenManageTargets = { nav.openManageTargetsState.value() },
-            onOpenHelp = {
-                nav.openHelpState.value()
-                isHelpSheetOpen = true
-            },
-            onPreviewSetup = viewModel::previewSetup,
-            onConfirmOperation = viewModel::confirmOperation,
-            onDismissPreview = viewModel::dismissPreview,
-            onRetryStage = viewModel::retryStage,
-            onDismissWorkspaceError = viewModel::dismissWorkspaceError,
-            onLaunchStudio = {
-                val firstProject = viewModel.recentProjects.value.firstOrNull()
-                if (firstProject != null) {
-                    viewModel.openRecentProject(firstProject, handleOpenWorkspace)
-                } else {
-                    activeTab = SetupTab.PROJECTS
-                }
-            },
-            onCancelPendingWorkspaceRequest = viewModel::cancelPendingWorkspaceRequest,
-            onResumeAwaitingOperation = viewModel::resumeAwaitingOperation,
-            onDismissHandoff = viewModel::dismissHandoff,
-            onAbandonAwaitingOperation = viewModel::abandonAwaitingOperation,
-            onShowHandoffSheet = viewModel::showHandoffSheet,
-            onOpenTerminal = viewModel::openTerminal,
-            onSelectDistro = viewModel::selectDistro,
-            onInstallUbuntu = viewModel::installUbuntu,
-            onInstallPackages = viewModel::installPackages,
-            onCancelOperation = viewModel::cancelOperation,
-            onExportLogs = viewModel::exportLogs,
-        )
-    }
+    val uiActions = rememberSetupUiActions(
+        viewModel = viewModel,
+        nav = nav,
+        handleOpenWorkspace = handleOpenWorkspace,
+        initialTab = initialTab,
+        onSelectTabState = { activeTab = it },
+        onShowHelpSheet = { isHelpSheetOpen = true },
+    )
 
     val onDismissHelpSheet = remember { { isHelpSheetOpen = false } }
     SetupPerformanceScenarioHook(
@@ -279,11 +228,96 @@ fun SetupScreen(
     }
 }
 
+@Composable
+private fun rememberSetupUiActions(
+    viewModel: SetupViewModel,
+    nav: SetupNav,
+    handleOpenWorkspace: (Workspace) -> Unit,
+    initialTab: SetupTab?,
+    onSelectTabState: (SetupTab) -> Unit,
+    onShowHelpSheet: () -> Unit,
+): SetupUiActions = remember(viewModel, handleOpenWorkspace, initialTab) {
+    SetupUiActions(
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onRemoveRecentProject = viewModel::removeRecentProject,
+        onOpenFolder = { viewModel.openFolder(handleOpenWorkspace) },
+        onRecentProjectClick = { viewModel.openRecentProject(it, handleOpenWorkspace) },
+        onSelectWorkspace = viewModel::selectWorkspace,
+        onCheckEnvironment = viewModel::checkEnvironmentStatus,
+        onReconnect = viewModel::reconnectPendingAttempt,
+        onRetrySetupStep = viewModel::retrySetupStep,
+        onProvisionAvbKey = viewModel::onProvisionAvbKey,
+        onSelectTarget = viewModel::selectTarget,
+        onSelectCockpitTab = viewModel::selectCockpitTab,
+        onToolSearchQueryChange = viewModel::onToolSearchQueryChange,
+        onSelectToolCategory = viewModel::selectToolCategory,
+        onSelectToolPackage = viewModel::selectToolPackage,
+        onNavigateToEnvironment = {
+            onSelectTabState(SetupTab.ENVIRONMENT)
+            viewModel.navigateToEnvironment()
+        },
+        onOpenSettings = { nav.openSettingsState.value() },
+        onSelectTab = { tab ->
+            onSelectTabState(tab)
+            viewModel.selectTab(tab)
+        },
+        onSelectDestination = { dest ->
+            val tab =
+                when (dest) {
+                    SetupDestination.WORKSPACES -> SetupTab.PROJECTS
+                    SetupDestination.ENVIRONMENT -> SetupTab.ENVIRONMENT
+                    SetupDestination.TOOLS -> SetupTab.TOOLS
+                    SetupDestination.RECOVERY -> SetupTab.RECOVERY
+                }
+            onSelectTabState(tab)
+            viewModel.selectTab(tab)
+        },
+        onDismissEnvironmentNotice = viewModel::dismissEnvironmentNotice,
+        onResetToolchainCache = viewModel::previewResetToolchainCache,
+        onCreateWorkspace = { nav.createWorkspaceState.value() },
+        onCreateModdingWorkspace = { nav.createModdingState.value() },
+        onCreatePortingWorkspace = { nav.createPortingState.value() },
+        onOpenProfiles = { nav.openProfilesState.value() },
+        onOpenManageTargets = { nav.openManageTargetsState.value() },
+        onOpenHelp = {
+            nav.openHelpState.value()
+            onShowHelpSheet()
+        },
+        onPreviewSetup = viewModel::previewSetup,
+        onConfirmOperation = viewModel::confirmOperation,
+        onDismissPreview = viewModel::dismissPreview,
+        onRetryStage = viewModel::retryStage,
+        onDismissWorkspaceError = viewModel::dismissWorkspaceError,
+        onLaunchStudio = {
+            val firstProject = viewModel.recentProjects.value.firstOrNull()
+            if (firstProject != null) {
+                viewModel.openRecentProject(firstProject, handleOpenWorkspace)
+            } else {
+                onSelectTabState(SetupTab.PROJECTS)
+            }
+        },
+        onCancelPendingWorkspaceRequest = viewModel::cancelPendingWorkspaceRequest,
+        onResumeAwaitingOperation = viewModel::resumeAwaitingOperation,
+        onDismissHandoff = viewModel::dismissHandoff,
+        onAbandonAwaitingOperation = viewModel::abandonAwaitingOperation,
+        onShowHandoffSheet = viewModel::showHandoffSheet,
+        onOpenTerminal = viewModel::openTerminal,
+        onSelectDistro = viewModel::selectDistro,
+        onInstallUbuntu = viewModel::installUbuntu,
+        onInstallPackages = viewModel::installPackages,
+        onCancelOperation = viewModel::cancelOperation,
+        onExportLogs = viewModel::exportLogs,
+    )
+}
+
 @Stable
 private class SetupNav(
     val openWorkspace: (Workspace) -> Unit,
     val openSettingsState: State<() -> Unit>,
     val createWorkspaceState: State<() -> Unit>,
+    val createModdingState: State<() -> Unit>,
+    val createPortingState: State<() -> Unit>,
+    val openProfilesState: State<() -> Unit>,
     val openManageTargetsState: State<() -> Unit>,
     val openHelpState: State<() -> Unit>,
 )
@@ -293,12 +327,18 @@ private fun rememberSetupNav(
     onOpenWorkspace: (Workspace) -> Unit,
     onOpenSettings: () -> Unit,
     onCreateWorkspace: () -> Unit,
+    onCreateModdingWorkspace: () -> Unit,
+    onCreatePortingWorkspace: () -> Unit,
+    onOpenProfiles: () -> Unit,
     onOpenManageTargets: () -> Unit,
     onOpenHelp: () -> Unit,
 ): SetupNav {
     val openWorkspaceState = rememberUpdatedState(onOpenWorkspace)
     val openSettingsState = rememberUpdatedState(onOpenSettings)
     val createWorkspaceState = rememberUpdatedState(onCreateWorkspace)
+    val createModdingState = rememberUpdatedState(onCreateModdingWorkspace)
+    val createPortingState = rememberUpdatedState(onCreatePortingWorkspace)
+    val openProfilesState = rememberUpdatedState(onOpenProfiles)
     val openManageTargetsState = rememberUpdatedState(onOpenManageTargets)
     val openHelpState = rememberUpdatedState(onOpenHelp)
     return remember {
@@ -306,6 +346,9 @@ private fun rememberSetupNav(
             openWorkspace = { workspace -> openWorkspaceState.value(workspace) },
             openSettingsState = openSettingsState,
             createWorkspaceState = createWorkspaceState,
+            createModdingState = createModdingState,
+            createPortingState = createPortingState,
+            openProfilesState = openProfilesState,
             openManageTargetsState = openManageTargetsState,
             openHelpState = openHelpState,
         )

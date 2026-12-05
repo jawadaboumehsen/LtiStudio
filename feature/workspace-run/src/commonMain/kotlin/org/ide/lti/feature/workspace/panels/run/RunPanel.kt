@@ -61,6 +61,7 @@ import org.ide.lti.core.domain.pipeline.PipelineStageSequence
 import org.ide.lti.core.domain.pipeline.stages.PreflightFix
 import org.ide.lti.core.domain.workspace.TimelineLogFilter
 import org.ide.lti.core.domain.workspace.TimelineStepNode
+import org.ide.lti.core.model.profile.WorkspaceWorkflowKind
 import org.ide.lti.core.model.run.Artifact
 import org.ide.lti.core.model.run.ArtifactKind
 import org.ide.lti.core.model.run.BuildRun
@@ -352,7 +353,11 @@ private const val RUN_BAR_ACTIONS_ID = "run_bar_actions"
 
 /** Where the next run stops: the whole build, or after one stage (to inspect or configure what it produced). */
 @Composable
-private fun RunThroughSelector(selected: StageId?, onSelect: (StageId?) -> Unit) {
+private fun RunThroughSelector(
+    selected: StageId?,
+    onSelect: (StageId?) -> Unit,
+    workflowKind: WorkspaceWorkflowKind = WorkspaceWorkflowKind.ROM_MODDING,
+) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().testTag("RunThroughSelector"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
@@ -365,8 +370,12 @@ private fun RunThroughSelector(selected: StageId?, onSelect: (StageId?) -> Unit)
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         GlassChip(label = "Whole build", selected = selected == null, onClick = { onSelect(null) })
-        PipelineStageSequence.ORDER.filter { it != StageId.PUBLISH_RELEASE }.forEach { stage ->
-            GlassChip(label = stageLabel(stage), selected = selected == stage, onClick = { onSelect(stage) })
+        PipelineStageSequence.stagesFor(workflowKind).filter { it != StageId.PUBLISH_RELEASE }.forEach { stage ->
+            GlassChip(
+                label = stageLabel(stage, workflowKind),
+                selected = selected == stage,
+                onClick = { onSelect(stage) },
+            )
         }
     }
 }
@@ -497,8 +506,13 @@ fun ActiveRunContent(
                 onStart = onStart,
             )
 
+            val workflowKind = uiState.currentWorkspace?.workflowKind ?: WorkspaceWorkflowKind.ROM_MODDING
             if (!uiState.isRunning) {
-                RunThroughSelector(selected = uiState.throughStage, onSelect = onSelectThroughStage)
+                RunThroughSelector(
+                    selected = uiState.throughStage,
+                    onSelect = onSelectThroughStage,
+                    workflowKind = workflowKind,
+                )
                 ImpactPreview(uiState = uiState, onPreview = onPreview)
                 FailureDiagnosis(uiState = uiState, onApplyFix = onApplyFix, onOpen = onOpen)
             }
@@ -510,7 +524,7 @@ fun ActiveRunContent(
             )
 
             if (uiState.blockingIssues.isNotEmpty() && !uiState.isRunning) {
-                DeviceReadinessChecklist(issues = uiState.blockingIssues)
+                DeviceReadinessChecklist(issues = uiState.blockingIssues, workflowKind = workflowKind)
             }
 
             // Error message banner
@@ -541,6 +555,7 @@ fun ActiveRunContent(
                 latestRun = uiState.latestRun,
                 isBusy = uiState.isRunning,
                 modifier = Modifier.fillMaxWidth(),
+                workflowKind = workflowKind,
             )
 
             GlassHorizontalDivider()

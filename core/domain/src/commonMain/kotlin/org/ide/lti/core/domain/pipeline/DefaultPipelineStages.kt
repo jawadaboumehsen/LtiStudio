@@ -15,6 +15,10 @@ import org.ide.lti.core.domain.pipeline.stages.FirmwareAcquisitionStage
 import org.ide.lti.core.domain.pipeline.stages.FirmwareExtractionStage
 import org.ide.lti.core.domain.pipeline.stages.GenerateOtaManifestStage
 import org.ide.lti.core.domain.pipeline.stages.ModuleApplicationStage
+import org.ide.lti.core.domain.pipeline.stages.PortAdaptStage
+import org.ide.lti.core.domain.pipeline.stages.PortCompareCompatibilityStage
+import org.ide.lti.core.domain.pipeline.stages.PortReviewPartitionPlanStage
+import org.ide.lti.core.domain.pipeline.stages.PortValidateStage
 import org.ide.lti.core.domain.pipeline.stages.WorkTreeAssemblyStage
 import org.ide.lti.core.domain.plugin.EmptyPluginCatalog
 import org.ide.lti.core.domain.plugin.PluginCatalogPort
@@ -24,9 +28,13 @@ object DefaultPipelineStages {
     fun with(catalog: PluginCatalogPort): List<StageDefinition> = listOf(
         FirmwareAcquisitionStage(),
         FirmwareExtractionStage(),
+        PortCompareCompatibilityStage(),
+        PortReviewPartitionPlanStage(),
         WorkTreeAssemblyStage(),
         DebloatStage(),
         ModuleApplicationStage(catalog),
+        PortAdaptStage(),
+        PortValidateStage(),
         BuildFlashableZipStage(),
         GenerateOtaManifestStage(),
     )

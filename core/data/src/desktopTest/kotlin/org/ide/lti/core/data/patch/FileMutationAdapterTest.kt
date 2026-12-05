@@ -804,6 +804,62 @@ class FileMutationAdapterTest {
         assertIs<MutationOutcome.Refused>(adapter.previewAfter(plan("late", late), ctx, root, staged))
     }
 
+    @Test
+    fun binaryPatchPropertyDeleteAndRecursiveDirectoryDeleteExecuteCleanly() = runBlocking<Unit> {
+        val libDir = workTree.resolve("vendor/lib")
+        Files.createDirectories(libDir)
+        val libFile = libDir.resolve("libexynoscamera3.so")
+        Files.write(libFile, byteArrayOf(0x01, 0xF0.toByte(), 0xB1.toByte(), 0x26, 0x49, 0x02))
+
+        val propDir = workTree.resolve("product/etc")
+        Files.createDirectories(propDir)
+        val propFile = propDir.resolve("build.prop")
+        Files.writeString(propFile, "ro.product.name=p3s\nro.frp.pst=/dev/block/frp\n# comment\nro.keep=true\n")
+
+        val deadDir = workTree.resolve("system/system/priv-app/DevGPUDriver-EX2200/oat/arm64")
+        Files.createDirectories(deadDir)
+        Files.writeString(deadDir.resolve("DevGPUDriver-EX2200.odex"), "stub")
+
+        val plan = ConcreteMutationPlan(
+            publisher = "io.ltirom.mods",
+            id = "unica-ops",
+            version = "1.0.0",
+            operations = listOf(
+                ConcreteOperation.BinaryPatch(
+                    id = "patch_cam",
+                    target = PartitionPath("vendor", "lib/libexynoscamera3.so"),
+                    findHex = "f0b12649",
+                    replaceHex = "00bf2649",
+                ),
+                ConcreteOperation.PropertyPatch(
+                    id = "del_frp",
+                    target = PartitionPath("product", "etc/build.prop"),
+                    key = "ro.frp.pst",
+                    value = "",
+                    remove = true,
+                ),
+                ConcreteOperation.Delete(
+                    id = "del_ex2200",
+                    target = PartitionPath("system", "system/priv-app/DevGPUDriver-EX2200"),
+                ),
+            ),
+            notApplicable = emptyList(),
+            digest = "unica-ops",
+        )
+
+        val vendorCtx = ctx.copy(partitionRoots = ctx.partitionRoots + ("vendor" to "vendor"))
+        val preview = assertIs<MutationOutcome.Applied>(adapter.preview(plan, vendorCtx, assetRoot.toString()))
+        assertTrue(preview.effects.any { it.kind == EffectKind.BINARY_PATCHED })
+
+        assertIs<MutationOutcome.Applied>(adapter.apply(plan, vendorCtx, assetRoot.toString()))
+        assertEquals(
+            listOf<Byte>(0x01, 0x00, 0xBF.toByte(), 0x26, 0x49, 0x02),
+            Files.readAllBytes(libFile).toList(),
+        )
+        assertEquals("ro.product.name=p3s\n# comment\nro.keep=true\n", Files.readString(propFile))
+        assertFalse(Files.exists(workTree.resolve("system/system/priv-app/DevGPUDriver-EX2200")))
+    }
+
     private fun sha256Text(text: String): String = java.security.MessageDigest.getInstance(
         "SHA-256",
     ).digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
