@@ -12,49 +12,31 @@ package org.ide.lti.core.data.plugin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.ide.lti.core.common.utils.atomicWrite
-import org.ide.lti.core.common.utils.sha256
-import org.ide.lti.core.domain.plugin.IndexEntry
 import org.ide.lti.core.domain.plugin.IndexFailure
 import org.ide.lti.core.domain.plugin.IndexFetchResult
 import org.ide.lti.core.domain.plugin.IndexSource
 import org.ide.lti.core.domain.plugin.MarketplaceIndexDocument
 import org.ide.lti.core.domain.plugin.MarketplaceIndexPort
-import org.ide.lti.core.domain.plugin.PluginPackagePolicy
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Adapter that fetches and caches marketplace index documents over HTTPS. A GitHub repository URL
- * (`https://github.com/owner/repo`) is read as its latest release instead: each
- * `<publisher>-<id>-<version>.lti-mod.zip` asset is an entry, with the asset's sha256 as its file digest.
- *
- * Successful network fetches cache the document under `<cacheDir>/<sha256 of source.url>.json` alongside
- * the timestamp at which it was observed.
- *
- * When a network fetch encounters an [IndexFailure.Offline] error (and only Offline), and [allowCache] is true,
- * the adapter returns [IndexFetchResult.Cached] containing the cached document and the ORIGINAL observation
- * timestamp ([IndexFetchResult.Cached.observedAtEpochMs]), so that the UI can display the true observation age
- * without restamping it as fresh.
- *
- * Other failures (e.g. server errors, rate limiting, authentication issues, malformed content, or insecure sources)
- * never fall back to cached data.
+ * Adapter that fetches and caches marketplace index documents over HTTPS. Supports:
+ * - Direct HTTPS JSON index URLs (`marketplace-index.json`, `index.json`);
+ * - GitHub repository URLs (`https://github.com/owner/repo`, `/releases`, `/releases/tag/<tag>`, `/tree/<branch>`),
+ *   hydrating from a release's `marketplace-index.json` asset when present, falling back to `.lti-mod.zip` release
+ *   assets (including prereleases) or a repository branch `marketplace-index.json` / `index.json`.
  */
 @Suppress("ReturnCount")
 class PluginIndexAdapter(
-    private val cacheDir: Path,
+    cacheDir: Path,
     private val timeProvider: () -> Long = { System.currentTimeMillis() },
-    private val connectionOpener: (URI) -> HttpURLConnection = { uri ->
+    connectionOpener: (URI) -> HttpURLConnection = { uri ->
         uri.toURL().openConnection() as HttpURLConnection
     },
+    defaultSources: List<IndexSource> = emptyList(),
 ) : MarketplaceIndexPort {
 
     private val json = Json {
@@ -64,42 +46,29 @@ class PluginIndexAdapter(
         prettyPrint = false
     }
 
-    @Serializable
-    private data class CachedIndexRecord(val observedAtEpochMs: Long, val document: MarketplaceIndexDocument)
+    private val store = PluginIndexStore(cacheDir = cacheDir, json = json, defaultSources = defaultSources)
+    private val http = BoundedHttpsClient(connectionOpener)
 
-    @Serializable
-    private data class SavedSource(val label: String, val url: String)
+    override suspend fun lastSource(): IndexSource? = withContext(Dispatchers.IO) { store.lastSource() }
 
-    @Serializable
-    private data class GithubRelease(
-        @SerialName("tag_name") val tag: String,
-        val assets: List<GithubAsset> = emptyList(),
-    )
+    override suspend fun savedSources(): List<IndexSource> = withContext(Dispatchers.IO) { store.savedSources() }
 
-    @Serializable
-    private data class GithubAsset(
-        val name: String,
-        @SerialName("browser_download_url") val url: String,
-        val digest: String? = null,
-    )
-
-    // Network and disk work never runs on the caller's (UI) thread.
-    override suspend fun lastSource(): IndexSource? = withContext(Dispatchers.IO) { lastSourceBlocking() }
-
-    private suspend fun lastSourceBlocking(): IndexSource? = try {
-        json.decodeFromString(SavedSource.serializer(), Files.readString(cacheDir.resolve(SOURCE_FILE)))
-            .let { IndexSource(it.label, it.url) }
-    } catch (_: Exception) {
-        null
+    override suspend fun saveSource(source: IndexSource) {
+        withContext(Dispatchers.IO) { store.saveSourceToList(source) }
     }
 
-    // Network and disk work never runs on the caller's (UI) thread.
+    override suspend fun removeSource(url: String) {
+        withContext(Dispatchers.IO) { store.removeSource(url) }
+    }
+
     override suspend fun fetch(source: IndexSource, allowCache: Boolean): IndexFetchResult =
         withContext(Dispatchers.IO) { fetchBlocking(source, allowCache) }
 
-    private suspend fun fetchBlocking(source: IndexSource, allowCache: Boolean): IndexFetchResult {
+    private fun fetchBlocking(source: IndexSource, allowCache: Boolean): IndexFetchResult {
+        val normalizedUrl = GithubSourceResolver.normalizeSourceUrl(source.url)
+        val normalizedSource = source.copy(url = normalizedUrl)
         val uri = try {
-            URI(source.url)
+            URI(normalizedUrl)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -110,46 +79,129 @@ class PluginIndexAdapter(
             return IndexFetchResult.Failed(IndexFailure.InsecureSource)
         }
 
-        val repo = githubRepo(uri)
-        val parse: (String) -> RemoteFetchResult = if (repo != null) ::parseGithubRelease else ::parseIndex
-        val target = repo?.let { URI("https://api.github.com/repos/$it/releases/latest") } ?: uri
-        val result = when (val stepResult = fetchWithRedirects(target, parse)) {
+        val githubTarget = GithubSourceResolver.classify(uri)
+        val stepResult = when (githubTarget) {
+            null -> fetchIndexDocument(uri)
+            else -> fetchGithubSource(githubTarget)
+        }
+
+        val result = when (stepResult) {
             is RemoteFetchResult.Success -> {
                 val now = timeProvider()
-                cacheSuccess(source.url, stepResult.doc, now)
-                IndexFetchResult.Fetched(stepResult.doc, now)
+                val annotated = stepResult.doc.copy(
+                    entries = stepResult.doc.entries.map { entry ->
+                        if (entry.sourceUrl.isBlank()) entry.copy(sourceUrl = normalizedUrl) else entry
+                    },
+                )
+                store.cacheSuccess(normalizedUrl, annotated, now)
+                IndexFetchResult.Fetched(annotated, now)
             }
 
             is RemoteFetchResult.Failure -> {
-                if (stepResult.reason is IndexFailure.Offline && allowCache) {
-                    val cached = readCached(source.url)
-                    if (cached != null) {
-                        IndexFetchResult.Cached(cached.document, cached.observedAtEpochMs)
-                    } else {
-                        IndexFetchResult.Failed(stepResult.reason)
-                    }
+                val cached = if (stepResult.reason is IndexFailure.Offline && allowCache) {
+                    store.readCached(normalizedUrl)
+                } else {
+                    null
+                }
+                if (cached != null) {
+                    IndexFetchResult.Cached(cached.document, cached.observedAtEpochMs)
                 } else {
                     IndexFetchResult.Failed(stepResult.reason)
                 }
             }
         }
-        if (result !is IndexFetchResult.Failed) saveSource(source)
+        if (result !is IndexFetchResult.Failed) {
+            store.saveSourceToList(normalizedSource)
+            store.saveLastSource(normalizedSource)
+        }
         return result
     }
 
-    private fun saveSource(source: IndexSource) {
-        try {
-            Files.createDirectories(cacheDir)
-            atomicWrite(
-                cacheDir.resolve(SOURCE_FILE),
-                json.encodeToString(SavedSource.serializer(), SavedSource(source.label, source.url)),
-            )
-        } catch (_: Exception) {
-            // Remembering the source is a convenience; the fetch itself succeeded.
+    private fun fetchGithubSource(target: GithubTarget): RemoteFetchResult = when (target) {
+        is GithubTarget.BranchIndex -> fetchFirstIndex(
+            GithubSourceResolver.branchIndexUris(target.owner, target.repo, target.branch),
+        )
+
+        is GithubTarget.ReleaseTag -> fetchRelease(
+            GithubSourceResolver.releaseTagApiUri(target.owner, target.repo, target.tag),
+        )
+
+        is GithubTarget.LatestOrIndex -> fetchLatestOrFallback(target.owner, target.repo)
+    }
+
+    private fun fetchLatestOrFallback(owner: String, repo: String): RemoteFetchResult {
+        val latestUri = GithubSourceResolver.releaseApiUri(owner, repo)
+        return when (val latest = http.fetchText(latestUri)) {
+            is HttpsTextResult.Ok -> resolveGithubRelease(latest.text)
+            is HttpsTextResult.NotFound -> fetchFallbackReleaseOrBranchIndex(owner, repo, latest.failure)
+            is HttpsTextResult.Failure -> RemoteFetchResult.Failure(latest.reason)
         }
     }
 
-    private fun parseIndex(text: String): RemoteFetchResult {
+    private fun fetchFallbackReleaseOrBranchIndex(
+        owner: String,
+        repo: String,
+        latestFailure: IndexFailure,
+    ): RemoteFetchResult {
+        val listRes = http.fetchText(GithubSourceResolver.releasesListApiUri(owner, repo))
+        if (listRes is HttpsTextResult.Ok) {
+            val firstRelease = GithubSourceResolver.parseReleaseList(listRes.text, json)
+            if (firstRelease != null) return resolveReleaseObject(firstRelease)
+        } else if (listRes is HttpsTextResult.Failure) {
+            return RemoteFetchResult.Failure(listRes.reason)
+        }
+        val branchResult = fetchFirstIndex(GithubSourceResolver.branchIndexUris(owner, repo, "HEAD"))
+        return if (branchResult is RemoteFetchResult.Success) branchResult else RemoteFetchResult.Failure(latestFailure)
+    }
+
+    private fun fetchRelease(apiUri: URI): RemoteFetchResult = when (val res = http.fetchText(apiUri)) {
+        is HttpsTextResult.Ok -> resolveGithubRelease(res.text)
+        is HttpsTextResult.NotFound -> RemoteFetchResult.Failure(res.failure)
+        is HttpsTextResult.Failure -> RemoteFetchResult.Failure(res.reason)
+    }
+
+    private fun resolveGithubRelease(text: String): RemoteFetchResult {
+        val release = GithubSourceResolver.parseSingleRelease(text, json).getOrElse { error ->
+            return RemoteFetchResult.Failure(IndexFailure.Malformed("Not a GitHub release: ${error.message}"))
+        }
+        return resolveReleaseObject(release)
+    }
+
+    private fun resolveReleaseObject(release: GithubRelease): RemoteFetchResult {
+        val indexAsset = GithubSourceResolver.findIndexAsset(release)
+        if (indexAsset != null) {
+            val assetUri = runCatching { URI(indexAsset.url) }.getOrNull()
+            if (assetUri != null) {
+                val fetched = fetchIndexDocument(assetUri)
+                if (fetched is RemoteFetchResult.Success) {
+                    val hydrated = GithubSourceResolver.hydrateWithReleaseAssets(fetched.doc, release)
+                    return RemoteFetchResult.Success(hydrated)
+                }
+            }
+        }
+        val zipEntries = GithubSourceResolver.releaseZipEntries(release)
+        return RemoteFetchResult.Success(MarketplaceIndexDocument(entries = zipEntries))
+    }
+
+    private fun fetchFirstIndex(uris: List<URI>): RemoteFetchResult {
+        var lastFailure: IndexFailure = IndexFailure.Malformed("HTTP 404")
+        for (uri in uris) {
+            when (val res = http.fetchText(uri)) {
+                is HttpsTextResult.Ok -> return parseIndex(res.text, uri)
+                is HttpsTextResult.NotFound -> lastFailure = res.failure
+                is HttpsTextResult.Failure -> return RemoteFetchResult.Failure(res.reason)
+            }
+        }
+        return RemoteFetchResult.Failure(lastFailure)
+    }
+
+    private fun fetchIndexDocument(uri: URI): RemoteFetchResult = when (val res = http.fetchText(uri)) {
+        is HttpsTextResult.Ok -> parseIndex(res.text, uri)
+        is HttpsTextResult.NotFound -> RemoteFetchResult.Failure(res.failure)
+        is HttpsTextResult.Failure -> RemoteFetchResult.Failure(res.reason)
+    }
+
+    private fun parseIndex(text: String, baseUri: URI): RemoteFetchResult {
         val doc = try {
             json.decodeFromString(MarketplaceIndexDocument.serializer(), text)
         } catch (e: Exception) {
@@ -158,228 +210,16 @@ class PluginIndexAdapter(
         if (doc.schemaVersion != 1) {
             return RemoteFetchResult.Failure(IndexFailure.Malformed("Unsupported schemaVersion: ${doc.schemaVersion}"))
         }
-        return RemoteFetchResult.Success(doc)
-    }
-
-    private fun parseGithubRelease(text: String): RemoteFetchResult {
-        val release = try {
-            json.decodeFromString(GithubRelease.serializer(), text)
-        } catch (e: Exception) {
-            return RemoteFetchResult.Failure(IndexFailure.Malformed("Not a GitHub release: ${e.message}"))
+        val resolved = GithubSourceResolver.resolvePackageUrls(doc, baseUri).getOrElse { error ->
+            val msg = error.message.orEmpty()
+            val failure = if ("InsecureSource" in msg) IndexFailure.InsecureSource else IndexFailure.Malformed(msg)
+            return RemoteFetchResult.Failure(failure)
         }
-        val entries = release.assets.mapNotNull { asset -> assetEntry(asset, release.tag) }
-        return RemoteFetchResult.Success(MarketplaceIndexDocument(entries = entries))
+        return RemoteFetchResult.Success(resolved)
     }
-
-    /** `<publisher>-<id>-<version>.lti-mod.zip` (the SDK's package name); other assets are not packages. */
-    private fun assetEntry(asset: GithubAsset, tag: String): IndexEntry? {
-        val base = asset.name.takeIf { it.endsWith(PACKAGE_SUFFIX) }?.removeSuffix(PACKAGE_SUFFIX) ?: return null
-        // The version starts with a digit and may carry a prerelease (1.2.3-beta.1); the id may hold hyphens.
-        val (publisher, id, version) = assetName.matchEntire(base)?.destructured ?: return null
-        return IndexEntry(
-            publisher = publisher,
-            id = id,
-            version = version,
-            sdkApiRange = "",
-            targetSummary = "Release $tag",
-            packageUrl = asset.url,
-            contentDigest = "",
-            signatureIdentity = null,
-            fileSha256 = asset.digest?.removePrefix("sha256:"),
-        )
-    }
-
-    private val assetName = Regex("""^([^-]+)-(.+?)-(\d+\.\d+(?:\.\d+)*(?:-[0-9A-Za-z.]+)?(?:\+[0-9A-Za-z.]+)?)$""")
-
-    /** `owner/repo` of a `https://github.com/owner/repo` URL, or null for any other source. */
-    private fun githubRepo(uri: URI): String? {
-        if (uri.host?.lowercase()?.removePrefix("www.") != "github.com") return null
-        val parts = uri.path.orEmpty().trim('/').split('/')
-        // Only `owner/repo` itself: a deeper URL (a release asset, an index file) is fetched as given.
-        return parts.takeIf { it.size == 2 && it[0].isNotEmpty() && it[1].isNotEmpty() }
-            ?.let { "${it[0]}/${it[1].removeSuffix(".git")}" }
-    }
-
-    private fun fetchWithRedirects(initialUri: URI, parse: (String) -> RemoteFetchResult): RemoteFetchResult {
-        var currentUri = initialUri
-        var redirects = 0
-
-        while (redirects <= MAX_REDIRECTS) {
-            when (val step = stepConnection(currentUri, parse)) {
-                is StepResult.Redirect -> {
-                    redirects++
-                    if (redirects > MAX_REDIRECTS) {
-                        return RemoteFetchResult.Failure(IndexFailure.Malformed("Too many redirects"))
-                    }
-                    currentUri = step.nextUri
-                }
-
-                is StepResult.Done -> return step.result
-            }
-        }
-        return RemoteFetchResult.Failure(IndexFailure.Malformed("Too many redirects"))
-    }
-
-    private fun stepConnection(currentUri: URI, parse: (String) -> RemoteFetchResult): StepResult {
-        val conn = try {
-            connectionOpener(currentUri).apply {
-                instanceFollowRedirects = false
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-            }
-        } catch (_: IOException) {
-            return StepResult.Done(RemoteFetchResult.Failure(IndexFailure.Offline))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return StepResult.Done(RemoteFetchResult.Failure(IndexFailure.Offline))
-        }
-
-        return try {
-            when (val code = conn.responseCode) {
-                in REDIRECT_RANGE -> handleRedirect(conn, currentUri)
-
-                in SUCCESS_RANGE -> StepResult.Done(handleSuccess(conn, parse))
-
-                401, 403 -> {
-                    conn.disconnect()
-                    StepResult.Done(RemoteFetchResult.Failure(IndexFailure.Unauthenticated))
-                }
-
-                429 -> {
-                    val retryAfter = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                    conn.disconnect()
-                    StepResult.Done(RemoteFetchResult.Failure(IndexFailure.RateLimited(retryAfter)))
-                }
-
-                in 500..599 -> {
-                    conn.disconnect()
-                    StepResult.Done(RemoteFetchResult.Failure(IndexFailure.ServerError(code)))
-                }
-
-                else -> {
-                    conn.disconnect()
-                    StepResult.Done(RemoteFetchResult.Failure(IndexFailure.Malformed("HTTP $code")))
-                }
-            }
-        } catch (_: IOException) {
-            conn.disconnect()
-            StepResult.Done(RemoteFetchResult.Failure(IndexFailure.Offline))
-        } catch (e: CancellationException) {
-            conn.disconnect()
-            throw e
-        } catch (e: Exception) {
-            conn.disconnect()
-            StepResult.Done(RemoteFetchResult.Failure(IndexFailure.Malformed(e.message ?: "Unknown error")))
-        }
-    }
-
-    private fun handleRedirect(conn: HttpURLConnection, currentUri: URI): StepResult {
-        val loc = conn.getHeaderField("Location")
-        conn.disconnect()
-        if (loc.isNullOrBlank()) {
-            return StepResult.Done(
-                RemoteFetchResult.Failure(IndexFailure.Malformed("Redirect missing Location header")),
-            )
-        }
-        val nextUri = try {
-            currentUri.resolve(loc)
-        } catch (_: Exception) {
-            return StepResult.Done(
-                RemoteFetchResult.Failure(IndexFailure.Malformed("Invalid redirect URI: $loc")),
-            )
-        }
-        return when {
-            nextUri.scheme?.lowercase() != "https" ->
-                StepResult.Done(RemoteFetchResult.Failure(IndexFailure.InsecureSource))
-
-            !nextUri.userInfo.isNullOrBlank() ->
-                StepResult.Done(RemoteFetchResult.Failure(IndexFailure.InsecureSource))
-
-            else -> StepResult.Redirect(nextUri)
-        }
-    }
-
-    private fun handleSuccess(conn: HttpURLConnection, parse: (String) -> RemoteFetchResult): RemoteFetchResult {
-        try {
-            val maxBytes = PluginPackagePolicy.MANIFEST_MAX_BYTES
-            val reportedLength = conn.contentLengthLong
-            if (reportedLength > maxBytes) {
-                return RemoteFetchResult.Failure(
-                    IndexFailure.Malformed("index exceeds $maxBytes bytes"),
-                )
-            }
-            val text = readBoundedUtf8(conn.inputStream, maxBytes)
-                ?: return RemoteFetchResult.Failure(
-                    IndexFailure.Malformed("index exceeds $maxBytes bytes"),
-                )
-            return parse(text)
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun readBoundedUtf8(input: InputStream, maxBytes: Long): String? {
-        val buffer = ByteArray(PluginPackagePolicy.TRANSFER_CHUNK_BYTES.toInt())
-        val baos = ByteArrayOutputStream()
-        var totalBytes = 0L
-        input.use { stream ->
-            while (true) {
-                val read = stream.read(buffer)
-                if (read == -1) break
-                totalBytes += read
-                if (totalBytes > maxBytes) {
-                    return null
-                }
-                baos.write(buffer, 0, read)
-            }
-        }
-        return baos.toString(Charsets.UTF_8)
-    }
-
-    private fun cacheSuccess(sourceUrl: String, doc: MarketplaceIndexDocument, observedAt: Long) {
-        try {
-            Files.createDirectories(cacheDir)
-            val cacheFile = cacheFileFor(sourceUrl)
-            val record = CachedIndexRecord(observedAtEpochMs = observedAt, document = doc)
-            val text = json.encodeToString(CachedIndexRecord.serializer(), record)
-            atomicWrite(cacheFile, text)
-        } catch (_: Exception) {
-            // Caching failure must not fail the fetch result
-        }
-    }
-
-    private fun readCached(sourceUrl: String): CachedIndexRecord? {
-        val cacheFile = cacheFileFor(sourceUrl)
-        if (!Files.exists(cacheFile) || !Files.isRegularFile(cacheFile)) return null
-        return try {
-            val text = Files.readString(cacheFile)
-            json.decodeFromString(CachedIndexRecord.serializer(), text)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun cacheFileFor(sourceUrl: String): Path = cacheDir.resolve("${sha256(sourceUrl)}.json")
 
     private sealed interface RemoteFetchResult {
         data class Success(val doc: MarketplaceIndexDocument) : RemoteFetchResult
         data class Failure(val reason: IndexFailure) : RemoteFetchResult
-    }
-
-    private sealed interface StepResult {
-        data class Redirect(val nextUri: URI) : StepResult
-        data class Done(val result: RemoteFetchResult) : StepResult
-    }
-
-    companion object {
-        private const val MAX_REDIRECTS = 5
-        private const val SOURCE_FILE = "source.json"
-        private const val PACKAGE_SUFFIX = ".lti-mod.zip"
-        private const val CONNECT_TIMEOUT_MS = 15000
-        private const val READ_TIMEOUT_MS = 30000
-        private val REDIRECT_RANGE = 300..399
-        private val SUCCESS_RANGE = 200..299
     }
 }

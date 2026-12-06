@@ -10,6 +10,7 @@
 package org.ide.lti.feature.plugins
 
 import org.ide.lti.core.domain.plugin.IndexEntry
+import org.ide.lti.core.domain.plugin.IndexSource
 import org.ide.lti.core.domain.plugin.InstalledRecord
 import org.ide.lti.core.domain.plugin.PluginWorkspaceUsage
 import org.ide.lti.core.domain.plugin.TrustDecision
@@ -25,6 +26,9 @@ data class PluginManagerActions(
     val onUninstallPackage: (InstalledRecord) -> Unit = {},
     val onMarketplaceUrlChange: (String) -> Unit = {},
     val onConfigureMarketplaceSource: (String, String) -> Unit = { _, _ -> },
+    val onSelectMarketplaceSource: (IndexSource?) -> Unit = {},
+    val onRemoveMarketplaceSource: (String) -> Unit = {},
+    val onRestoreOfficialMarketplaceSource: () -> Unit = {},
     val onRefreshMarketplace: () -> Unit = {},
     val onInstallMarketplace: (IndexEntry, TrustDecision) -> Unit = { _, _ -> },
     val onImportPathChange: (String) -> Unit = {},

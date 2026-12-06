@@ -344,4 +344,43 @@ class PluginPresentationStateTest {
         val resolved3 = resolveMarketplaceSelection(filter3, selectedEntryId)
         assertNull(resolved3)
     }
+
+    @Test
+    fun testUnresolvedMarketplaceDependenciesHandlesOrderAndCycles() {
+        val depA = IndexEntry(
+            publisher = "io.ltirom",
+            id = "base",
+            version = "1.0.0",
+            sdkApiRange = "",
+            targetSummary = "",
+            packageUrl = "https://example.com/base.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+            dependencies = listOf("io.ltirom:leaf"),
+        )
+        val depB = IndexEntry(
+            publisher = "io.ltirom",
+            id = "leaf",
+            version = "1.0.0",
+            sdkApiRange = "",
+            targetSummary = "",
+            packageUrl = "https://example.com/leaf.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+            dependencies = listOf("io.ltirom:top"),
+        )
+        val top = IndexEntry(
+            publisher = "io.ltirom",
+            id = "top",
+            version = "1.0.0",
+            sdkApiRange = "",
+            targetSummary = "",
+            packageUrl = "https://example.com/top.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+            dependencies = listOf("io.ltirom:base"),
+        )
+        val ordered = unresolvedMarketplaceDependencies(top, emptyList(), listOf(top, depA, depB))
+        assertEquals(listOf("leaf", "base"), ordered.map { it.id })
+    }
 }

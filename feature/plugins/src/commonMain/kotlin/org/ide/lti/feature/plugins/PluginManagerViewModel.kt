@@ -27,6 +27,7 @@ import org.ide.lti.core.domain.desktop.WorkspaceDropCoordinator
 import org.ide.lti.core.domain.plugin.AuthorProject
 import org.ide.lti.core.domain.plugin.AuthorProjectTrustUseCase
 import org.ide.lti.core.domain.plugin.AuthorTaskResult
+import org.ide.lti.core.domain.plugin.DefaultMarketplaceSources
 import org.ide.lti.core.domain.plugin.IndexEntry
 import org.ide.lti.core.domain.plugin.IndexFailure
 import org.ide.lti.core.domain.plugin.IndexFetchResult
@@ -76,6 +77,8 @@ data class PluginManagerUiState(
     val detailsRecord: InstalledRecord? = null,
     val isDetailsOpen: Boolean = false,
     val marketplaceSource: IndexSource? = null,
+    val savedMarketplaceSources: List<IndexSource> = emptyList(),
+    val showAllMarketplaceSources: Boolean = false,
     val marketplaceUrlInput: String = "",
     val marketplaceEntries: List<IndexEntry> = emptyList(),
     val marketplaceFetchResult: IndexFetchResult? = null,
@@ -157,10 +160,23 @@ class PluginManagerViewModel(
             }
         }
         viewModelScope.launch {
-            val saved = marketplaceIndexPort.lastSource() ?: return@launch
-            if (_uiState.value.marketplaceSource == null) {
-                _uiState.update { it.copy(marketplaceSource = saved, marketplaceUrlInput = saved.url) }
-                fetchMarketplace(saved, allowCache = true)
+            val saved = marketplaceIndexPort.savedSources()
+            val last = marketplaceIndexPort.lastSource()
+            val merged = when {
+                saved.isNotEmpty() -> saved
+                last != null -> listOf(last)
+                else -> emptyList()
+            }
+            val active = last ?: merged.firstOrNull()
+            _uiState.update { state ->
+                state.copy(
+                    savedMarketplaceSources = merged,
+                    marketplaceSource = state.marketplaceSource ?: active,
+                    marketplaceUrlInput = state.marketplaceUrlInput.ifEmpty { active?.url.orEmpty() },
+                )
+            }
+            if (active != null && _uiState.value.marketplaceFetchResult == null) {
+                fetchMarketplace(active, allowCache = true)
             }
         }
     }
@@ -265,8 +281,8 @@ class PluginManagerViewModel(
     }
 
     fun configureMarketplaceSource(label: String, url: String) {
-        val trimmed = url.trim()
-        if (!trimmed.startsWith("https://", ignoreCase = true)) {
+        val normalized = normalizeSourceInputUrl(url)
+        if (!normalized.startsWith("https://", ignoreCase = true)) {
             _uiState.update {
                 it.copy(
                     marketplaceFetchResult = IndexFetchResult.Failed(IndexFailure.InsecureSource),
@@ -275,29 +291,93 @@ class PluginManagerViewModel(
             }
             return
         }
-        val source = IndexSource(label = sourceLabel(label, trimmed), url = trimmed)
-        _uiState.update { it.copy(marketplaceSource = source, marketplaceUrlInput = trimmed) }
+        val source = IndexSource(label = sourceLabel(label, normalized), url = normalized)
+        viewModelScope.launch { marketplaceIndexPort.saveSource(source) }
+        _uiState.update { state ->
+            val updatedList = state.savedMarketplaceSources.filterNot {
+                canonicalRepoUrl(it.url) == canonicalRepoUrl(normalized)
+            } + source
+            state.copy(
+                marketplaceSource = source,
+                savedMarketplaceSources = updatedList,
+                showAllMarketplaceSources = false,
+                marketplaceUrlInput = normalized,
+            )
+        }
         fetchMarketplace(source = source, allowCache = true)
+    }
+
+    fun selectMarketplaceSource(source: IndexSource?) {
+        if (source == null) {
+            fetchAllMarketplaceSources(allowCache = true)
+            return
+        }
+        _uiState.update {
+            it.copy(
+                marketplaceSource = source,
+                showAllMarketplaceSources = false,
+                marketplaceUrlInput = source.url,
+            )
+        }
+        fetchMarketplace(source = source, allowCache = true)
+    }
+
+    fun removeMarketplaceSource(url: String) {
+        val target = canonicalRepoUrl(url)
+        viewModelScope.launch { marketplaceIndexPort.removeSource(url) }
+        val remaining = _uiState.value.savedMarketplaceSources.filterNot { canonicalRepoUrl(it.url) == target }
+        val wasActive = _uiState.value.marketplaceSource?.let { canonicalRepoUrl(it.url) == target } == true
+        val nextActive = if (wasActive) remaining.firstOrNull() else _uiState.value.marketplaceSource
+        _uiState.update { state ->
+            state.copy(
+                savedMarketplaceSources = remaining,
+                marketplaceSource = nextActive,
+                showAllMarketplaceSources = if (remaining.size <= 1) false else state.showAllMarketplaceSources,
+                marketplaceUrlInput = nextActive?.url.orEmpty(),
+                marketplaceEntries = if (remaining.isEmpty()) emptyList() else state.marketplaceEntries,
+                marketplaceFetchResult = if (remaining.isEmpty()) null else state.marketplaceFetchResult,
+            )
+        }
+        if (_uiState.value.showAllMarketplaceSources) {
+            fetchAllMarketplaceSources(allowCache = true)
+        } else if (wasActive && nextActive != null) {
+            fetchMarketplace(source = nextActive, allowCache = true)
+        }
+    }
+
+    fun restoreOfficialMarketplaceSource() {
+        configureMarketplaceSource(
+            DefaultMarketplaceSources.LTI_ROM_MODS.label,
+            DefaultMarketplaceSources.LTI_ROM_MODS.url,
+        )
     }
 
     /** The newest fetch: an older source answering later is dropped, never shown as the configured one. */
     private var fetchRequest = 0L
 
     fun fetchMarketplace(source: IndexSource? = _uiState.value.marketplaceSource, allowCache: Boolean = true) {
+        if (_uiState.value.showAllMarketplaceSources && source === _uiState.value.marketplaceSource) {
+            fetchAllMarketplaceSources(allowCache = allowCache)
+            return
+        }
         if (source == null) return
         val request = ++fetchRequest
         viewModelScope.launch {
             _uiState.update { it.copy(isMarketplaceLoading = true, errorMessage = null) }
             val result = marketplaceIndexPort.fetch(source, allowCache)
-            val entries = when (result) {
-                is IndexFetchResult.Fetched -> result.doc.entries
-                is IndexFetchResult.Cached -> result.doc.entries
-                is IndexFetchResult.Failed -> emptyList()
-            }
+            val entries = entriesFromFetchResult(result)
             if (request != fetchRequest) return@launch
-            _uiState.update {
-                it.copy(
+            _uiState.update { state ->
+                val updatedSources = if (result !is IndexFetchResult.Failed &&
+                    state.savedMarketplaceSources.none { canonicalRepoUrl(it.url) == canonicalRepoUrl(source.url) }
+                ) {
+                    state.savedMarketplaceSources + source
+                } else {
+                    state.savedMarketplaceSources
+                }
+                state.copy(
                     isMarketplaceLoading = false,
+                    savedMarketplaceSources = updatedSources,
                     marketplaceFetchResult = result,
                     marketplaceEntries = entries,
                 )
@@ -305,34 +385,50 @@ class PluginManagerViewModel(
         }
     }
 
-    fun startInstallFromMarketplace(entry: IndexEntry, trust: TrustDecision) {
+    private fun fetchAllMarketplaceSources(allowCache: Boolean) {
+        val sources = _uiState.value.savedMarketplaceSources
+        if (sources.isEmpty()) return
+        val request = ++fetchRequest
+        _uiState.update { it.copy(showAllMarketplaceSources = true, isMarketplaceLoading = true, errorMessage = null) }
         viewModelScope.launch {
+            val combined = fetchAllSourcesAggregated(marketplaceIndexPort, sources, allowCache)
+            if (request != fetchRequest) return@launch
             _uiState.update {
                 it.copy(
-                    installingPackageLabel = "${entry.publisher}:${entry.id}",
-                    installState = InstallState.SourceSelected,
+                    isMarketplaceLoading = false,
+                    marketplaceFetchResult = combined,
+                    marketplaceEntries = entriesFromFetchResult(combined),
                 )
             }
-            val request = InstallRequest(
-                sourceLabel = entry.packageUrl,
-                expectedDigest = entry.contentDigest.ifBlank { null },
-                trust = trust,
-                fileSha256 = entry.fileSha256,
-                expectedKey = "${entry.publisher}:${entry.id}",
-                expectedVersion = entry.version,
+        }
+    }
+
+    fun startInstallFromMarketplace(entry: IndexEntry, trust: TrustDecision) {
+        viewModelScope.launch {
+            val missingDeps = unresolvedMarketplaceDependencies(
+                entry = entry,
+                installed = pluginInstallPort.installed(),
+                marketplaceEntries = _uiState.value.marketplaceEntries,
             )
-            installPluginUseCase(request).collect { state ->
-                _uiState.update { it.copy(installState = state) }
-                if (state is InstallState.Installed) {
-                    afterInstall(state.record)
-                } else if (state is InstallState.Failed) {
-                    val err = state.report.errors.firstOrNull()?.message ?: "Installation failed"
-                    _uiState.update { it.copy(errorMessage = err) }
-                } else if (state is InstallState.Cancelled) {
-                    val err = "Could not download ${entry.id} ${entry.version}, or it is not the file the source lists"
-                    _uiState.update { it.copy(errorMessage = err) }
+            val queue = missingDeps + entry
+            var lastInstalled: InstalledPackage? = null
+            for (item in queue) {
+                _uiState.update {
+                    it.copy(
+                        installingPackageLabel = "${item.publisher}:${item.id}",
+                        installState = InstallState.SourceSelected,
+                    )
                 }
+                val installed = installMarketplaceEntry(
+                    useCase = installPluginUseCase,
+                    entry = item,
+                    trust = trust,
+                    onState = { st -> _uiState.update { it.copy(installState = st) } },
+                    onError = { err -> _uiState.update { it.copy(errorMessage = err) } },
+                ) ?: return@launch
+                lastInstalled = installed
             }
+            lastInstalled?.let { afterInstall(it) }
         }
     }
 
@@ -582,10 +678,7 @@ class PluginManagerViewModel(
     fun selectAuthorTask(task: String) {
         _uiState.update {
             if (it.isAuthorTaskRunning) return@update it
-            it.copy(
-                authorSelectedTask = task,
-                authorTaskResult = null,
-            )
+            it.copy(authorSelectedTask = task, authorTaskResult = null)
         }
     }
 
@@ -604,7 +697,7 @@ class PluginManagerViewModel(
             // A task that cannot even start (no wrapper, not executable) is a failed result, never a stuck spinner.
             val result = try {
                 authorProjectTrustUseCase.runTask(project, task, timeoutMs)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 _uiState.update { it.copy(isAuthorTaskRunning = false) }
                 throw e
             } catch (e: Exception) {
@@ -615,12 +708,4 @@ class PluginManagerViewModel(
             }
         }
     }
-}
-
-/** A source's name: the one given, else `owner/repo` for a GitHub repository, else the host. */
-internal fun sourceLabel(given: String, url: String): String {
-    if (given.isNotBlank() && given != "Custom") return given
-    val path = url.substringAfter("://").split('/')
-    val host = path.first().lowercase().removePrefix("www.")
-    return if (host == "github.com" && path.size >= 3) "${path[1]}/${path[2].removeSuffix(".git")}" else host
 }

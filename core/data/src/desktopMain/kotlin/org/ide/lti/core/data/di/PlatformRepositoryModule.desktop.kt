@@ -40,6 +40,7 @@ import org.ide.lti.core.domain.pipeline.toolkit.AckStore
 import org.ide.lti.core.domain.pipeline.toolkit.JobLock
 import org.ide.lti.core.domain.pipeline.toolkit.RestorePointStore
 import org.ide.lti.core.domain.plugin.AuthorProjectTrustPort
+import org.ide.lti.core.domain.plugin.DefaultMarketplaceSources
 import org.ide.lti.core.domain.plugin.MarketplaceIndexPort
 import org.ide.lti.core.domain.plugin.PluginCatalogPort
 import org.ide.lti.core.domain.plugin.PluginInstallPort
@@ -153,7 +154,10 @@ internal actual val platformRepositoryModule =
             InstalledPluginRepository(storeDir = resolveAppDataDir("plugins/installed"))
         }
         single<MarketplaceIndexPort> {
-            PluginIndexAdapter(cacheDir = resolveAppDataDir("plugins/index-cache"))
+            PluginIndexAdapter(
+                cacheDir = resolveAppDataDir("plugins/index-cache"),
+                defaultSources = DefaultMarketplaceSources.DEFAULTS,
+            )
         }
         single<AuthorProjectTrustPort> {
             AuthorTaskProcessAdapter(trustStoreDir = resolveAppDataDir("plugins/author-trust"))

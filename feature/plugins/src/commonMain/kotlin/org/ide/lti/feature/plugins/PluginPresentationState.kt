@@ -11,6 +11,7 @@ package org.ide.lti.feature.plugins
 
 import org.ide.lti.core.domain.plugin.AuthorTaskResult
 import org.ide.lti.core.domain.plugin.IndexEntry
+import org.ide.lti.core.domain.plugin.IndexFailure
 import org.ide.lti.core.domain.plugin.IndexFetchResult
 import org.ide.lti.core.domain.plugin.InstalledRecord
 import org.ide.lti.core.domain.plugin.PackageInspection
@@ -49,8 +50,50 @@ internal fun packageReferences(
 internal fun resolveInstalledSelection(records: List<InstalledRecord>, selectedKey: String?): InstalledRecord? =
     records.firstOrNull { it.rowKey == selectedKey } ?: records.firstOrNull()
 
+internal fun entrySelectionKey(entry: IndexEntry): String =
+    "${entry.publisher}:${entry.id}:${entry.version}:${entry.packageUrl}"
+
 internal fun resolveMarketplaceSelection(entries: List<IndexEntry>, selectedId: String?): IndexEntry? =
-    entries.firstOrNull { it.id == selectedId } ?: entries.firstOrNull()
+    entries.firstOrNull { entrySelectionKey(it) == selectedId }
+        ?: entries.firstOrNull { it.id == selectedId }
+        ?: entries.firstOrNull()
+
+internal fun describeIndexFailure(reason: IndexFailure): String = when (reason) {
+    IndexFailure.Offline -> "Offline"
+    IndexFailure.InsecureSource -> "Requires HTTPS URL"
+    IndexFailure.Unauthenticated -> "Access denied (401/403)"
+    is IndexFailure.RateLimited -> reason.retryAfterSeconds?.let { "Rate limited (${it}s)" } ?: "Rate limited"
+    is IndexFailure.ServerError -> "Server error (${reason.code})"
+    is IndexFailure.Malformed -> reason.detail
+}
+
+internal fun unresolvedMarketplaceDependencies(
+    entry: IndexEntry,
+    installed: List<InstalledRecord>,
+    marketplaceEntries: List<IndexEntry>,
+): List<IndexEntry> {
+    val installedKeys = installed.filterNot { it.archived }.map { it.identity.key }.toSet()
+    val byKey = marketplaceEntries.groupBy { "${it.publisher}:${it.id}" }
+    val visited = mutableSetOf("${entry.publisher}:${entry.id}")
+    val ordered = mutableListOf<IndexEntry>()
+
+    fun visit(deps: List<String>) {
+        for (depKey in deps) {
+            if (depKey !in installedKeys && visited.add(depKey)) {
+                val candidate = byKey[depKey]?.let { versions ->
+                    newestPerPlugin(versions, { "${it.publisher}:${it.id}" }) { it.version }.firstOrNull()
+                }
+                if (candidate != null) {
+                    visit(candidate.dependencies)
+                    ordered += candidate
+                }
+            }
+        }
+    }
+
+    visit(entry.dependencies)
+    return ordered
+}
 
 internal fun canInstallInspectedPackage(inspection: PackageInspection?, acknowledged: Boolean): Boolean =
     inspection != null && !inspection.report.hasBlockingErrors() && acknowledged

@@ -37,6 +37,7 @@ import org.ide.lti.core.domain.plugin.PluginInstallPort
 import org.ide.lti.core.domain.plugin.PluginLifecycleUseCase
 import org.ide.lti.core.domain.plugin.TrustApproval
 import org.ide.lti.core.domain.plugin.TrustCheck
+import org.ide.lti.core.domain.plugin.TrustDecision
 import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -199,17 +200,121 @@ class PluginManagerViewModelTest {
         assertEquals(emptyList(), viewModel.uiState.value.installedPackages)
     }
 
+    @Test
+    fun multipleRepositoriesMergeAndSwitchCleanly() = runTest(testDispatcher) {
+        val modA = IndexEntry(
+            publisher = "io.ltirom",
+            id = "mod-a",
+            version = "1.0.0",
+            sdkApiRange = "1..1",
+            targetSummary = "Samsung Android 16",
+            packageUrl = "https://github.com/a/r/releases/download/v1/io.ltirom-mod-a-1.0.0.lti-mod.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+            sourceUrl = "https://github.com/a/r",
+        )
+        val modB = IndexEntry(
+            publisher = "com.custom",
+            id = "mod-b",
+            version = "2.0.0",
+            sdkApiRange = "1..1",
+            targetSummary = "Device p3s",
+            packageUrl = "https://github.com/b/r/releases/download/v2/com.custom-mod-b-2.0.0.lti-mod.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+            sourceUrl = "https://github.com/b/r",
+        )
+        fakeMarketplacePort.perSourceResults["https://github.com/a/r"] = IndexFetchResult.Fetched(
+            MarketplaceIndexDocument(entries = listOf(modA)),
+            10L,
+        )
+        fakeMarketplacePort.perSourceResults["https://github.com/b/r"] = IndexFetchResult.Fetched(
+            MarketplaceIndexDocument(entries = listOf(modB)),
+            20L,
+        )
+
+        viewModel.configureMarketplaceSource("", "https://github.com/a/r")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.configureMarketplaceSource("", "https://github.com/b/r")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.savedMarketplaceSources.size)
+        assertEquals(listOf("mod-b"), viewModel.uiState.value.marketplaceEntries.map { it.id })
+
+        viewModel.selectMarketplaceSource(null)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showAllMarketplaceSources)
+        assertEquals(listOf("mod-a", "mod-b"), viewModel.uiState.value.marketplaceEntries.map { it.id })
+
+        viewModel.removeMarketplaceSource("https://github.com/b/r")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("https://github.com/a/r"), viewModel.uiState.value.savedMarketplaceSources.map { it.url })
+    }
+
+    @Test
+    fun marketplaceInstallInstallsMissingDependenciesFirst() = runTest(testDispatcher) {
+        val hookEntry = IndexEntry(
+            publisher = "io.ltirom",
+            id = "samsung-a16-samsung-hooks",
+            version = "1.0.0",
+            sdkApiRange = "1..1",
+            targetSummary = "Samsung · General · Android 16",
+            packageUrl = "https://example.com/hooks.lti-mod.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+        )
+        val cscEntry = IndexEntry(
+            publisher = "io.ltirom",
+            id = "samsung-a16-csc-hooks",
+            version = "1.0.0",
+            sdkApiRange = "1..1",
+            targetSummary = "Samsung · General · Android 16",
+            packageUrl = "https://example.com/csc.lti-mod.zip",
+            contentDigest = "",
+            signatureIdentity = null,
+            dependencies = listOf("io.ltirom:samsung-a16-samsung-hooks"),
+        )
+        fakeMarketplacePort.stubbedResult = IndexFetchResult.Fetched(
+            MarketplaceIndexDocument(entries = listOf(hookEntry, cscEntry)),
+            100L,
+        )
+        fakeInstallPort.identityBySource["https://example.com/hooks.lti-mod.zip"] =
+            PackageIdentity("io.ltirom", "samsung-a16-samsung-hooks", "1.0.0", "d1")
+        fakeInstallPort.identityBySource["https://example.com/csc.lti-mod.zip"] =
+            PackageIdentity("io.ltirom", "samsung-a16-csc-hooks", "1.0.0", "d2")
+
+        viewModel.configureMarketplaceSource("mods", "https://example.com/index.json")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.startInstallFromMarketplace(cscEntry, TrustDecision.TRUSTED_UNVERIFIED)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            listOf("https://example.com/hooks.lti-mod.zip", "https://example.com/csc.lti-mod.zip"),
+            fakeInstallPort.downloadedUrls,
+        )
+    }
+
     private class FakePluginInstallPort : PluginInstallPort {
         val records = mutableListOf<InstalledRecord>()
         val quarantinedCalls = mutableListOf<String>()
+        val downloadedUrls = mutableListOf<String>()
+        val identityBySource = mutableMapOf<String, PackageIdentity>()
+        private val inspectedPathIdentity = mutableMapOf<Path, PackageIdentity>()
 
         override suspend fun quarantine(sourceLabel: String): Path? {
             quarantinedCalls.add(sourceLabel)
             return Path.of(sourceLabel)
         }
 
+        override suspend fun download(url: String, fileSha256: String?): Path? {
+            downloadedUrls.add(url)
+            val path = Path.of("download-${downloadedUrls.size}.lti-mod.zip")
+            identityBySource[url]?.let { inspectedPathIdentity[path] = it }
+            return path
+        }
+
         override suspend fun inspect(quarantined: Path): PackageInspection = PackageInspection(
-            identity = PackageIdentity("test.pub", "test-pkg", "1.0.0", "digest-test"),
+            identity = inspectedPathIdentity[quarantined]
+                ?: PackageIdentity("test.pub", "test-pkg", "1.0.0", "digest-test"),
             hasSignature = true,
             report = ValidationReport(),
         )
@@ -240,12 +345,26 @@ class PluginManagerViewModelTest {
     }
 
     private class FakeMarketplaceIndexPort : MarketplaceIndexPort {
+        val perSourceResults = mutableMapOf<String, IndexFetchResult>()
+        val sources = mutableListOf<IndexSource>()
         var stubbedResult: IndexFetchResult = IndexFetchResult.Fetched(
             doc = MarketplaceIndexDocument(entries = emptyList()),
             observedAtEpochMs = System.currentTimeMillis(),
         )
 
-        override suspend fun fetch(source: IndexSource, allowCache: Boolean): IndexFetchResult = stubbedResult
+        override suspend fun savedSources(): List<IndexSource> = sources.toList()
+
+        override suspend fun saveSource(source: IndexSource) {
+            sources.removeAll { it.url == source.url }
+            sources += source
+        }
+
+        override suspend fun removeSource(url: String) {
+            sources.removeAll { it.url == url }
+        }
+
+        override suspend fun fetch(source: IndexSource, allowCache: Boolean): IndexFetchResult =
+            perSourceResults[source.url] ?: stubbedResult
     }
 
     private class FakeAuthorProjectTrustPort : AuthorProjectTrustPort {

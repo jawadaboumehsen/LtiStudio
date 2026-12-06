@@ -115,6 +115,9 @@ fun PluginManagerScreen(
                 viewModel.setMarketplaceUrlInput(it)
             },
             onConfigureMarketplaceSource = { label, url -> viewModel.configureMarketplaceSource(label, url) },
+            onSelectMarketplaceSource = { viewModel.selectMarketplaceSource(it) },
+            onRemoveMarketplaceSource = { viewModel.removeMarketplaceSource(it) },
+            onRestoreOfficialMarketplaceSource = { viewModel.restoreOfficialMarketplaceSource() },
             onRefreshMarketplace = { viewModel.fetchMarketplace(allowCache = false) },
             onInstallMarketplace = { entry, trust -> viewModel.startInstallFromMarketplace(entry, trust) },
             onImportPathChange = {
@@ -256,6 +259,8 @@ fun PluginManagerContent(
                             PluginDestination.MARKETPLACE -> {
                                 PluginMarketplaceTab(
                                     source = state.marketplaceSource,
+                                    savedSources = state.savedMarketplaceSources,
+                                    showAllSources = state.showAllMarketplaceSources,
                                     urlInput = state.marketplaceUrlInput,
                                     entries = state.marketplaceEntries,
                                     installed = state.installedPackages,
@@ -266,6 +271,9 @@ fun PluginManagerContent(
                                     onSearchChange = actions.onSearchQueryChange,
                                     onUrlInputChange = actions.onMarketplaceUrlChange,
                                     onConfigureSource = actions.onConfigureMarketplaceSource,
+                                    onSelectSource = actions.onSelectMarketplaceSource,
+                                    onRemoveSource = actions.onRemoveMarketplaceSource,
+                                    onRestoreOfficialSource = actions.onRestoreOfficialMarketplaceSource,
                                     onRefresh = actions.onRefreshMarketplace,
                                     onNavigateToImport = { actions.onSelectDestination(PluginDestination.IMPORT) },
                                     onInstall = actions.onInstallMarketplace,

@@ -86,6 +86,8 @@ import org.jetbrains.compose.resources.painterResource
 @Composable
 internal fun PluginMarketplaceTab(
     source: IndexSource?,
+    savedSources: List<IndexSource> = emptyList(),
+    showAllSources: Boolean = false,
     urlInput: String,
     entries: List<IndexEntry>,
     installed: List<InstalledRecord>,
@@ -96,6 +98,9 @@ internal fun PluginMarketplaceTab(
     onSearchChange: (String) -> Unit = {},
     onUrlInputChange: (String) -> Unit,
     onConfigureSource: (String, String) -> Unit,
+    onSelectSource: (IndexSource?) -> Unit = {},
+    onRemoveSource: (String) -> Unit = {},
+    onRestoreOfficialSource: () -> Unit = {},
     onRefresh: () -> Unit,
     onNavigateToImport: () -> Unit,
     onInstall: (IndexEntry, TrustDecision) -> Unit,
@@ -106,14 +111,17 @@ internal fun PluginMarketplaceTab(
 
     val filtered = entries.filter {
         searchQuery.isBlank() ||
+            it.displayName.contains(searchQuery, ignoreCase = true) ||
             it.publisher.contains(searchQuery, ignoreCase = true) ||
             it.id.contains(searchQuery, ignoreCase = true) ||
-            it.targetSummary.contains(searchQuery, ignoreCase = true)
+            it.targetSummary.contains(searchQuery, ignoreCase = true) ||
+            it.targets.any { t -> t.contains(searchQuery, ignoreCase = true) } ||
+            it.sourceUrl.contains(searchQuery, ignoreCase = true)
     }
 
-    var selectedEntryId by remember { mutableStateOf<String?>(null) }
+    var selectedEntryKey by remember { mutableStateOf<String?>(null) }
 
-    val selectedEntry = resolveMarketplaceSelection(filtered, selectedEntryId)
+    val selectedEntry = resolveMarketplaceSelection(filtered, selectedEntryKey)
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -125,6 +133,8 @@ internal fun PluginMarketplaceTab(
         ) {
             MarketplaceHeader(
                 source = source,
+                savedSources = savedSources,
+                showAllSources = showAllSources,
                 fetchResult = fetchResult,
                 isLoading = isLoading,
                 onRefresh = onRefresh,
@@ -143,8 +153,9 @@ internal fun PluginMarketplaceTab(
                     filtered = filtered,
                     selectedEntry = selectedEntry,
                     searchQuery = searchQuery,
+                    fetchResult = fetchResult,
                     installed = installed,
-                    onSelectEntry = { selectedEntryId = it.id },
+                    onSelectEntry = { selectedEntryKey = entrySelectionKey(it) },
                     onNavigateToImport = onNavigateToImport,
                     isLoading = isLoading,
                     modifier = Modifier.weight(1f),
@@ -154,6 +165,7 @@ internal fun PluginMarketplaceTab(
                     entry = selectedEntry,
                     status = selectedEntry?.let { installStatus(it, installed) },
                     fetchResult = fetchResult,
+                    showRepository = showAllSources && savedSources.size > 1,
                     filteredEmpty = filtered.isEmpty(),
                     searchQuery = searchQuery,
                     installState = installState,
@@ -222,20 +234,27 @@ internal fun PluginMarketplaceTab(
     }
 
     if (showConfigureModal) {
-        ConfigureSourceDialog(
-            url = urlInput,
+        MarketplaceRepositoriesDialog(
+            activeSource = source,
+            savedSources = savedSources,
+            showAllSources = showAllSources,
+            initialUrl = urlInput,
             onUrlChange = onUrlInputChange,
+            onSelectSource = onSelectSource,
+            onAddOrUpdateSource = onConfigureSource,
+            onRemoveSource = onRemoveSource,
+            onRestoreOfficialSource = onRestoreOfficialSource,
             onDismiss = { showConfigureModal = false },
-            onConfirm = {
-                onConfigureSource(source?.label ?: "Custom", urlInput)
-                showConfigureModal = false
-            },
         )
     }
 
     pendingInstallEntry?.let { entry ->
+        val missingDeps = remember(entry, installed, entries) {
+            unresolvedMarketplaceDependencies(entry, installed, entries)
+        }
         MarketplaceTrustDialog(
             entry = entry,
+            missingDependencies = missingDeps,
             onDismiss = { pendingInstallEntry = null },
             onConfirmTrust = { decision ->
                 onInstall(entry, decision)
@@ -248,6 +267,8 @@ internal fun PluginMarketplaceTab(
 @Composable
 private fun MarketplaceHeader(
     source: IndexSource?,
+    savedSources: List<IndexSource>,
+    showAllSources: Boolean,
     fetchResult: IndexFetchResult?,
     isLoading: Boolean,
     onRefresh: () -> Unit,
@@ -303,8 +324,13 @@ private fun MarketplaceHeader(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(IconSize.Small),
                     )
+                    val sourceTitle = if (showAllSources) {
+                        "All repositories (${savedSources.size})"
+                    } else {
+                        source?.label ?: "No catalog configured"
+                    }
                     Text(
-                        text = "${source?.label ?: "No catalog configured"} ▾",
+                        text = "$sourceTitle ▾",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -322,7 +348,9 @@ private fun MarketplaceHeader(
 
                     is IndexFetchResult.Fetched -> "Updated now"
 
-                    else -> "Not loaded"
+                    is IndexFetchResult.Failed -> describeIndexFailure(fetchResult.reason)
+
+                    null -> "Not loaded"
                 }
                 Text(
                     text = cacheAgeText,
@@ -355,6 +383,7 @@ private fun MarketplaceMasterTable(
     filtered: List<IndexEntry>,
     selectedEntry: IndexEntry?,
     searchQuery: String,
+    fetchResult: IndexFetchResult?,
     installed: List<InstalledRecord>,
     onSelectEntry: (IndexEntry) -> Unit,
     onNavigateToImport: () -> Unit,
@@ -402,12 +431,15 @@ private fun MarketplaceMasterTable(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Spacing.Medium),
                 ) {
+                    val emptyText = when {
+                        searchQuery.isNotBlank() -> "No packages match '$searchQuery'."
+                        fetchResult is IndexFetchResult.Failed ->
+                            "Could not load packages: ${describeIndexFailure(fetchResult.reason)}."
+
+                        else -> "No packages available in this source index."
+                    }
                     Text(
-                        text = if (searchQuery.isBlank()) {
-                            "No packages available in this source index."
-                        } else {
-                            "No packages match '$searchQuery'."
-                        },
+                        text = emptyText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -439,10 +471,11 @@ private fun MarketplaceMasterTable(
                     ) {
                         itemsIndexed(
                             items = filtered,
-                            key = { _, e -> "${e.publisher}:${e.id}:${e.version}" },
+                            key = { idx, e -> "${entrySelectionKey(e)}:$idx" },
                             contentType = { _, _ -> "marketplace_plugin_row" },
                         ) { _, entry ->
-                            val isSelected = entry.id == selectedEntry?.id
+                            val isSelected = selectedEntry != null &&
+                                entrySelectionKey(entry) == entrySelectionKey(selectedEntry)
                             MarketplaceTableRow(
                                 entry = entry,
                                 status = installStatus(entry, installed),
@@ -570,7 +603,7 @@ private fun MarketplaceTableRow(
             )
             Column {
                 Text(
-                    text = formatPluginDisplayName(entry.id),
+                    text = entry.displayName.ifBlank { formatPluginDisplayName(entry.id) },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     color = titleColor,
@@ -658,7 +691,7 @@ private fun MarketplaceInspectorHeader(entry: IndexEntry) {
 
         Column {
             Text(
-                text = formatPluginDisplayName(entry.id),
+                text = entry.displayName.ifBlank { formatPluginDisplayName(entry.id) },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -724,6 +757,7 @@ private fun MarketplaceInspectorPanel(
     entry: IndexEntry?,
     status: MarketplaceStatus?,
     fetchResult: IndexFetchResult?,
+    showRepository: Boolean,
     filteredEmpty: Boolean,
     searchQuery: String,
     installState: InstallState?,
@@ -745,6 +779,7 @@ private fun MarketplaceInspectorPanel(
                 entry = entry,
                 status = status,
                 sourceVerified = sourceVerified,
+                showRepository = showRepository,
                 isInstalling = isInstalling,
                 onInstallClick = onInstallClick,
             )
@@ -775,6 +810,7 @@ private fun MarketplaceInspectorDetails(
     entry: IndexEntry,
     status: MarketplaceStatus?,
     sourceVerified: Boolean,
+    showRepository: Boolean,
     isInstalling: Boolean,
     onInstallClick: () -> Unit,
 ) {
@@ -819,6 +855,20 @@ private fun MarketplaceInspectorDetails(
                 label = "Revocation status",
                 value = if (entry.revoked) "Revoked" else "Not marked revoked",
             )
+            if (entry.dependencies.isNotEmpty()) {
+                GlassHorizontalDivider(specular = true)
+                MarketplacePropertyRow(
+                    label = "Dependencies",
+                    value = entry.dependencies.joinToString(),
+                )
+            }
+            if (showRepository && entry.sourceUrl.isNotBlank()) {
+                GlassHorizontalDivider(specular = true)
+                MarketplacePropertyRow(
+                    label = "Repository",
+                    value = sourceLabel("", entry.sourceUrl),
+                )
+            }
         }
 
         if (!sourceVerified) {
@@ -874,49 +924,14 @@ private fun MarketplacePropertyRow(label: String, value: String, modifier: Modif
 }
 
 @Composable
-private fun ConfigureSourceDialog(
-    url: String,
-    onUrlChange: (String) -> Unit,
+private fun MarketplaceTrustDialog(
+    entry: IndexEntry,
+    missingDependencies: List<IndexEntry>,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
+    onConfirmTrust: (TrustDecision) -> Unit,
 ) {
     GlassDialog(
-        title = "Configure Marketplace Source",
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            GlassButton(onClick = onConfirm, variant = GlassButtonVariant.Primary) {
-                Text("Save and Fetch")
-            }
-        },
-        dismissButton = {
-            GlassButton(onClick = onDismiss, variant = GlassButtonVariant.Standard) {
-                Text("Cancel")
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(Spacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-        ) {
-            Text(
-                text = "A GitHub repository (its latest release's .lti-mod.zip files) or an index JSON, over HTTPS.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            GlassTextField(
-                value = url,
-                onValueChange = onUrlChange,
-                placeholder = "https://github.com/owner/repo",
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MarketplaceTrustDialog(entry: IndexEntry, onDismiss: () -> Unit, onConfirmTrust: (TrustDecision) -> Unit) {
-    GlassDialog(
-        title = "Install Package: ${entry.id}",
+        title = "Install Package: ${entry.displayName.ifBlank { entry.id }}",
         onDismissRequest = onDismiss,
         confirmButton = {
             GlassButton(
@@ -941,6 +956,16 @@ private fun MarketplaceTrustDialog(entry: IndexEntry, onDismiss: () -> Unit, onC
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            if (missingDependencies.isNotEmpty()) {
+                Text(
+                    text = "Required packages also installed from this repository:\n" +
+                        missingDependencies.joinToString("\n") { dep ->
+                            "• ${dep.displayName.ifBlank { dep.id }} (${dep.version})"
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Text(
                 text = "The publisher is not verified. Install only packages from sources you trust: a package " +
                     "can change your build output and the device it is flashed to.",

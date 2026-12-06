@@ -24,12 +24,29 @@ data class IndexEntry(
     val revoked: Boolean = false,
     /** The sha256 of the file at [packageUrl], when the source lists it (a GitHub release asset's digest). */
     val fileSha256: String? = null,
+    /** Human-readable package title from `manifest.json`, when published in an index document. */
+    val displayName: String = "",
+    /** Normalized target tags (`brand/android-ver/scope`) from the repository index. */
+    val targets: List<String> = emptyList(),
+    /** Declared `publisher:id` dependencies from `manifest.json`. */
+    val dependencies: List<String> = emptyList(),
+    /** Repository source URL this entry came from (populated client-side). */
+    val sourceUrl: String = "",
 )
 
 @Serializable
 data class MarketplaceIndexDocument(val schemaVersion: Int = 1, val entries: List<IndexEntry> = emptyList())
 
 data class IndexSource(val label: String, val url: String)
+
+object DefaultMarketplaceSources {
+    const val LTI_ROM_MODS_URL: String = "https://github.com/jawadaboumehsen/LtiRomMods"
+    val LTI_ROM_MODS: IndexSource = IndexSource(
+        label = "LtiRomMods (Official)",
+        url = LTI_ROM_MODS_URL,
+    )
+    val DEFAULTS: List<IndexSource> = listOf(LTI_ROM_MODS)
+}
 
 sealed interface IndexFetchResult {
     data class Fetched(val doc: MarketplaceIndexDocument, val observedAtEpochMs: Long) : IndexFetchResult
@@ -48,11 +65,20 @@ sealed interface IndexFailure {
 
 /**
  * A marketplace source: an index document over HTTPS, or a GitHub repository (`https://github.com/owner/repo`) whose
- * latest release's `.lti-mod.zip` assets are its entries.
+ * latest release (`marketplace-index.json` or `.lti-mod.zip` assets) or branch index provides its entries.
  */
 interface MarketplaceIndexPort {
     suspend fun fetch(source: IndexSource, allowCache: Boolean): IndexFetchResult
 
     /** The source fetched last, so the marketplace opens on it again. */
     suspend fun lastSource(): IndexSource? = null
+
+    /** Saved marketplace repositories (including built-in defaults when none were explicitly saved yet). */
+    suspend fun savedSources(): List<IndexSource> = emptyList()
+
+    /** Saves or updates a repository in the persistent source list. */
+    suspend fun saveSource(source: IndexSource) {}
+
+    /** Removes a repository from the persistent source list by its [url]. */
+    suspend fun removeSource(url: String) {}
 }

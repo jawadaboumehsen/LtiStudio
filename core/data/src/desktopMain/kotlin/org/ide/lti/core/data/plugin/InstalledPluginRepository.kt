@@ -118,6 +118,7 @@ class InstalledPluginRepository(
             if (uri.scheme?.lowercase() != "https" || !uri.userInfo.isNullOrBlank()) return null
             val conn = connectionOpener(uri).apply {
                 instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "LtiStudio")
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
             }

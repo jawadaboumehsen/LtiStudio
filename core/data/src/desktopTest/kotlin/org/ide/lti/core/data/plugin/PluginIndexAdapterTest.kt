@@ -54,6 +54,11 @@ class PluginIndexAdapterTest {
         private val onConnect: (() -> Unit)? = null,
     ) : HttpURLConnection(url) {
         var disconnected: Boolean = false
+        val capturedRequestHeaders: MutableMap<String, String> = mutableMapOf()
+
+        override fun setRequestProperty(key: String, value: String) {
+            capturedRequestHeaders[key] = value
+        }
 
         override fun connect() {
             connected = true
@@ -409,5 +414,140 @@ class PluginIndexAdapterTest {
         val serverReason = serverErrorResult.reason
         assertIs<IndexFailure.ServerError>(serverReason)
         assertEquals(500, serverReason.code)
+    }
+
+    @Test
+    fun testGithubReleaseWithMarketplaceIndexHydratesMetadataAndRelativeUrls() = runTest {
+        val baseDownload = "https://github.com/o/mods/releases/download/mods-latest"
+        val releaseWithIndex = """
+            {
+              "tag_name": "mods-latest",
+              "assets": [
+                {"name": "marketplace-index.json", "browser_download_url": "$baseDownload/marketplace-index.json"},
+                {
+                  "name": "io.ltirom-csc-hooks-1.0.0.lti-mod.zip",
+                  "browser_download_url": "$baseDownload/io.ltirom-csc-hooks-1.0.0.lti-mod.zip",
+                  "digest": "sha256:deadbeef"
+                }
+              ]
+            }
+        """.trimIndent()
+        val indexDoc = """
+            {
+              "schemaVersion": 1,
+              "entries": [
+                {
+                  "publisher": "io.ltirom",
+                  "id": "csc-hooks",
+                  "version": "1.0.0",
+                  "displayName": "Samsung CSC Hooks",
+                  "sdkApiRange": "1..1",
+                  "targetSummary": "Samsung · General (essi) · Android 16",
+                  "targets": ["samsung/android-16/essi"],
+                  "dependencies": ["io.ltirom:samsung-hooks"],
+                  "packageUrl": "io.ltirom-csc-hooks-1.0.0.lti-mod.zip",
+                  "contentDigest": "",
+                  "signatureIdentity": null,
+                  "revoked": false
+                }
+              ]
+            }
+        """.trimIndent()
+        val headersSeen = mutableListOf<Map<String, String>>()
+        val adapter = PluginIndexAdapter(
+            cacheDir = tempDir,
+            connectionOpener = { uri ->
+                val body = when (uri.toString()) {
+                    "https://api.github.com/repos/o/mods/releases/latest" -> releaseWithIndex
+                    "$baseDownload/marketplace-index.json" -> indexDoc
+                    else -> ""
+                }
+                val code = if (body.isEmpty()) 404 else 200
+                FakeHttpURLConnection(url = uri.toURL(), responseCodeToReturn = code, responseBodyToReturn = body)
+                    .also { headersSeen += it.capturedRequestHeaders }
+            },
+        )
+
+        val result = adapter.fetch(IndexSource("o/mods", "https://github.com/o/mods.git/"), allowCache = false)
+        assertIs<IndexFetchResult.Fetched>(result)
+        val entry = result.doc.entries.single()
+        assertEquals("Samsung CSC Hooks", entry.displayName)
+        assertEquals("Samsung · General (essi) · Android 16", entry.targetSummary)
+        assertEquals(listOf("io.ltirom:samsung-hooks"), entry.dependencies)
+        assertEquals("deadbeef", entry.fileSha256)
+        assertEquals("$baseDownload/io.ltirom-csc-hooks-1.0.0.lti-mod.zip", entry.packageUrl)
+        assertEquals("https://github.com/o/mods", entry.sourceUrl)
+        assertEquals("LtiStudio", headersSeen.first()["User-Agent"])
+        assertEquals("application/vnd.github+json", headersSeen.first()["Accept"])
+    }
+
+    @Test
+    fun testGithubFallbackSupportsPrereleasesBranchIndexTagAndSavedSourceList() = runTest {
+        val branchIndex = """
+            {
+              "schemaVersion": 1,
+              "entries": [
+                {
+                  "publisher": "io.community",
+                  "id": "tweak-a",
+                  "version": "0.1.0",
+                  "sdkApiRange": "1..1",
+                  "targetSummary": "Generic",
+                  "packageUrl": "zips/io.community-tweak-a-0.1.0.lti-mod.zip",
+                  "contentDigest": "",
+                  "signatureIdentity": null
+                }
+              ]
+            }
+        """.trimIndent()
+        val defaultSrc = listOf(IndexSource("Off", "https://github.com/jawadaboumehsen/LtiRomMods"))
+        val opened = mutableListOf<String>()
+        val adapter = PluginIndexAdapter(
+            cacheDir = tempDir,
+            defaultSources = defaultSrc,
+            connectionOpener = { uri ->
+                opened += uri.toString()
+                when (uri.toString()) {
+                    "https://raw.githubusercontent.com/alice/repo/HEAD/marketplace-index.json",
+                    "https://raw.githubusercontent.com/alice/repo/main/marketplace-index.json",
+                    -> FakeHttpURLConnection(
+                        url = uri.toURL(),
+                        responseCodeToReturn = 200,
+                        responseBodyToReturn = branchIndex,
+                    )
+
+                    "https://api.github.com/repos/alice/repo/releases?per_page=10" -> FakeHttpURLConnection(
+                        url = uri.toURL(),
+                        responseCodeToReturn = 200,
+                        responseBodyToReturn = "[]",
+                    )
+
+                    else -> FakeHttpURLConnection(url = uri.toURL(), responseCodeToReturn = 404)
+                }
+            },
+        )
+
+        // Seeds default when empty
+        assertEquals(1, adapter.savedSources().size)
+
+        val fetched = adapter.fetch(IndexSource("alice/repo", "https://github.com/alice/repo"), allowCache = false)
+        assertIs<IndexFetchResult.Fetched>(fetched)
+        assertEquals(
+            "https://raw.githubusercontent.com/alice/repo/HEAD/zips/io.community-tweak-a-0.1.0.lti-mod.zip",
+            fetched.doc.entries.single().packageUrl,
+        )
+        assertEquals(2, adapter.savedSources().size)
+
+        adapter.removeSource("https://github.com/jawadaboumehsen/LtiRomMods")
+        assertEquals(listOf("https://github.com/alice/repo"), adapter.savedSources().map { it.url })
+        assertEquals(
+            listOf("https://github.com/alice/repo"),
+            PluginIndexAdapter(tempDir, defaultSources = defaultSrc).savedSources().map { it.url },
+        )
+
+        val treeUrl = "https://github.com/alice/repo/tree/main"
+        val treeFetch = adapter.fetch(IndexSource("branch", treeUrl), allowCache = false)
+        assertIs<IndexFetchResult.Fetched>(treeFetch)
+        assertTrue("https://raw.githubusercontent.com/alice/repo/main/marketplace-index.json" in opened)
     }
 }
